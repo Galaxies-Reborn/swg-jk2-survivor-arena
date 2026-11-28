@@ -196,6 +196,21 @@ def rules(kernel):
         assert swing["clip"] == expected
     print("PASS directional swing survives same-tick strafe release")
 
+    for duration in (6, 8, 10):
+        for guard_age in range(1, duration + 1):
+            fighter = actor(1, 0., 0., 0)
+            attack(fighter, "cut-right", duration, 0)
+            fighter["age"] = 1
+            state = fresh()
+            block_at = max(guard_age, math.ceil(duration * 0.72))
+            for age in range(1, block_at + 1):
+                state["clock"] = age
+                inputs = [tap, dict(tap, button="guard")] if age == guard_age else []
+                controls(state, fighter, dict(epoch=0, inputs=inputs), k)
+                assert fighter["clip"] == ("guard" if age == block_at else "cut-right")
+            assert blade(fighter, 0.5) is None and not fighter.get("queued")
+    print("PASS guard after the active arc at every input tick of all three saber durations")
+
     # Reverse during a committed preparation using movement alone. The current
     # strike stays immutable and the redirected preparation survives a reload.
     state = fresh()
@@ -533,6 +548,29 @@ def verify_closing_redirect(worker, a, b, kernel):
 
 
 def verify_staff_publication(worker, a, b, kernel):
+    state = fresh()
+    striker = actor(1, 0., 0., 0)
+    attack(striker, "cut-right", 10, 0, lead=7)
+    raider = actor(4, 0., 1.4, 2)
+    raider.update(clip="overhead", age=5, duration=18, yaw=math.pi)
+    state.update(clock=7, phase="fighting", wave=1, enemies=[raider], players={"1": striker})
+    for expected in ("cut-right", "parry-top"):
+        if expected == "cut-right":
+            a.send("attack", side=-1)
+            a.send("guard", side=-1)
+        b.send()
+        job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+        state, frame = step(state, job["seats"], kernel)
+        time.sleep(0.05)
+        seq = [seat["seq"] for seat in sorted(job["seats"], key=lambda seat: seat["slot"])]
+        worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+        for seat in (a, b):
+            rows = {r["slot"]: r for r in seat.rows()}
+            assert (rows[1]["clip"], rows[1]["health"]) == (expected, 100)
+            if expected == "parry-top":
+                assert rows[4]["clip"] == "stagger" and rows[1]["contact_point"]
+    print("PASS buffered guard catches a staff strike on the first recovery tick for both players")
+
     # Both players must see damage on the same frame as the continuing staff blow.
     state = fresh()
     striker = actor(1, 0., 0., 0)

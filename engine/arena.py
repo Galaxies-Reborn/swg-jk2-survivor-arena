@@ -405,10 +405,16 @@ def controls(s, p, seat, k):
             if following and not (forward or side)
             else directional_cut(k, p, s["enemies"], forward, side)
         )
+    can_follow = current in CUTS and p["age"] >= math.ceil(p["duration"] * 0.72)
+    if (can_follow and p["style"] == 0 and p["energy"] >= 8
+            and ("guard" in taps or p.get("queued") == "guard")
+            and "switch" not in taps and p.get("queued") != "switch"):
+        # The damaging arc has finished. Give an explicit block the same
+        # opening as the next cut, even if held primary already buffered one.
+        p["queued"] = "guard"
+        p["duration"] = 0
     chained = (
-        current in CUTS
-        and requested is not None
-        and p["age"] >= math.ceil(p["duration"] * 0.72)
+        can_follow and requested is not None
         and p.get("queued") in (None, "attack")
         and "guard" not in taps
         and "switch" not in taps
