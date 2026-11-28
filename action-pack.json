@@ -194,6 +194,7 @@
   "return_tip_speed_mps": 24,
   "return_pairs": [["cut-left", "cut-right"]],
   "view_guard": {
+    "incoming_swings": ["staff-sweep", "staff-strike"],
     "clips": ["guard", "parry-top", "parry-left", "parry-right"],
     "grip_offset_m": [0.02, 0.17, -0.28],
     "forward_fraction": 0.58,
