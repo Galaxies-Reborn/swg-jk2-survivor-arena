@@ -210,6 +210,31 @@ def rules(kernel):
                 assert fighter["clip"] == ("guard" if age == block_at else "cut-right")
             assert blade(fighter, 0.5) is None and not fighter.get("queued")
     print("PASS guard after the active arc at every input tick of all three saber durations")
+    for incoming in (False, True):
+        fighter = actor(1, 0., 0., 0)
+        attack(fighter, "cut-right", 10, 0, lead=7)
+        state = fresh()
+        state.update(clock=7, players={"1": fighter})
+        if incoming:
+            raider = actor(4, 0., 1.4, 2)
+            raider.update(clip="overhead", age=6, duration=18, yaw=math.pi)
+            state.update(phase="fighting", wave=1, enemies=[raider])
+        seat = dict(slot=1, epoch=0, inputs=[dict(tap, button="guard")])
+        state, frame = step(state, [seat], k)
+        pose = frame["actors"][0]
+        if incoming:
+            assert pose["health"] == 83 and pose["clip"] == "staff-impact"
+            assert "guard_lift_tick" not in fighter
+        else:
+            assert (pose["clip"], pose["elapsed_ms"]) == ("guard", 0)
+            assert fighter["clip"] == "cut-right" and fighter["energy"] == 100
+            seat["inputs"] = []
+            state, confirmed = step(json.loads(json.dumps(state)), [seat], k)
+            blocked = confirmed["actors"][0]
+            assert (blocked["clip"], blocked["serial"], blocked["elapsed_ms"]) == (
+                "guard", pose["serial"], 50
+            )
+    print("PASS guard lift carries its pose across confirmation and yields to a late hit")
 
     # Reverse during a committed preparation using movement alone. The current
     # strike stays immutable and the redirected preparation survives a reload.
@@ -554,13 +579,17 @@ def verify_staff_publication(worker, a, b, kernel):
     raider = actor(4, 0., 1.4, 2)
     raider.update(clip="overhead", age=5, duration=18, yaw=math.pi)
     state.update(clock=7, phase="fighting", wave=1, enemies=[raider], players={"1": striker})
-    for expected in ("cut-right", "parry-top"):
-        if expected == "cut-right":
+    for expected in ("guard", "parry-top"):
+        if expected == "guard":
             a.send("attack", side=-1)
             a.send("guard", side=-1)
         b.send()
         job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
         state, frame = step(state, job["seats"], kernel)
+        if expected == "guard":
+            assert state["players"]["1"]["clip"] == "cut-right"
+            lifted = next(row for row in frame["actors"] if row["slot"] == 1)
+            assert lifted["elapsed_ms"] == 0 and lifted["serial"] == state["clock"]
         time.sleep(0.05)
         seq = [seat["seq"] for seat in sorted(job["seats"], key=lambda seat: seat["slot"])]
         worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])

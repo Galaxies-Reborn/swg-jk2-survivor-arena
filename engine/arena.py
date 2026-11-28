@@ -5,6 +5,7 @@ import math
 from pathlib import Path
 
 DT = 0.05
+PLAYER_GUARD_TICKS = 10
 RIPOSTE_DAMAGE = 44
 # Integrated root travel per 50 ms interval from anticipation through impact.
 # The six weights preserve the distance of the original three full strides.
@@ -193,6 +194,8 @@ def actor(slot, x, z, style):
 
 
 def start(a, clip, ticks, now):
+    if clip != "guard" or a.get("guard_lift_tick") != now - 1:
+        a.pop("guard_lift_tick", None)
     a.pop("recovery_pose", None)
     a.pop("rebound_pose", None)
     a.pop("parry_pose", None)
@@ -285,6 +288,7 @@ def shoot(s, p, k, charge):
 def controls(s, p, seat, k):
     now = s["clock"]
     if p["epoch"] != seat["epoch"]:
+        p.pop("guard_lift_tick", None)
         p.pop("strafe_tick", None)
         p.pop("steer_until", None)
         p.pop("follow_until", None)
@@ -454,7 +458,7 @@ def controls(s, p, seat, k):
                 start(p, "idle", 3, now)
             elif b == "guard" and p["style"] == 0 and p["energy"] >= 8:
                 p["energy"] -= 8
-                start(p, "guard", 10, now)
+                start(p, "guard", PLAYER_GUARD_TICKS, now)
             elif b == "guard" and p["style"] == 1:
                 p["charge"] = now or 1
             elif b == "attack" and p["style"] == 1:
@@ -496,6 +500,11 @@ def controls(s, p, seat, k):
         if not p["duration"]:
             p["clip"] = "walk" if math.hypot(p["vx"], p["vz"]) > 0.18 else "idle"
     p["age"] += 1
+    # This interval still resolves the final sweep. Once it is published,
+    # the arm can start lifting into the queued block for the next interval.
+    if (p["clip"] in CUTS and p.get("queued") == "guard" and p["energy"] >= 8
+            and p["age"] == math.ceil(p["duration"] * 0.72)):
+        p["guard_lift_tick"] = now
     if now % 4 == 0:
         p["energy"] = min(100, p["energy"] + 1)
 
@@ -983,6 +992,12 @@ def step(state, seats, k):
             * 50,
             duration_ms=a["duration"] * 50,
         )
+        lift = a.get("guard_lift_tick")
+        if lift is not None:
+            if a["clip"] in CUTS and lift == s["clock"]:
+                view.update(clip="guard", serial=lift, elapsed_ms=0, duration_ms=PLAYER_GUARD_TICKS * 50)
+            elif a["clip"] == "guard" and lift == a["serial"] - 1:
+                view["serial"] = lift
         if a["clip"] in ("walk", "idle") and "recovery_pose" in a:
             clip, tick, duration = a["recovery_pose"]
             elapsed = s["clock"] - tick
