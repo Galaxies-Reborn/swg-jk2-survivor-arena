@@ -34,11 +34,11 @@ ROOT = Path(__file__).resolve().parent
 
 
 def staff_counters():
-    def exchange(sweeping=False, dodge=0., jump=0., guard_at=None, turn=math.pi):
+    def exchange(sweeping=False, dodge=0., jump=0., guard_at=None, turn=math.pi, gap=None):
         s = fresh()
         s["wave"] = 1
         e = actor(3, 0., 0., 2)
-        p = actor(1, 0., 1.35 if sweeping else 1.85, 0)
+        p = actor(1, 0., gap if gap is not None else (1.35 if sweeping else 1.85), 0)
         if sweeping:
             e["last_staff"] = "overhead"
         pursue(s, e, [p])
@@ -57,6 +57,9 @@ def staff_counters():
     raider, target = exchange()
     assert target["health"] == 83 and raider["z"] > 0.6 and target["contact_kind"] == "hit"
     assert exchange(dodge=0.8)[1]["health"] == 100
+    assert exchange(gap=2.50)[1]["health"] == 83
+    assert exchange(gap=2.50, dodge=0.8)[1]["health"] == 100
+    assert exchange(gap=2.50, guard_at=7)[1]["health"] == 100
     assert exchange(sweeping=True, dodge=0.65)[1]["health"] == 86
     assert exchange(sweeping=True, jump=0.6)[1]["health"] == 100
     raider, target = exchange(guard_at=7)
@@ -72,6 +75,22 @@ def staff_counters():
     side_block = exchange(sweeping=True, dodge=0.83, guard_at=9)[1]
     assert side_block["parry_pose"] == [9, "parry-left", 8]
     assert exchange(guard_at=7, turn=0.)[1]["health"] == 83
+    for clip, plant in (("overhead", 4), ("staff-sweep", 6)):
+        for age, counter, health, result in (
+            (plant - 1, False, 100, "stagger"),
+            (plant, False, 100, clip),
+            (plant + 2, True, 100, "stagger"),
+            (plant + 1, False, 32, "down"),
+            (plant + 3, False, 100, "stagger"),
+        ):
+            fighter = actor(1, 0., 0., 0)
+            attack(fighter, "cut-left", 8, 10, counter=counter, lead=4)
+            hilt, tip = blade(fighter, 0.5)
+            raider = actor(3, (hilt[0] + tip[0]) / 2, (hilt[2] + tip[2]) / 2, 2)
+            raider.update(clip=clip, age=age, duration=19, health=health)
+            melee(fighter, [raider], 14)
+            assert raider["clip"] == result
+            assert raider["health"] == max(0, health - (44 if counter else 32))
     print("PASS committed Tusken lunge, sweep, sidestep, jump and facing parry")
 
 
@@ -461,6 +480,27 @@ def denied(call):
 
 
 def verify_staff_publication(worker, a, b, kernel):
+    # Both players must see damage on the same frame as the continuing staff blow.
+    state = fresh()
+    striker = actor(1, 0., 0., 0)
+    attack(striker, "cut-left", 8, 0, lead=4)
+    hilt, tip = blade(striker, 0.5)
+    raider = actor(4, (hilt[0] + tip[0]) / 2, (hilt[2] + tip[2]) / 2, 2)
+    raider.update(clip="overhead", duration=18, age=4, yaw=math.atan2(-raider["x"], -raider["z"]))
+    state.update(phase="fighting", wave=1, enemies=[raider], players={"1": striker})
+    for _ in range(3):
+        a.send()
+        b.send()
+        job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+        state, frame = step(state, job["seats"], kernel)
+        time.sleep(0.05)
+        seq = [seat["seq"] for seat in sorted(job["seats"], key=lambda seat: seat["slot"])]
+        worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+        for seat in (a, b):
+            rows = {r["slot"]: r for r in seat.rows()}
+            assert (rows[4]["clip"], rows[4]["health"]) == ("staff-strike", 68)
+            assert rows[1]["health"] == (83 if raider["age"] == 7 else 100)
+
     # Publish a sequence of real simulated frames through the authority boundary.
     # Place the target at staff range to exercise both attacks in a short test.
     state = fresh()

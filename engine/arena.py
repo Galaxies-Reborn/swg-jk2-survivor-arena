@@ -5,6 +5,7 @@ import math
 from pathlib import Path
 
 DT = 0.05
+RIPOSTE_DAMAGE = 44
 JUMP_PREP = 4
 JUMP_FLIGHT = 15
 JUMP_TICKS = 36  # Includes crouch, flight, impact and the return to stance.
@@ -93,7 +94,7 @@ def attack(p, clip, ticks, now, *, counter=False, lead=0):
         age=lead,
         last_cut=clip,
         follow_until=now + ticks - lead + 2,
-        strike_damage=44 if counter else 32,
+        strike_damage=RIPOSTE_DAMAGE if counter else 32,
         riposte_until=-1,
     )
 
@@ -672,7 +673,15 @@ def melee(p, enemies, now, nav=None):
                 continue
             e["contact_kind"] = "hit"
             damage = p.get("strike_damage", 32 if p["slot"] <= 2 else 12)
+            planted = (e["style"] == 2 and (
+                (e["clip"] == "overhead" and 4 <= e["age"] < 7)
+                or (e["clip"] == "staff-sweep" and 6 <= e["age"] < 9)
+            ))
             hurt(e, damage, now)
+            # Once the feet plant, an ordinary cut can trade with the blow.
+            # A kill or a timed riposte still stops it immediately.
+            if planted and e["health"] and damage < RIPOSTE_DAMAGE:
+                continue
             if e["health"]:
                 start(e, "stagger", 4, now)
                 e["follow_until"] = -1
@@ -737,7 +746,7 @@ def staff_attack(s, e, players, nav):
     if not sweeping and 4 <= age <= 6:
         # Plant, drive forward, then strike. Stop short of a player's capsule.
         gap = min(distance(e, p) for p in players)
-        advance = min(0.22, max(0.0, gap - 0.64))
+        advance = min(e.get("staff_stride", 0.22), max(0.0, gap - 0.64))
         if nav:
             nav.slide(e, fx * advance, fz * advance)
         else:
@@ -824,7 +833,7 @@ def pursue(s, e, players, nav=None):
         if e["style"] == 2 and e["clip"] in ("overhead", "staff-sweep"):
             staff_attack(s, e, players, nav)
         return
-    if dist <= (1.48 if e["style"] == 0 else 1.94) and (not nav or nav.clear(e, p)):
+    if dist <= (1.48 if e["style"] == 0 else 2.50) and (not nav or nav.clear(e, p)):
         if e["style"] == 0:
             sequence = ("down-right", "cut-left", "overhead", "up-right")
             index = e.get("cut_index", 0)
@@ -832,6 +841,7 @@ def pursue(s, e, players, nav=None):
             e["cut_index"] = index + 1
         else:
             sweep = dist <= 1.48 and e.get("last_staff") == "overhead"
+            e["staff_stride"] = min(0.39, max(0.22, (dist - 1.35) / 3))
             attack_clip = "staff-sweep" if sweep else "overhead"
             start(e, attack_clip, 19 if sweep else 18, now)
             e["last_staff"] = attack_clip
