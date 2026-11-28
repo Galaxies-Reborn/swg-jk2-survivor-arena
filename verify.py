@@ -60,6 +60,28 @@ def staff_counters():
     assert exchange(gap=2.50)[1]["health"] == 83
     assert exchange(gap=2.50, dodge=0.8)[1]["health"] == 100
     assert exchange(gap=2.50, guard_at=7)[1]["health"] == 100
+    # Commit to the distant player, then have a second player enter the scene.
+    for peer_x, peer_z, stop in (
+        (0., -0.60, 1.15),
+        (0.66, 0.10, 1.15),
+        (0., 1.40, 0.76),
+        (0.48, 1.40, 1.40 - math.sqrt(0.64**2 - 0.48**2)),
+    ):
+        state = fresh()
+        raider = actor(4, 0., 0., 2)
+        target = actor(1, 0., 2.50, 0)
+        peer = actor(2, peer_x, peer_z, 0)
+        pursue(state, raider, [target])
+        travel = []
+        for tick in range(1, 9):
+            state["clock"] = tick
+            previous = raider["z"]
+            pursue(state, raider, [target, peer])
+            travel.append(raider["z"] - previous)
+        assert math.isclose(raider["z"], stop)
+        if stop == 1.15:
+            assert target["health"] < 100 and peer["health"] == 100
+            assert max(abs(b - a) for a, b in zip(travel, travel[1:])) < 0.14
     assert exchange(sweeping=True, dodge=0.65)[1]["health"] == 86
     assert exchange(sweeping=True, jump=0.6)[1]["health"] == 100
     raider, target = exchange(guard_at=7)

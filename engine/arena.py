@@ -6,6 +6,9 @@ from pathlib import Path
 
 DT = 0.05
 RIPOSTE_DAMAGE = 44
+# Integrated root travel per 50 ms interval from anticipation through impact.
+# The six weights preserve the distance of the original three full strides.
+STAFF_LUNGE_TRAVEL = (0.15, 0.50, 0.85, 0.85, 0.50, 0.15)
 JUMP_PREP = 4
 JUMP_FLIGHT = 15
 JUMP_TICKS = 36  # Includes crouch, flight, impact and the return to stance.
@@ -743,10 +746,17 @@ def staff_attack(s, e, players, nav):
     sweeping = e["clip"] == "staff-sweep"
     age = e["age"]
     fx, fz = math.sin(e["yaw"]), math.cos(e["yaw"])
-    if not sweeping and 4 <= age <= 6:
-        # Plant, drive forward, then strike. Stop short of a player's capsule.
-        gap = min(distance(e, p) for p in players)
-        advance = min(e.get("staff_stride", 0.22), max(0.0, gap - 0.64))
+    if not sweeping and 2 <= age <= 7:
+        advance = e.get("staff_stride", 0.22) * STAFF_LUNGE_TRAVEL[age - 2]
+        # Stop at the first capsule in the line of travel. Someone standing
+        # beside or behind the raider should not freeze its forward footwork.
+        for p in players:
+            dx, dz = p["x"] - e["x"], p["z"] - e["z"]
+            along = dx * fx + dz * fz
+            across = abs(dx * fz - dz * fx)
+            if along > 0 and across < 0.64:
+                clearance = along - math.sqrt(0.64 ** 2 - across ** 2)
+                advance = min(advance, max(0.0, clearance))
         if nav:
             nav.slide(e, fx * advance, fz * advance)
         else:
