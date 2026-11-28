@@ -995,9 +995,9 @@ def step(state, seats, k):
         lift = a.get("guard_lift_tick")
         if lift is not None:
             if a["clip"] in CUTS and lift == s["clock"]:
-                view.update(clip="guard", serial=lift, elapsed_ms=0, duration_ms=PLAYER_GUARD_TICKS * 50)
+                view.update(clip="guard-from-cut", serial=lift, elapsed_ms=0, duration_ms=PLAYER_GUARD_TICKS * 50)
             elif a["clip"] == "guard" and lift == a["serial"] - 1:
-                view["serial"] = lift
+                view.update(clip="guard-from-cut", serial=lift)
         if a["clip"] in ("walk", "idle") and "recovery_pose" in a:
             clip, tick, duration = a["recovery_pose"]
             elapsed = s["clock"] - tick
@@ -1010,7 +1010,7 @@ def step(state, seats, k):
         if a["clip"] == "guard" and "parry_pose" in a:
             tick, clip, duration = a["parry_pose"]
             view.update(
-                clip=clip,
+                clip="parry-top-from-cut" if view["clip"] == "guard-from-cut" and clip == "parry-top" else clip,
                 serial=tick,
                 elapsed_ms=min(s["clock"] - tick, duration) * 50,
                 duration_ms=duration * 50,

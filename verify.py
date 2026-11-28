@@ -226,13 +226,13 @@ def rules(kernel):
             assert pose["health"] == 83 and pose["clip"] == "staff-impact"
             assert "guard_lift_tick" not in fighter
         else:
-            assert (pose["clip"], pose["elapsed_ms"]) == ("guard", 0)
+            assert (pose["clip"], pose["elapsed_ms"]) == ("guard-from-cut", 0)
             assert fighter["clip"] == "cut-right" and fighter["energy"] == 100
             seat["inputs"] = []
             state, confirmed = step(json.loads(json.dumps(state)), [seat], k)
             blocked = confirmed["actors"][0]
             assert (blocked["clip"], blocked["serial"], blocked["elapsed_ms"]) == (
-                "guard", pose["serial"], 50
+                "guard-from-cut", pose["serial"], 50
             )
     print("PASS guard lift carries its pose across confirmation and yields to a late hit")
 
@@ -579,14 +579,14 @@ def verify_staff_publication(worker, a, b, kernel):
     raider = actor(4, 0., 1.4, 2)
     raider.update(clip="overhead", age=5, duration=18, yaw=math.pi)
     state.update(clock=7, phase="fighting", wave=1, enemies=[raider], players={"1": striker})
-    for expected in ("guard", "parry-top"):
-        if expected == "guard":
+    for expected in ("guard-from-cut", "parry-top-from-cut"):
+        if expected == "guard-from-cut":
             a.send("attack", side=-1)
             a.send("guard", side=-1)
         b.send()
         job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
         state, frame = step(state, job["seats"], kernel)
-        if expected == "guard":
+        if expected == "guard-from-cut":
             assert state["players"]["1"]["clip"] == "cut-right"
             lifted = next(row for row in frame["actors"] if row["slot"] == 1)
             assert lifted["elapsed_ms"] == 0 and lifted["serial"] == state["clock"]
@@ -596,7 +596,7 @@ def verify_staff_publication(worker, a, b, kernel):
         for seat in (a, b):
             rows = {r["slot"]: r for r in seat.rows()}
             assert (rows[1]["clip"], rows[1]["health"]) == (expected, 100)
-            if expected == "parry-top":
+            if expected == "parry-top-from-cut":
                 assert rows[4]["clip"] == "stagger" and rows[1]["contact_point"]
     print("PASS buffered guard catches a staff strike on the first recovery tick for both players")
 
