@@ -13,7 +13,8 @@
   "styles": [
     "Lightsaber",
     "Blaster",
-    "Raider"
+    "Raider",
+    "Gamorrean"
   ],
   "bindings": {
     "Mouse1": "attack",
@@ -127,10 +128,18 @@
       ],
       "beams": [],
       "travels": false
+    },
+    {
+      "joint": "hold_r",
+      "mesh": "appearance/mesh/wp_mle_axe_heavy_duty_l0.msh",
+      "styles": [3],
+      "beams": [],
+      "travels": false
     }
   ],
-  "walk_upper": {"2": "staff-ready"},
+  "walk_upper": {"2": "staff-ready", "3": "staff-ready"},
   "overrides": {
+    "3": {"idle": "staff-ready", "stagger": "staff-recoil", "walk": "run"},
     "2": {
       "stagger": "staff-recoil",
       "idle": "staff-ready",
@@ -153,9 +162,10 @@
   ],
   "movement_lead_m": 0.14,
   "gait_full_speed_mps": 5.8,
-  "actor_templates": {"2": "object/mobile/shared_tusken_raider.iff"},
+  "actor_templates": {"2": "object/mobile/shared_tusken_raider.iff", "3": "object/mobile/shared_gamorrean.iff"},
   "appearances": {
-    "2": "appearance/tusken_raider_m.sat"
+    "2": "appearance/tusken_raider_m.sat",
+    "3": "appearance/gamorrean_m.sat"
   },
   "clip_timing": {
     "staff-sweep": [[0,0],[0.09,0.12],[0.21,0.41],[0.32,0.52],[0.55,0.71],[0.77,0.85],[1,1]],

@@ -237,8 +237,12 @@ def fresh():
     )
 
 
+ENCOUNTERS = ("Door breach", "Crossfire", "Imperial assault")
+
+
 def spawn_wave(s, nav=None):
     s["wave"] += 1
+    encounter = (s["wave"] - 1) % len(ENCOUNTERS)
     count = min(2 + s["wave"], 12)
     s["enemies"] = []
     s["arrivals"] = []
@@ -247,8 +251,14 @@ def spawn_wave(s, nav=None):
         e = actor(3 + i, 0, (-1 if door else 1) * SPAWN_RADIUS, 2)
         if nav:
             e.update(nav.entrances[door])
-        if i == 0 or (i >= 4 and i % 4 == 0):
+        if encounter == 2 and i == 1:
+            e.update(style=3, health=100)
+        elif encounter == 2 and i % 3 != 1:
+            e.update(style=1, health=min(80, 40 + 3 * s["wave"]))
+        elif i % 4 == 0:
             e.update(style=0, health=min(100, 52 + 4 * s["wave"]))
+        elif encounter == 1 and i % 4 == 2:
+            e.update(style=1, health=min(80, 35 + 3 * s["wave"]))
         else:
             e["health"] = min(100, 38 + 5 * s["wave"])
         if i < 2:
@@ -531,10 +541,15 @@ def blade(actor, frame_fraction):
     if actor["clip"] not in CUTS:
         return None
     phase = (actor["age"] - 1 + frame_fraction) / (actor["duration"] or 9)
+    linked_side = actor["slot"] <= 2 and actor["duration"] == 8 and actor["clip"] in ("cut-left", "cut-right")
+    if linked_side and actor["clip"] == "cut-left":
+        # The backhand carries across the body later in both camera views.
+        # Move the full contact interval so its width and sweep speed survive.
+        phase -= 0.075
     if not 0.22 <= phase <= 0.72:
         return None
     t = (phase - 0.22) / 0.50
-    if actor["slot"] <= 2 and actor["duration"] == 8 and actor["clip"] in ("cut-left", "cut-right"):
+    if linked_side:
         # The player's linked lateral cut carries its outgoing guard before
         # accelerating across the body. Keep both active-window boundaries.
         t *= 0.15 + 0.85 * t
@@ -708,7 +723,7 @@ def melee(p, enemies, now, nav=None):
             push(e, p, 0.18, nav)
 
 
-def projectiles(s, nav=None):
+def projectiles(s, nav=None, players=()):
     trails = []
     surviving = []
     for b in s["bolts"]:
@@ -729,7 +744,7 @@ def projectiles(s, nav=None):
                     end = [x, y, z]
                     break
                 b["cell"], b["ground"] = surface
-        for e in s["enemies"]:
+        for e in (players if b.get("hostile") else s["enemies"]):
             if not e["health"]:
                 continue
             # A vertical body capsule. Find first contact along the bolt's swept segment.
@@ -738,14 +753,20 @@ def projectiles(s, nav=None):
                 if t >= min(best, wall):
                     break
                 x, y, z = [a + d * t for a, d in zip(origin, direction)]
-                local_y = y - e.get("ground", 0.0)
+                local_y = y - e.get("ground", 0.0) - e["y"]
                 dy = local_y - max(0.32, min(1.45, local_y))
                 if (x - e["x"]) ** 2 + (z - e["z"]) ** 2 + dy**2 <= 0.38**2:
                     nearest, best = e, t
                     break
         if nearest is not None:
             end = [a + d * best for a, d in zip(origin, direction)]
-            hurt(nearest, b["damage"], s["clock"])
+            guarding = (b.get("hostile") and nearest["style"] == 0 and nearest["clip"] == "guard"
+                        and math.sin(nearest["yaw"]) * direction[0] + math.cos(nearest["yaw"]) * direction[2] < -0.45)
+            if guarding:
+                nearest["clash"] = [s["clock"], *end]
+                nearest["contact_kind"] = "guard"
+            else:
+                hurt(nearest, b["damage"], s["clock"])
         elif (
             wall > length
             and b.get("ground", 0.0) < end[1] < b.get("ground", 0.0) + 3.8
@@ -812,7 +833,7 @@ def staff_attack(s, e, players, nav):
             return
         p["clash"] = [now, x, foot + (0.7 if sweeping else 1.1), z]
         p["contact_kind"] = "hit"
-        hurt(p, min(30, (13 if sweeping else 16) + s["wave"]), now)
+        hurt(p, min(36, (24 if e["style"] == 3 else 13 if sweeping else 16) + s["wave"]), now)
         if p["health"]:
             start(p, "stagger", 3, now)
             p["rebound_pose"] = "staff-impact"
@@ -828,7 +849,7 @@ def pursue(s, e, players, nav=None):
     dx, dz = p["x"] - e["x"], p["z"] - e["z"]
     dist = math.hypot(dx, dz)
     # Commit the facing at the beginning of a cut so its telegraph can be dodged.
-    if e["clip"] not in CUTS and e["clip"] != "staff-sweep":
+    if e["clip"] not in CUTS and e["clip"] not in ("staff-sweep", "aim", "fire"):
         e["yaw"] = math.atan2(dx, dz)
     e["age"] += 1
     if e["style"] == 0:
@@ -854,13 +875,26 @@ def pursue(s, e, players, nav=None):
             start(e, "guard", 7, now)
             e["guard_ready"] = now + 28
             return
+    if e["style"] == 1 and e["clip"] == "aim" and e["age"] >= e["duration"]:
+        direction = e.pop("aim")
+        s["bolts"].append(dict(pos=[e["x"], e.get("ground", 0.) + 1.42, e["z"]],
+                               dir=direction, cell=e.get("cell"), ground=e.get("ground", 0.),
+                               damage=min(18, 8 + s["wave"]), life=15, hostile=True))
+        start(e, "fire", 12, now)
+        return
     if e["duration"] and e["age"] >= e["duration"]:
         finish(e, now)
     if e["duration"]:
-        if e["style"] == 2 and e["clip"] in ("overhead", "staff-sweep"):
+        if e["style"] in (2, 3) and e["clip"] in ("overhead", "staff-sweep"):
             staff_attack(s, e, players, nav)
         return
-    if dist <= (1.48 if e["style"] == 0 else 2.50) and (not nav or nav.clear(e, p)):
+    if e["style"] == 1 and dist <= 10. and (not nav or nav.clear(e, p)):
+        height = p.get("ground", 0.) + p["y"] + 1.05 - e.get("ground", 0.) - 1.42
+        length = max(0.01, math.hypot(dist, height))
+        e["aim"] = [dx / length, height / length, dz / length]
+        start(e, "aim", 11, now)
+        return
+    if e["style"] != 1 and dist <= (1.48 if e["style"] == 0 else 2.50) and (not nav or nav.clear(e, p)):
         if e["style"] == 0:
             sequence = ("down-right", "cut-left", "overhead", "up-right")
             index = e.get("cut_index", 0)
@@ -870,7 +904,7 @@ def pursue(s, e, players, nav=None):
             sweep = dist <= 1.48 and e.get("last_staff") == "overhead"
             e["staff_stride"] = min(0.39, max(0.22, (dist - 1.35) / 3))
             attack_clip = "staff-sweep" if sweep else "overhead"
-            start(e, attack_clip, 19 if sweep else 18, now)
+            start(e, attack_clip, 24 if e["style"] == 3 else 19 if sweep else 18, now)
             e["last_staff"] = attack_clip
     else:
         speed = (2.6 if e["style"] == 0 else min(3.6, 2.85 + s["wave"] * 0.12)) * DT
@@ -923,12 +957,12 @@ def step(state, seats, k):
     if s["phase"] == "fighting":
         if s.get("arrivals") and s["clock"] >= s["next_arrival"]:
             s["enemies"].append(s["arrivals"].pop(0))
-            s["next_arrival"] = s["clock"] + 12
+            s["next_arrival"] = s["clock"] + (8 if s["wave"] % 3 == 0 else 12)
         before = sum(e["health"] > 0 for e in s["enemies"])
         for p in active:
             if p["health"]:
                 melee(p, s["enemies"], s["clock"], k.navigation)
-        trails = projectiles(s, k.navigation)
+        trails = projectiles(s, k.navigation, active)
         for e in s["enemies"]:
             pursue(s, e, [p for p in active if p["health"]], k.navigation)
         remaining = sum(e["health"] > 0 for e in s["enemies"])
@@ -941,7 +975,13 @@ def step(state, seats, k):
                 p["health"] = min(100, p["health"] + 35)
                 start(p, "idle", 0, s["clock"])
     enemies = [e for e in s["enemies"] if e["health"]]
-    caption = f"Wave {s['wave']}  |  {len(enemies)} raiders  |  Score {s['score']}"
+    upcoming = s["phase"] == "intermission"
+    wave = s["wave"] + int(upcoming)
+    sector, encounter = divmod(max(0, wave - 1), len(ENCOUNTERS))
+    remaining = len(enemies) + len(s.get("arrivals", []))
+    caption = f"Wave {wave}  |  Sector {sector + 1}: {ENCOUNTERS[encounter]}  |  Score {s['score']}"
+    if s["phase"] == "fighting":
+        caption += f"  |  {remaining} hostiles left"
     if s["phase"] == "intermission":
         caption += f"  |  Next wave in {math.ceil(s['wait'] * DT)}s"
     if s["phase"] == "defeat":
@@ -981,7 +1021,7 @@ def step(state, seats, k):
             )
         }
         view["y"] += a.get("ground", 0.0)
-        if a["style"] == 2 and a["clip"] == "overhead":
+        if a["style"] in (2, 3) and a["clip"] == "overhead":
             view["clip"] = "staff-strike"
         if a["clip"] == "stagger" and "rebound_pose" in a:
             view["clip"] = a["rebound_pose"]

@@ -334,7 +334,7 @@ pub fn commit_frame(
     for actor in &frame.actors {
         if !(1..=32).contains(&actor.slot)
             || !ids.insert(actor.slot)
-            || actor.style > 2
+            || actor.style > if actor.slot <= 2 { 1 } else { 3 }
             || actor.clip.len() > 48
             || ![actor.x, actor.y, actor.z, actor.yaw, actor.pitch]
                 .iter()

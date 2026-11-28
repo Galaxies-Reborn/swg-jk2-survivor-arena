@@ -116,7 +116,38 @@ def staff_counters():
     print("PASS committed Tusken lunge, sweep, sidestep, jump and facing parry")
 
 
+def crossfire():
+    s = fresh()
+    for wave in range(1, 4):
+        spawn_wave(s)
+        roles = [e["style"] for e in s["enemies"] + s["arrivals"]]
+        assert roles.count(1) == (0, 1, 3)[wave - 1]
+        assert roles.count(3) == int(wave == 3)
+    for dodge, guard, expected in ((False, False, 89), (True, False, 100), (False, True, 100)):
+        player, ally = actor(1, 0., 5., 0), actor(2, 3., 5., 1)
+        player["yaw"] = math.pi
+        trooper = actor(3, 0., 0., 1)
+        s.update(bolts=[], enemies=[trooper])
+        pursue(s, trooper, [player, ally])
+        assert trooper["clip"] == "aim"
+        if dodge:
+            player["x"] = 2.
+        if guard:
+            player["clip"] = "guard"
+        for _ in range(11):
+            s["clock"] += 1
+            pursue(s, trooper, [player, ally])
+        assert len(s["bolts"]) == 1 and trooper["clip"] == "fire"
+        for _ in range(15):
+            projectiles(s, players=[player, ally])
+        assert player["health"] == expected and ally["health"] == trooper["health"] == 100
+        if guard:
+            assert player["contact_kind"] == "guard"
+    print("PASS three encounter rosters and committed trooper shots, sidestep and frontal saber guard")
+
+
 def rules(kernel):
+    crossfire()
     staff_counters()
     for clip, sign in (("cut-left", 1), ("cut-right", -1)):
         fighter = actor(1, 0, 0, 0)
@@ -125,8 +156,9 @@ def rules(kernel):
             position = phase * fighter["duration"]
             fighter["age"] = math.floor(position) + 1
             return blade(fighter, position % 1)
-        assert at(0.21) is None and at(0.73) is None
-        assert at(0.54)[1][0] * sign < 0 < at(0.58)[1][0] * sign
+        delay = 0.075 if clip == "cut-left" else 0.
+        assert at(0.21 + delay) is None and at(0.73 + delay) is None
+        assert at(0.54 + delay)[1][0] * sign < 0 < at(0.58 + delay)[1][0] * sign
     print("PASS linked saber sweeps cross forward during the displayed return cut")
     pack = json.loads((ROOT / "action-pack.json").read_bytes())
     swings = pack["view_swings"]
@@ -572,6 +604,34 @@ def verify_closing_redirect(worker, a, b, kernel):
     print("PASS both identities observe the closing-tick redirect for all four diagonal windups")
 
 
+def verify_crossfire_publication(worker, a, b, kernel):
+    state = fresh()
+    state.update(phase="fighting", wave=3, enemies=[actor(3, -0.55, 5., 1), actor(4, 8., 8., 3)])
+    seen = set()
+    for _ in range(22):
+        a.send()
+        b.send()
+        job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+        state, frame = step(state, job["seats"], kernel)
+        time.sleep(0.05)
+        seq = [seat["seq"] for seat in sorted(job["seats"], key=lambda seat: seat["slot"])]
+        worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+        views = [observer.rows() for observer in (a, b)]
+        for rows in views:
+            shooter = next(r for r in rows if r["slot"] == 3)
+            assert shooter["style"] == 1 and any(r["slot"] == 4 and r["style"] == 3 for r in rows)
+            mine = next(r for r in rows if r["mine"])
+            assert "Imperial assault" in mine["caption"]
+        for field in ("health", "clip", "serial"):
+            assert {r["slot"]: r[field] for r in views[0]} == {r["slot"]: r[field] for r in views[1]}
+        seen.add(shooter["clip"])
+        if state["players"]["1"]["health"] < 100:
+            break
+    assert {"aim", "fire"} <= seen and state["players"]["1"]["health"] == 89
+    assert state["players"]["2"]["health"] == 100
+    print("PASS both seats observe the Imperial assault, blaster telegraph and same bolt damage")
+
+
 def verify_staff_publication(worker, a, b, kernel):
     state = fresh()
     striker = actor(1, 0., 0., 0)
@@ -747,6 +807,7 @@ def live(endpoint, wasm, kernel):
             )
 
         verify_closing_redirect(worker, a, b, Kernel(kernel.resolve()))
+        verify_crossfire_publication(worker, a, b, Kernel(kernel.resolve()))
         verify_staff_publication(worker, a, b, Kernel(kernel.resolve()))
         verify_contact_publication(worker, a, b, Kernel(kernel.resolve()))
         staged_revision = json.loads(worker.rows("simulation_work")[0]["snapshot"])["revision"]
