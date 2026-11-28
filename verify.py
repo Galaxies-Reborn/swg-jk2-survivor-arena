@@ -501,6 +501,37 @@ def denied(call):
     raise AssertionError("Expected server rejection")
 
 
+def verify_closing_redirect(worker, a, b, kernel):
+    for side in (-1, 1):
+        for forward in (-1, 1):
+            state = fresh()
+            lateral = "cut-right" if side > 0 else "cut-left"
+            diagonal = ("down-" if forward > 0 else "up-") + ("left" if side > 0 else "right")
+            for tick in range(1, 14):
+                if tick < 5:
+                    a.send("attack", side=side)
+                elif tick <= 10:
+                    a.send("attack", forward=forward, side=-side)
+                if tick >= 10:
+                    # At tick ten both packets arrive in sequence in one job.
+                    a.send(side=side)
+                b.send()
+                job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+                state, frame = step(state, job["seats"], kernel)
+                time.sleep(0.05)
+                seq = [seat["seq"] for seat in sorted(job["seats"], key=lambda seat: seat["slot"])]
+                worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+                expected = lateral
+                if 8 <= tick < 10:
+                    expected = "ready-" + diagonal
+                elif 10 <= tick < 13:
+                    expected = "ready-" + lateral
+                for observer in (a, b):
+                    row = next(row for row in observer.rows() if row["slot"] == 1)
+                    assert row["clip"] == expected, (tick, side, forward, row["clip"], expected)
+    print("PASS both identities observe the closing-tick redirect for all four diagonal windups")
+
+
 def verify_staff_publication(worker, a, b, kernel):
     # Both players must see damage on the same frame as the continuing staff blow.
     state = fresh()
@@ -648,6 +679,7 @@ def live(endpoint, wasm, kernel):
                 ]
             )
 
+        verify_closing_redirect(worker, a, b, Kernel(kernel.resolve()))
         verify_staff_publication(worker, a, b, Kernel(kernel.resolve()))
         verify_contact_publication(worker, a, b, Kernel(kernel.resolve()))
         staged_revision = json.loads(worker.rows("simulation_work")[0]["snapshot"])["revision"]

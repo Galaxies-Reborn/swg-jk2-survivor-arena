@@ -361,7 +361,9 @@ def controls(s, p, seat, k):
             redirect = (
                 steer_axes
                 and now <= p.get("steer_until", -1)
-                and p["age"] < p["duration"]
+                # Age includes the last published ready pose. Its closing
+                # tick still consumes movement before committing a strike.
+                and p["age"] <= p["duration"]
             )
             desired = (
                 directional_cut(k, p, s["enemies"], *steer_axes) if redirect else dest
