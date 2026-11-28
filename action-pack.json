@@ -564,6 +564,12 @@
         ]
       },
       "guard": {
+        "min_energy": 8,
+        "follow_through": {
+          "from": ["overhead", "down-right", "up-right", "cut-right", "down-left", "up-left", "cut-left", "back"],
+          "clip": "guard-from-cut",
+          "start_fraction": 0.72
+        },
         "interruptible_clips": ["recover-cut-right", "recover-cut-left", "recover-up-right", "recover-up-left", "recover-down-right", "recover-down-left", "recover-overhead"],
         "duration_ms": 500,
         "clips": [
