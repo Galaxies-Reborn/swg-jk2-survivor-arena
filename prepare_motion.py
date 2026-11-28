@@ -11,7 +11,6 @@ from zipfile import ZipFile
 
 # These are action identifiers from the JK2 multiplayer fast saber style.
 ACTIONS = {
-    "guard": "BOTH_P1_S1_T_",
     "recover-cut-right": "BOTH_R1__R_S1",
     "recover-cut-left": "BOTH_R1__L_S1",
     "recover-up-right": "BOTH_R1_TR_S1",
@@ -275,6 +274,15 @@ def decode(data, cfg, model, saber):
             _, strike = read_clip(ACTIONS[clip.removeprefix("ready-")])
             frames_out.append(strike[0])
         clips[clip] = dict(fps=fps, frames=frames_out, entry=entry)
+    # BOTH_K1_S1_T_ approaches with the wrist low. Samples 2 and 3
+    # raise the blade across the body. Hold the latter as the guard and
+    # start the recoil on that same pose to preserve both arms and grip roll.
+    knockaway = clips["parry-top"]
+    frames_out = knockaway["frames"]
+    if len(frames_out) < 5:
+        raise ValueError("Overhead knockaway is missing its contact or recovery frames")
+    clips["guard"] = dict(fps=knockaway["fps"], frames=frames_out[2:4], entry=0)
+    knockaway["frames"] = frames_out[3:]
     # All moves start from the same calibration so a return keeps the palm
     # orientation of the preceding move even when it skips its windup.
     guard = clips["cut-left"]["frames"][0]
