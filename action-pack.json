@@ -355,6 +355,7 @@
     "recover-overhead": 14, "recover-cut-left": 14, "recover-cut-right": 14
   },
   "lateral_view_center_depth": 0.88,
+  "lateral_view_phase_lead_ms": [70, -45],
   "lateral_view_grip_m": [0.26, -0.20, -0.10],
   "return_pairs": [["cut-left", "cut-right"]],
   "view_guard": {
