@@ -300,6 +300,28 @@ def rules(kernel):
         assert swing["clip"] == expected
     print("PASS directional swing survives same-tick strafe release")
 
+    for side in (-1, 1):
+        directed = dict(tap, side=side)
+        for commands, natural in (
+            ([directed, neutral_attack], True),
+            ([directed, release], False),
+            ([neutral_attack, dict(strafe, side=side)], False),
+        ):
+            fighter = actor(1, 0, 0, 0)
+            state = fresh()
+            first = "cut-right" if side > 0 else "cut-left"
+            mirrored = "cut-left" if side > 0 else "cut-right"
+            for tick in range(1, 9):
+                state["clock"] = tick
+                inputs = [directed] if tick < 6 else commands if tick == 6 else []
+                controls(state, fighter, dict(epoch=0, inputs=inputs), k)
+                if tick == 6:
+                    fighter = json.loads(json.dumps(fighter))
+                if tick < 8:
+                    assert fighter["clip"] == first
+            assert fighter["clip"] == (mirrored if natural else "ready-" + first)
+    print("PASS neutral held attack and ordered steering survive buffered combo restore")
+
     for duration in (6, 8, 10):
         for guard_age in range(1, duration + 1):
             fighter = actor(1, 0., 0., 0)
@@ -1247,6 +1269,23 @@ def live(endpoint, wasm, kernel):
             else:
                 raise AssertionError("Peer did not observe the movement-only redirect")
             print("PASS peer-visible mid-combo strafe reversal", flush=True)
+            opening = peer["serial"]
+            ordered = False
+            end = time.monotonic() + 1.5
+            while time.monotonic() < end:
+                peer = next(r for r in b.rows() if r["slot"] == 1)
+                if peer["serial"] == opening and peer["elapsed_ms"] >= 150 and not ordered:
+                    a.send("attack", side=1)
+                    a.send("attack")
+                    ordered = True
+                if peer["serial"] != opening:
+                    assert ordered and peer["clip"] == "cut-left", peer["clip"]
+                    assert next(r for r in a.rows() if r["mine"])["clip"] == "cut-left"
+                    break
+                time.sleep(0.008)
+            else:
+                raise AssertionError("Both seats must see the natural return after strafe release")
+            print("PASS both seats see neutral held attack return directly from the lateral cut", flush=True)
             b.leave()
             assert b.rows() == []
             assert not any(r["slot"] == 2 for r in a.rows())

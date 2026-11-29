@@ -322,11 +322,17 @@ def controls(s, p, seat, k):
     cut_axes = None
     release_axes = None
     steer_axes = None
+    follow_axes = None
     yaw_input = pitch_input = 0
     for i in seat["inputs"]:
         axes = (i["forward"], i["side"])
         if any(axes) and (axes != (p["forward"], p["side"]) or i["button"] == "attack"):
             steer_axes = axes
+            follow_axes = axes
+        elif i["button"] == "attack":
+            # Held attack at neutral requests the natural return. A plain
+            # key-up still preserves the direction of a single buffered tap.
+            follow_axes = axes
         p.update(forward=i["forward"], side=i["side"], turn=i["turn"], last_input=now)
         if i["side"]:
             p.update(strafe_axes=(i["forward"], i["side"]), strafe_tick=now)
@@ -409,13 +415,11 @@ def controls(s, p, seat, k):
         current in CUTS
         and p["age"] >= math.ceil(p["duration"] * 0.35)
         and "attack" in taps
+        and p.get("queued") in (None, "attack")
     ):
-        if p.get("queued") in (None, "attack"):
-            p["queued"] = "attack"
-            if cut_axes != (0, 0) or not p.get("queued_cut_axes"):
-                p["queued_cut_axes"] = cut_axes
-    if current in CUTS and p.get("queued") == "attack" and steer_axes:
-        p["queued_cut_axes"] = steer_axes
+        p["queued"] = "attack"
+    if current in CUTS and p.get("queued") == "attack" and follow_axes is not None:
+        p["queued_cut_axes"] = follow_axes
     requested = None
     if p["style"] == 0 and ("attack" in taps or p.get("queued") == "attack"):
         forward, side = (
