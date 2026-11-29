@@ -265,10 +265,10 @@ def decode(data, cfg, model, saber):
         if clip in ("cut-right", "cut-left"):
             start = "BOTH_S1_S1__L" if clip == "cut-right" else "BOTH_S1_S1__R"
             _, windup = read_clip(start)
-            # The start clip leads into the first frame of the attack. Connected
-            # returns enter at the strike marker and bypass this guard-to-side move.
-            entry = len(windup) - 1
-            frames_out = windup[:-1] + frames_out
+            # The last windup key and first attack key have distinct wrist and
+            # blade poses. Linked cuts enter at the first attack key.
+            entry = len(windup)
+            frames_out = windup + frames_out
         if clip.startswith("ready-"):
             # Starts and spinning transitions both end on a different GLA
             # range from the attack. Carry the actual strike pose into the
