@@ -262,6 +262,7 @@ def decode(data, cfg, model, saber):
     for clip, name in ACTIONS.items():
         fps, frames_out = read_clip(name)
         entry = 0
+        first_interval_frames = 1
         if clip in ("cut-right", "cut-left"):
             start = "BOTH_S1_S1__L" if clip == "cut-right" else "BOTH_S1_S1__R"
             _, windup = read_clip(start)
@@ -269,6 +270,15 @@ def decode(data, cfg, model, saber):
             # blade poses. Linked cuts enter at the first attack key.
             entry = len(windup)
             frames_out = windup + frames_out
+        if clip.startswith("recover-"):
+            # Release starts at the finished strike. The retail return occupies
+            # a separate frame range and its first key is already moving home.
+            _, strike = read_clip(ACTIONS[clip.removeprefix("recover-")])
+            # Give a wide cross-range turn two sample intervals, then resume
+            # the retail cadence for the return itself.
+            if sum(a * b for a, b in zip(strike[-1]["blade"], frames_out[0]["blade"])) < math.cos(math.radians(30)):
+                first_interval_frames = 2
+            frames_out.insert(0, strike[-1])
         if clip.startswith("ready-"):
             # Starts and spinning transitions both end on a different GLA
             # range from the attack. Carry the actual strike pose into the
@@ -276,6 +286,8 @@ def decode(data, cfg, model, saber):
             _, strike = read_clip(ACTIONS[clip.removeprefix("ready-")])
             frames_out.append(strike[0])
         clips[clip] = dict(fps=fps, frames=frames_out, entry=entry)
+        if first_interval_frames != 1:
+            clips[clip]["first_interval_frames"] = first_interval_frames
     # BOTH_K1_S1_T_ approaches with the wrist low. Samples 2 and 3
     # raise the blade across the body. Hold the latter as the guard and
     # start the recoil on that same pose to preserve both arms and grip roll.

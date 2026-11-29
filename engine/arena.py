@@ -16,10 +16,11 @@ STAFF_IMPACT_SPACING = 8
 JUMP_PREP = 4
 JUMP_FLIGHT = 15
 JUMP_TICKS = 36  # Includes crouch, flight, impact and the return to stance.
-# Authored fast-style return lengths, rounded up to the next 50 ms snapshot.
+# Include the interval from the final strike key to the first return key,
+# allowing two intervals for a turn over 30 degrees. Round up to a realm tick.
 RECOVERY_TICKS = {
-    "cut-right": 8, "cut-left": 5, "up-right": 5, "up-left": 4,
-    "down-right": 4, "down-left": 5, "overhead": 3,
+    "cut-right": 9, "cut-left": 6, "up-right": 6, "up-left": 6,
+    "down-right": 5, "down-left": 6, "overhead": 4,
 }
 SPAWN_RADIUS = 2.8
 CUTS = (

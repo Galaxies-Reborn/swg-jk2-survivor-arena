@@ -346,6 +346,11 @@
   "cut_playback_ms": {"300": 300, "400": 350, "500": 450},
   "return_tip_speed_mps": 24,
   "preparation_tip_speed_mps": 18,
+  "tip_speed_by_clip_mps": {
+    "recover-up-left": 14, "recover-up-right": 14,
+    "recover-down-left": 14, "recover-down-right": 14,
+    "recover-overhead": 14, "recover-cut-left": 14, "recover-cut-right": 14
+  },
   "return_pairs": [["cut-left", "cut-right"]],
   "view_guard": {
     "ready_stance_clip": "parry-right",
