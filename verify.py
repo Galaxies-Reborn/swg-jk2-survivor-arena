@@ -691,6 +691,41 @@ def denied(call):
     raise AssertionError("Expected server rejection")
 
 
+def verify_weapon_draw(worker, a, b, kernel):
+    for initial_style in (0, 1):
+        for click_tick in (1, 2):
+            state = fresh()
+            state["players"]["1"] = actor(1, 0., 0., initial_style)
+            attacks = set()
+            for tick in range(1, 16):
+                if tick == 1:
+                    a.send("switch")
+                if tick == click_tick:
+                    a.send("attack", side=1)
+                if tick == 2:
+                    a.send(side=-1)
+                if tick == 3:
+                    a.send()
+                b.send()
+                job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+                state, frame = step(state, job["seats"], kernel)
+                seq = [s["seq"] for s in sorted(job["seats"], key=lambda s: s["slot"])]
+                time.sleep(0.05)
+                worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+                # A worker may resume the draw from its persisted checkpoint.
+                state = json.loads(json.dumps(state))
+                for observer in (a, b):
+                    row = next(r for r in observer.rows() if r["slot"] == 1)
+                    if tick <= 3:
+                        assert row["clip"] == "idle", (tick, row)
+                    if tick == 4:
+                        assert row["clip"] == ("fire" if initial_style == 0 else "cut-left"), row
+                    if row["clip"] in ("fire", "cut-left"):
+                        attacks.add(row["serial"])
+            assert len(attacks) == 1 and len(state["bolts"]) == int(initial_style == 0)
+    print("PASS both seats observe one steered attack after same-job and next-tick weapon draws")
+
+
 def verify_closing_redirect(worker, a, b, kernel):
     for side in (-1, 1):
         for forward in (-1, 0, 1):
@@ -988,7 +1023,10 @@ def verify_venue(endpoint, wasm, kernel, level):
             seats.append(Seat(profile, ruleset))
         installed = root / "mods" / f"swg-jk2-survivor-{level}" / "action-pack.json"
         assert json.loads(installed.read_bytes()) == manifest(level)
-        for name in ("interface.json", "Orbitron-Bold.ttf", "OFL.txt", "InterVariable.ttf", "Inter-OFL.txt"):
+        ui = json.loads((installed.parent / "ui/interface.json").read_bytes())
+        assert ui == json.loads((ROOT / "ui/interface.json").read_bytes()) | json.loads(
+            (ROOT / "ui" / f"{level}.json").read_bytes())
+        for name in ("Orbitron-Bold.ttf", "OFL.txt", "InterVariable.ttf", "Inter-OFL.txt"):
             assert (installed.parent / "ui" / name).read_bytes() == (ROOT / "ui" / name).read_bytes()
 
         worker = Client(json.loads((profiles / "worker.json").read_bytes()))
@@ -1066,6 +1104,7 @@ def live(endpoint, wasm, kernel):
                 ]
             )
 
+        verify_weapon_draw(worker, a, b, Kernel(kernel.resolve()))
         verify_closing_redirect(worker, a, b, Kernel(kernel.resolve()))
         verify_melee_pressure(worker, a, b, Kernel(kernel.resolve()))
         verify_melee_pressure(worker, a, b, Kernel(kernel.resolve()), heavy=True)

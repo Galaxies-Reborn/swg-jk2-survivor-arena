@@ -29,7 +29,11 @@ def pack_name(level):
 
 def presentation_files(level):
     yield "action-pack.json", (json.dumps(manifest(level), indent=2) + "\n").encode("utf-8")
-    for name in ("ui/interface.json", "ui/Orbitron-Bold.ttf", "ui/OFL.txt", "ui/InterVariable.ttf", "ui/Inter-OFL.txt", "NOTICE.md", "COPYING", "realm/LICENSE"):
+    interface = json.loads((ROOT / "ui/interface.json").read_bytes())
+    if level != "cantina":
+        interface.update(json.loads((ROOT / "ui" / f"{level}.json").read_bytes()))
+    yield "ui/interface.json", (json.dumps(interface, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    for name in ("ui/Orbitron-Bold.ttf", "ui/OFL.txt", "ui/InterVariable.ttf", "ui/Inter-OFL.txt", "NOTICE.md", "COPYING", "realm/LICENSE"):
         yield name, (ROOT / name).read_bytes()
 
 

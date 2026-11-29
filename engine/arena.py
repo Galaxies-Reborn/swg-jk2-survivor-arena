@@ -212,6 +212,7 @@ def start(a, clip, ticks, now):
         for field in (
             "queued",
             "queued_cut_axes",
+            "switch_attack_axes",
             "follow_until",
             "last_cut",
             "strafe_tick",
@@ -315,6 +316,7 @@ def controls(s, p, seat, k):
         p.pop("riposte_until", None)
         p.pop("queued", None)
         p.pop("queued_cut_axes", None)
+        p.pop("switch_attack_axes", None)
         p.update(
             epoch=seat["epoch"], forward=0, side=0, turn=0, charge=0, last_input=-20
         )
@@ -322,6 +324,7 @@ def controls(s, p, seat, k):
     cut_axes = None
     release_axes = None
     follow_axes = None
+    switching = p.get("queued") == "switch"
     yaw_input = pitch_input = 0
     for i in seat["inputs"]:
         axes = (i["forward"], i["side"])
@@ -329,6 +332,8 @@ def controls(s, p, seat, k):
         # key-up still preserves the direction of a single buffered tap.
         if i["button"] == "attack" or (any(axes) and axes != (p["forward"], p["side"])):
             follow_axes = axes
+            if switching and "switch_attack_axes" in p:
+                p["switch_attack_axes"] = axes
         p.update(forward=i["forward"], side=i["side"], turn=i["turn"], last_input=now)
         if i["side"]:
             p.update(strafe_axes=(i["forward"], i["side"]), strafe_tick=now)
@@ -336,6 +341,13 @@ def controls(s, p, seat, k):
         pitch_input += i["pitch"]
         if i["button"]:
             taps.append(i["button"])
+            if i["button"] in ("switch", "guard"):
+                switching = i["button"] == "switch"
+                p.pop("switch_attack_axes", None)
+            elif switching and i["button"] == "attack":
+                # A click can arrive in the same worker job as the swap, or
+                # while a previous strike still has the swap buffered.
+                p["switch_attack_axes"] = axes
             if i["button"] == "attack" and cut_axes is None:
                 cut_axes = (i["forward"], i["side"])
                 if now - p.get("strafe_tick", -10) <= 2:
@@ -415,7 +427,8 @@ def controls(s, p, seat, k):
         and p.get("queued") in (None, "attack")
     ):
         p["queued"] = "attack"
-    if current in CUTS and p.get("queued") == "attack" and follow_axes is not None:
+    drawing = current == "idle" and p["duration"] > 0
+    if (current in CUTS or drawing) and p.get("queued") == "attack" and follow_axes is not None:
         p["queued_cut_axes"] = follow_axes
     requested = None
     if p["style"] == 0 and ("attack" in taps or p.get("queued") == "attack"):
@@ -470,7 +483,7 @@ def controls(s, p, seat, k):
             ):
                 p["queued"] = button
                 if button == "attack":
-                    p["queued_cut_axes"] = cut_axes
+                    p["queued_cut_axes"] = follow_axes if drawing else cut_axes
                 else:
                     p.pop("queued_cut_axes", None)
     else:
@@ -483,6 +496,12 @@ def controls(s, p, seat, k):
                 p["style"] = 1 - p["style"]
                 p["charge"] = 0
                 start(p, "idle", 3, now)
+                p.pop("follow_until", None)
+                p.pop("riposte_until", None)
+                after_switch = p.pop("switch_attack_axes", None)
+                if after_switch is not None:
+                    p["queued"] = "attack"
+                    p["queued_cut_axes"] = after_switch
             elif b == "guard" and p["style"] == 0 and p["energy"] >= 8:
                 p["energy"] -= 8
                 start(p, "guard", PLAYER_GUARD_TICKS, now)
@@ -526,6 +545,8 @@ def controls(s, p, seat, k):
                 p.pop("jump_clip", None)
         if not p["duration"]:
             p["clip"] = "walk" if math.hypot(p["vx"], p["vz"]) > 0.18 else "idle"
+    if p.get("queued") != "switch":
+        p.pop("switch_attack_axes", None)
     p["age"] += 1
     # This interval still resolves the final sweep. Once it is published,
     # the arm can start lifting into the queued block for the next interval.
