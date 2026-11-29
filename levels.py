@@ -42,7 +42,7 @@ def presentation_files(level):
     for fighter_id in [fighter[0] for fighter in interface["fighters"]] + ["default"]:
         portrait = f"ui/portraits/{fighter_id}.jpg"
         yield portrait, (ROOT / portrait).read_bytes()
-    for name in ("motion/return-acceleration.json", "fx/beam-light.json", "ui/deployment.json", "ui/dossier.json", "ui/masthead.json", "ui/lobby.json", "ui/insignia.json", "ui/insignia.ttf", "ui/fighter-cards.json", "ui/bindings.json", "ui/Orbitron-Bold.ttf", "ui/OFL.txt", "ui/InterVariable.ttf", "ui/Inter-OFL.txt", "NOTICE.md", "COPYING", "realm/LICENSE"):
+    for name in ("motion/return-acceleration.json", "fx/beam-light.json", "fx/saber-hit-lumens.json", "ui/deployment.json", "ui/local-coop.json", "ui/dossier.json", "ui/masthead.json", "ui/lobby.json", "ui/insignia.json", "ui/insignia.ttf", "ui/fighter-cards.json", "ui/bindings.json", "ui/Orbitron-Bold.ttf", "ui/OFL.txt", "ui/InterVariable.ttf", "ui/Inter-OFL.txt", "NOTICE.md", "COPYING", "realm/LICENSE"):
         yield name, (ROOT / name).read_bytes()
 
 
