@@ -113,6 +113,16 @@ def staff_counters():
             melee(fighter, [raider], 14)
             assert raider["clip"] == result
             assert raider["health"] == max(0, health - (44 if counter else 32))
+    # Resume an older axe checkpoint immediately after its original damage
+    # tick. It must finish recovering without dealing the same blow again.
+    state = fresh()
+    brute, target = actor(3, 0., 0., 3), actor(1, 0., 1.2, 0)
+    brute.update(clip="overhead", age=7, duration=24)
+    target["health"] = 75
+    for tick in range(8, 16):
+        state["clock"] = tick
+        pursue(state, brute, [target])
+    assert target["health"] == 75
     for interrupted in ("stagger", "down"):
         state = fresh()
         leader, partner = [actor(i, 0., 0., 2) for i in (3, 4)]
@@ -636,15 +646,17 @@ def verify_closing_redirect(worker, a, b, kernel):
     print("PASS both identities observe the closing-tick redirect for all four diagonal windups")
 
 
-def verify_melee_pressure(worker, a, b, kernel):
+def verify_melee_pressure(worker, a, b, kernel, heavy=False):
     # One overhead and one sweep want the left seat. A third attacker has a
     # clear swing on the right seat at the same time.
     state = fresh()
-    foes = [actor(3, -2.5, 1.25, 2), actor(4, -3.5, 1.25, 2), actor(5, 3., 1.25, 2)]
+    style = 3 if heavy else 2
+    foes = [actor(3, -2.5, 1.25, 2), actor(4, -3.5, 1.25, style), actor(5, 3., 1.25, style)]
+    sweep_start, sweep_age = (2, 13) if heavy else (6, 9)
     foes[1]["last_staff"] = "overhead"
     state.update(phase="fighting", wave=12, enemies=foes,
                  players={"1": actor(1, -3., 0., 0), "2": actor(2, 3., 0., 0)})
-    for tick in range(9):
+    for tick in range(16):
         a.send()
         b.send()
         job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
@@ -655,9 +667,11 @@ def verify_melee_pressure(worker, a, b, kernel):
         for seat in (a, b):
             actors = {r["slot"]: r for r in seat.rows()}
             assert actors[3]["clip"] == actors[5]["clip"] == "staff-strike"
-            assert actors[4]["clip"] == ("idle" if tick < 6 else "staff-sweep")
-            if tick >= 6:
-                assert actors[4]["serial"] + 9 - (actors[3]["serial"] + 7) == 8
+            assert actors[4]["clip"] == ("idle" if tick < sweep_start else "staff-sweep")
+            if tick >= sweep_start:
+                assert actors[4]["serial"] + sweep_age - (actors[3]["serial"] + 7) == 8
+            if heavy:
+                assert actors[2]["health"] == (100 if tick < 12 else 64)
     print("PASS both seats see spaced same-target blows and simultaneous separate-target windups")
 
 
@@ -956,6 +970,7 @@ def live(endpoint, wasm, kernel):
 
         verify_closing_redirect(worker, a, b, Kernel(kernel.resolve()))
         verify_melee_pressure(worker, a, b, Kernel(kernel.resolve()))
+        verify_melee_pressure(worker, a, b, Kernel(kernel.resolve()), heavy=True)
         verify_pincer_publication(worker, a, b, Kernel(kernel.resolve()))
         verify_crossfire_publication(worker, a, b, Kernel(kernel.resolve()))
         verify_staff_publication(worker, a, b, Kernel(kernel.resolve()))

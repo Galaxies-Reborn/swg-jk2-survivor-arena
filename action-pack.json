@@ -168,6 +168,8 @@
     "recover-overhead": "appearance/animation/all_b_cbt_sword_1h_standing_ready_vrt_slash.ans",
     "overhead": "appearance/animation/all_b_cbt_sword_1h_standing_ready_vrt_slash.ans",
     "staff-impact": "appearance/animation/all_b_cbt_sword_1h_standing_ready_off_balance.ans",
+    "axe-strike": "appearance/animation/all_b_cbt_sword_2h_standing_ready_vrt_slash.ans",
+    "axe-sweep": "appearance/animation/all_b_cbt_sword_2h_standing_ready_hrz_slash_low_r.ans",
     "staff-ready": "appearance/animation/all_b_cbt_sword_2h_standing_ready_idle_1.ans",
     "staff-recoil": "appearance/animation/all_b_cbt_sword_2h_standing_ready_off_balance.ans",
     "staff-sweep": "appearance/animation/all_b_cbt_sword_2h_standing_ready_hrz_slash_middle_r.ans",
@@ -264,13 +266,14 @@
       "joint": "hold_r",
       "mesh": "appearance/mesh/wp_mle_axe_heavy_duty_l0.msh",
       "styles": [3],
+      "block_recoil_clip": "staff-recoil",
       "beams": [],
       "travels": false
     }
   ],
   "walk_upper": {"2": "staff-ready", "3": "staff-ready"},
   "overrides": {
-    "3": {"idle": "staff-ready", "stagger": "staff-recoil", "walk": "run"},
+    "3": {"staff-strike": "axe-strike", "staff-sweep": "axe-sweep", "idle": "staff-ready", "stagger": "staff-recoil", "walk": "run"},
     "2": {
       "stagger": "staff-recoil",
       "idle": "staff-ready",
@@ -299,6 +302,8 @@
     "3": "appearance/gamorrean_m.sat"
   },
   "clip_timing": {
+    "axe-strike": [[0,0],[0.385,0.27],[0.77,0.49],[0.846,0.65],[0.96,0.90],[1,1]],
+    "axe-sweep": [[0,0],[0.375,0.28],[0.75,0.52],[0.834,0.68],[0.96,0.91],[1,1]],
     "staff-sweep": [[0,0],[0.09,0.12],[0.21,0.41],[0.32,0.52],[0.55,0.71],[0.77,0.85],[1,1]],
     "staff-strike": [[0,0],[0.287778,0.388889],[0.74,0.78],[1,1]],
     "jump": [[0,0],[0.20,0.03],[0.36,0.1111],[0.59,0.5278],[0.76,0.83],[1,1]],

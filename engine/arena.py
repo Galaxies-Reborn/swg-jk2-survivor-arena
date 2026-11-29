@@ -11,6 +11,7 @@ RIPOSTE_DAMAGE = 44
 # The six weights preserve the distance of the original three full strides.
 STAFF_LUNGE_TRAVEL = (0.15, 0.50, 0.85, 0.85, 0.50, 0.15)
 STAFF_IMPACT_AGE = {"overhead": 7, "staff-sweep": 9}
+AXE_IMPACT_AGE = {"overhead": 12, "staff-sweep": 13}
 STAFF_IMPACT_SPACING = 8
 JUMP_PREP = 4
 JUMP_FLIGHT = 15
@@ -797,12 +798,15 @@ def projectiles(s, nav=None, players=()):
 
 
 def staff_attack(s, e, players, nav):
-    """Resolve the committed gaderffii blow in its original facing."""
+    """Resolve a committed staff or axe attack in its original facing."""
     sweeping = e["clip"] == "staff-sweep"
     age = e["age"]
     fx, fz = math.sin(e["yaw"]), math.cos(e["yaw"])
-    if not sweeping and 2 <= age <= 7:
-        advance = e.get("staff_stride", 0.22) * STAFF_LUNGE_TRAVEL[age - 2]
+    # Older checkpoints can contain an axe blow that already dealt damage.
+    strike_age = e.get("staff_impact_age", STAFF_IMPACT_AGE[e["clip"]])
+    stride_frame = age - (strike_age - len(STAFF_LUNGE_TRAVEL) + 1)
+    if not sweeping and 0 <= stride_frame < len(STAFF_LUNGE_TRAVEL):
+        advance = e.get("staff_stride", 0.22) * STAFF_LUNGE_TRAVEL[stride_frame]
         # Stop at the first capsule in the line of travel. Someone standing
         # beside or behind the raider should not freeze its forward footwork.
         for p in players:
@@ -817,7 +821,6 @@ def staff_attack(s, e, players, nav):
         else:
             e["x"] += fx * advance
             e["z"] += fz * advance
-    strike_age = STAFF_IMPACT_AGE[e["clip"]]
     # The horizontal sweep reaches a raised saber one tick before the body.
     intercept = sweeping and age == strike_age - 1
     if not intercept and age != strike_age:
@@ -862,7 +865,8 @@ def staff_opening(enemies, target_slot, impact):
     # Only live, committed blows occupy an opening. A parry or kill during
     # anticipation lets a waiting raider step in on the next simulation tick.
     for ally in enemies:
-        strike_age = STAFF_IMPACT_AGE.get(ally["clip"])
+        strike_age = (ally.get("staff_impact_age", STAFF_IMPACT_AGE[ally["clip"]])
+                      if ally["clip"] in STAFF_IMPACT_AGE else None)
         if ally["health"] and ally.get("staff_target") == target_slot and strike_age is not None:
             if abs(impact - (ally["serial"] + strike_age)) < STAFF_IMPACT_SPACING:
                 return False
@@ -931,11 +935,14 @@ def pursue(s, e, players, nav=None):
         else:
             sweep = dist <= 1.48 and e.get("last_staff") == "overhead"
             attack_clip = "staff-sweep" if sweep else "overhead"
-            impact = now + STAFF_IMPACT_AGE[attack_clip]
+            ages = AXE_IMPACT_AGE if e["style"] == 3 else STAFF_IMPACT_AGE
+            strike_age = ages[attack_clip]
+            impact = now + strike_age
             if not staff_opening(s["enemies"], p["slot"], impact):
                 if e["clip"] != "idle":
                     start(e, "idle", 0, now)
                 return
+            e["staff_impact_age"] = strike_age
             e["staff_target"] = p["slot"]
             e["staff_stride"] = min(0.39, max(0.22, (dist - 1.35) / 3))
             start(e, attack_clip, 24 if e["style"] == 3 else 19 if sweep else 18, now)
