@@ -322,6 +322,15 @@ def rules(kernel):
         swing = actor(1, 0, 0, 0)
         controls(fresh(), swing, dict(epoch=0, inputs=inputs), k)
         assert swing["clip"] == expected
+    for side in (-1, 1):
+        for forward in (-1, 1):
+            swing = actor(1, 0, 0, 0)
+            state = fresh()
+            inputs = [dict(strafe, side=side), dict(release, forward=forward)]
+            controls(state, swing, dict(epoch=0, inputs=inputs), k)
+            swing = json.loads(json.dumps(swing))
+            controls(dict(state, clock=1), swing, dict(epoch=0, inputs=[neutral_attack]), k)
+            assert swing["clip"] == "overhead"
     print("PASS directional swing survives same-tick strafe release")
 
     for side in (-1, 1):
@@ -890,6 +899,28 @@ def interrupted_parry(guard, tick):
     assert guard["clip"] == "stagger" and guard["health"] == 88
 
 
+def verify_strafe_pivot(worker, a, b, kernel):
+    for forward in (-1, 1):
+        state = fresh()
+        for tick in range(1, 4):
+            if tick == 1:
+                a.send(side=-forward)
+            elif tick == 2:
+                a.send(forward=forward)
+            else:
+                a.send("attack")
+            b.send()
+            job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+            state, frame = step(state, job["seats"], kernel)
+            seq = [s["seq"] for s in sorted(job["seats"], key=lambda s: s["slot"])]
+            time.sleep(0.05)
+            worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+        for observer in (a, b):
+            row = next(r for r in observer.rows() if r["slot"] == 1)
+            assert row["clip"] == "overhead" and row["duration_ms"] == 500
+    print("PASS a straight step supersedes the previous strafe in both players' opening cut")
+
+
 def verify_guard_exit(worker, a, b, kernel):
     for side, reverse_tick, held in [(1, 8, True), (-1, 11, True), (1, 10, False)]:
         state = fresh()
@@ -1350,6 +1381,7 @@ def live(endpoint, wasm, kernel):
 
         verify_strafing_doorway(worker, a, b, Kernel(kernel.resolve()))
         verify_weapon_draw(worker, a, b, Kernel(kernel.resolve()))
+        verify_strafe_pivot(worker, a, b, Kernel(kernel.resolve()))
         verify_guard_exit(worker, a, b, Kernel(kernel.resolve()))
         verify_closing_redirect(worker, a, b, Kernel(kernel.resolve()))
         verify_melee_pressure(worker, a, b, Kernel(kernel.resolve()))

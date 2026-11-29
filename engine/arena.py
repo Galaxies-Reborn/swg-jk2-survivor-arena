@@ -351,6 +351,8 @@ def controls(s, p, seat, k):
         p.update(forward=i["forward"], side=i["side"], turn=i["turn"], last_input=now)
         if i["side"]:
             p.update(strafe_axes=(i["forward"], i["side"]), strafe_tick=now)
+        elif i["forward"]:
+            p.pop("strafe_tick", None)
         yaw_input += i["look"]
         pitch_input += i["pitch"]
         if i["button"]:
