@@ -1,3 +1,7 @@
 {
+  "accent": [142, 195, 255],
+  "surface": [16, 22, 34],
+  "edge": [59, 77, 103],
+  "muted": [184, 198, 219],
   "briefing": "Hold the terminal. During a pincer raid, watch both doors. In co-op, take one approach each until the last pair falls."
 }
