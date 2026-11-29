@@ -657,7 +657,13 @@ def blade(actor, frame_fraction):
     if not start_phase <= phase <= end_phase:
         return None
     t = (phase - start_phase) / (end_phase - start_phase)
-    if linked_side and not stride:
+    if stride:
+        # A moving opening spends longer at the side guard. Its direct return
+        # is already in motion. Shift the mid-sweep timing while keeping both
+        # ends of the damaging arc at their original time and position.
+        phase_offset = -0.06 if stride == "opening" else 0.05
+        t += phase_offset * 4 * t * (1 - t) / (end_phase - start_phase)
+    elif linked_side:
         # The player's linked lateral cut carries its outgoing guard before
         # accelerating across the body. Keep both active-window boundaries.
         t *= 0.15 + 0.85 * t

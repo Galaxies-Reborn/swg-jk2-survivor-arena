@@ -16,6 +16,7 @@ from engine.arena import (
     JUMP_FLIGHT,
     RECOVERY_TICKS,
     RETURN_CUT,
+    STRIDE_SWEEPS,
     Kernel,
     controls,
     blade,
@@ -235,6 +236,23 @@ def rules(kernel):
         assert at(0.21 + delay) is None and at(0.73 + delay) is None
         assert at(0.54 + delay)[1][0] * sign < 0 < at(0.58 + delay)[1][0] * sign
     print("PASS linked saber sweeps cross forward during the displayed return cut")
+    for stage, sweeps in STRIDE_SWEEPS.items():
+        for clip, (start_phase, end_phase, start_yaw, end_yaw) in sweeps.items():
+            fighter = actor(1, 0., 0., 0)
+            fighter.update(clip=clip, duration=10 if stage == "opening" else 8, stride_swing=stage)
+            progress = []
+            for u in (0.0001, 0.25, 0.5, 0.75, 0.9999):
+                position = (start_phase + u * (end_phase - start_phase)) * fighter["duration"]
+                fighter["age"] = math.floor(position) + 1
+                _, tip = blade(fighter, position % 1)
+                yaw = -math.atan2(tip[0], tip[2])
+                progress.append((yaw - start_yaw) / (end_yaw - start_yaw))
+            assert progress == sorted(progress) and progress[0] < 0.001 and progress[-1] > 0.999
+            if stage == "opening":
+                assert progress[2] < 0.5
+            else:
+                assert progress[2] > 0.5
+    print("PASS moving openers and returns reach both guards with distinct center timing")
     pack = json.loads((ROOT / "action-pack.json").read_bytes())
     swings = pack["view_swings"]
     for cut, opposite in (("cut-left", "cut-right"), ("cut-right", "cut-left")):
@@ -253,7 +271,7 @@ def rules(kernel):
             )
 
         first, last = blade_axis(start), blade_axis(end)
-        assert first[0] * last[0] < -0.25 and first[2] > 0.7
+        assert first[0] * last[0] < -0.25 and math.isclose(first[2], 0.62, abs_tol=1e-5)
 
         # The entire grip orientation rotates about view Z: all three entries
         # of its depth row must be identical for start and finish. This makes
