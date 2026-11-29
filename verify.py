@@ -113,6 +113,24 @@ def staff_counters():
             melee(fighter, [raider], 14)
             assert raider["clip"] == result
             assert raider["health"] == max(0, health - (44 if counter else 32))
+    for distance, guard_age, facing, expected in (
+        (1.2, 10, math.pi, (10, 100)), (1.2, 11, math.pi, (11, 100)),
+        (1.2, 12, math.pi, (12, 100)), (1.2, 10, 0., (12, 75)),
+        (2.5, None, 0., (12, 75)),
+    ):
+        state = fresh()
+        state["wave"] = 1
+        brute, target = actor(3, 0., 0., 3), actor(1, 0., distance, 0)
+        pursue(state, brute, [target])
+        for tick in range(1, 13):
+            state["clock"] = tick
+            if tick == guard_age:
+                target.update(clip="guard", age=1, duration=10, yaw=facing)
+            pursue(state, brute, [target])
+            if "clash" in target:
+                break
+        assert (target["clash"][0], target["health"]) == expected
+        assert brute["z"] <= distance - 1.2 + 1e-6
     # Resume an older axe checkpoint immediately after its original damage
     # tick. It must finish recovering without dealing the same blow again.
     state = fresh()

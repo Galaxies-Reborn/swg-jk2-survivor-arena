@@ -813,16 +813,21 @@ def staff_attack(s, e, players, nav):
             dx, dz = p["x"] - e["x"], p["z"] - e["z"]
             along = dx * fx + dz * fz
             across = abs(dx * fz - dz * fx)
-            if along > 0 and across < 0.64:
-                clearance = along - math.sqrt(0.64 ** 2 - across ** 2)
+            # The heavy axe reaches the defender before the two bodies meet.
+            # Keep the planted feet behind the descending head of the axe.
+            stop = 1.20 if e["style"] == 3 and e.get("staff_target") == p["slot"] and across <= 0.52 else 0.64
+            if along > 0 and across < stop:
+                clearance = along - math.sqrt(stop ** 2 - across ** 2)
                 advance = min(advance, max(0.0, clearance))
         if nav:
             nav.slide(e, fx * advance, fz * advance)
         else:
             e["x"] += fx * advance
             e["z"] += fz * advance
-    # The horizontal sweep reaches a raised saber one tick before the body.
-    intercept = sweeping and age == strike_age - 1
+    # The heavy overhead crosses an extended guard on its way down. Keep
+    # testing the block until body contact so a late guard can still catch it.
+    guard_lead = 1 if sweeping else 2 if e["style"] == 3 else 0
+    intercept = strike_age - guard_lead <= age < strike_age
     if not intercept and age != strike_age:
         return
     for p in sorted(players, key=lambda target: (distance(e, target), target["slot"])):
