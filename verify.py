@@ -1498,7 +1498,7 @@ def verify_venue(endpoint, wasm, kernel, level):
         roster = json.loads((installed.parent / "ui/roster-style.json").read_bytes())
         assert roster == json.loads((ROOT / "ui/roster-style.json").read_bytes()) | json.loads(
             (ROOT / "ui" / f"{level}-roster.json").read_bytes())
-        for name in ("dossier.json", "lobby.json", "insignia.json", "insignia.ttf", "fighter-cards.json", "bindings.json", "Orbitron-Bold.ttf", "OFL.txt", "InterVariable.ttf", "Inter-OFL.txt"):
+        for name in ("deployment.json", "dossier.json", "lobby.json", "insignia.json", "insignia.ttf", "fighter-cards.json", "bindings.json", "Orbitron-Bold.ttf", "OFL.txt", "InterVariable.ttf", "Inter-OFL.txt"):
             assert (installed.parent / "ui" / name).read_bytes() == (ROOT / "ui" / name).read_bytes()
 
         worker = Client(json.loads((profiles / "worker.json").read_bytes()))

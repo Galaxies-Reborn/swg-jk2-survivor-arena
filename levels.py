@@ -39,7 +39,7 @@ def presentation_files(level):
     yield "ui/roster-style.json", (json.dumps(style, indent=2) + "\n").encode("utf-8")
     banner = "lobby-banner.jpg" if level == "cantina" else f"{level}-banner.jpg"
     yield "ui/lobby-banner.jpg", (ROOT / "ui" / banner).read_bytes()
-    for name in ("ui/dossier.json", "ui/masthead.json", "ui/lobby.json", "ui/insignia.json", "ui/insignia.ttf", "ui/fighter-cards.json", "ui/bindings.json", "ui/Orbitron-Bold.ttf", "ui/OFL.txt", "ui/InterVariable.ttf", "ui/Inter-OFL.txt", "NOTICE.md", "COPYING", "realm/LICENSE"):
+    for name in ("ui/deployment.json", "ui/dossier.json", "ui/masthead.json", "ui/lobby.json", "ui/insignia.json", "ui/insignia.ttf", "ui/fighter-cards.json", "ui/bindings.json", "ui/Orbitron-Bold.ttf", "ui/OFL.txt", "ui/InterVariable.ttf", "ui/Inter-OFL.txt", "NOTICE.md", "COPYING", "realm/LICENSE"):
         yield name, (ROOT / name).read_bytes()
 
 
