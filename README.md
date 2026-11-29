@@ -105,3 +105,7 @@ Each venue installs its launcher artwork as `ui/lobby-banner.jpg`. The venue pic
 The optional `lateral_view_grip_m` array in `action-pack.json` controls the first-person hand on the authored cuts listed in `return_pairs` and their preparations. Its three values are lateral travel, vertical offset and depth offset, in metres. Lateral travel follows the signed blade direction on screen. The depth offset is strongest at the side guard and fades to zero as the cut crosses center. Omitting the array keeps the original hand path.
 
 The two Jedi presets specify a first-person cuff fit in `view_sleeve_fit`. The client pulls the sleeve back by `setback_m` metres and tapers its radius by `radius_scale` from elbow to wrist when building the saber and blaster arms. An open wrist rim can extend beneath the fitted cuff while the fingers keep their native grip. The pack contains the fit values. The player supplies the SWG geometry locally.
+
+### Character select portraits
+
+The client ZIP includes original roster illustrations for every venue. A compatible launcher reads optional square JPEGs from `ui/portraits/<fighter-id>.jpg` when opening character select. Use `default.jpg` for Studio imports. The portrait is menu artwork. The deployed character uses the appearance from the player's local content pack.
