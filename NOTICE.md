@@ -27,3 +27,5 @@ Preserve notices and the GPLv2 text with redistributed GPL-covered source. If di
 The display face in `ui/Orbitron-Bold.ttf` is Orbitron by the Orbitron Project Authors. The unmodified font is distributed under the [SIL Open Font License 1.1](ui/OFL.txt). Inter Variable by the Inter Project Authors is distributed unmodified under the [SIL Open Font License 1.1](ui/Inter-OFL.txt). The interface JSON is mod-authored presentation data.
 
 Arena Insignia contains six original geometric fighter marks drawn for this mod and distributed under the license in COPYING. The private-use glyph map is in `ui/insignia.json`.
+
+The three lobby banners are original AI-generated illustrations made for the mod and distributed under COPYING.

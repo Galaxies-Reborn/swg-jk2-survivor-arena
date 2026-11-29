@@ -1105,6 +1105,7 @@ def verify_venue(endpoint, wasm, kernel, level):
         ui = json.loads((installed.parent / "ui/interface.json").read_bytes())
         assert ui == json.loads((ROOT / "ui/interface.json").read_bytes()) | json.loads(
             (ROOT / "ui" / f"{level}.json").read_bytes())
+        assert (installed.parent / "ui/lobby-banner.jpg").read_bytes() == (ROOT / "ui" / f"{level}-banner.jpg").read_bytes()
         for name in ("insignia.json", "insignia.ttf", "fighter-cards.json", "roster-style.json", "bindings.json", "Orbitron-Bold.ttf", "OFL.txt", "InterVariable.ttf", "Inter-OFL.txt"):
             assert (installed.parent / "ui" / name).read_bytes() == (ROOT / "ui" / name).read_bytes()
 

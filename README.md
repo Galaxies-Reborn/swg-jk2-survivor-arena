@@ -97,3 +97,5 @@ The client discovers `mods/swg-jk2-survivor-arena/action-pack.json`. Schema 2 ad
 To uninstall, close the mode and remove its installed presentation and seat profiles. If the mod is installed as a Git submodule, deinitialize that submodule. Host state can be retained for a later session. The private client, its Git history and game assets are outside this repository.
 
 The fighter detail header uses original vector insignia from `ui/insignia.ttf`. Map a fighter ID to a private-use glyph in `ui/insignia.json`, with `default` for imported characters. The two files travel together in each venue package.
+
+Each venue installs its launcher artwork as `ui/lobby-banner.jpg`. The venue picker and fighter roster share that image. A compatible client accepts a JPEG up to 2048 by 1024 pixels and 1 MiB. Omitting the file keeps the text header. Run `python package_client.py Survivor-Arena.zip` and extract the resulting `mods/` directory into the client installation. Private seat profiles and player-built retail content are installed separately.

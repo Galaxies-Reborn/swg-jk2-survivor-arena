@@ -33,6 +33,8 @@ def presentation_files(level):
     if level != "cantina":
         interface.update(json.loads((ROOT / "ui" / f"{level}.json").read_bytes()))
     yield "ui/interface.json", (json.dumps(interface, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    banner = "lobby-banner.jpg" if level == "cantina" else f"{level}-banner.jpg"
+    yield "ui/lobby-banner.jpg", (ROOT / "ui" / banner).read_bytes()
     for name in ("ui/insignia.json", "ui/insignia.ttf", "ui/fighter-cards.json", "ui/roster-style.json", "ui/bindings.json", "ui/Orbitron-Bold.ttf", "ui/OFL.txt", "ui/InterVariable.ttf", "ui/Inter-OFL.txt", "NOTICE.md", "COPYING", "realm/LICENSE"):
         yield name, (ROOT / name).read_bytes()
 
