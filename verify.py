@@ -544,6 +544,19 @@ def rules(kernel):
         k.move(v, -1, 0)
     assert v["cell"] == 8 and -6.5 < v["z"] < -5.5
     print("PASS spawn to main room, return through portal, stop at solid wall")
+    lo, hi, near, far = next(bounds for dest, bounds in nav.doors[3] if dest == 12)
+    for direction, source in [(1, 3), (-1, 12)]:
+        for fraction, expected in [(0.2, True), (0.1, False), (-0.2, False)]:
+            doorway = (lo + hi) / 2
+            fighter = actor(1, doorway - direction * 1.1, near + fraction * (far - near), 0)
+            cell, ground = nav.locate(fighter["x"], fighter["z"])
+            assert cell == source
+            fighter.update(cell=cell, ground=ground, yaw=math.pi)
+            for _ in range(20):
+                k.move(fighter, 0, direction)
+            assert (fighter["cell"] != source) == expected
+            assert (direction * (fighter["x"] - doorway) > 0) == expected
+    print("PASS glancing strafe slides through the doorway and deeper wall contact stops")
     # Check the upstream clip response against a perpendicular wall.
     from engine.arena import VEC
 
@@ -724,6 +737,46 @@ def verify_weapon_draw(worker, a, b, kernel):
                         attacks.add(row["serial"])
             assert len(attacks) == 1 and len(state["bolts"]) == int(initial_style == 0)
     print("PASS both seats observe one steered attack after same-job and next-tick weapon draws")
+
+
+def verify_strafing_doorway(worker, a, b, kernel):
+    from engine.navigation import Navigation
+
+    nav = Navigation(ROOT / ".local/navigation.json")
+    kernel.navigation = nav
+    lo, hi, near, far = next(bounds for dest, bounds in nav.doors[3] if dest == 12)
+    doorway = (lo + hi) / 2
+    for direction, source, dest in [(1, 3, 12), (-1, 12, 3)]:
+        player = actor(1, doorway - direction * 1.1, near + 0.20 * (far - near), 0)
+        cell, ground = nav.locate(player["x"], player["z"])
+        assert cell == source
+        player.update(cell=cell, ground=ground, yaw=math.pi)
+        state = fresh()
+        state["players"]["1"] = player
+        cuts = set()
+        for tick in range(28):
+            side = direction if tick < 12 else -direction
+            a.send("attack", side=side)
+            b.send()
+            job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+            state, frame = step(state, job["seats"], kernel)
+            seq = [seat["seq"] for seat in sorted(job["seats"], key=lambda seat: seat["slot"])]
+            time.sleep(0.05)
+            worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+            fighter = state["players"]["1"]
+            pose = next(r for r in frame["actors"] if r["slot"] == 1)
+            for observer in (a, b):
+                row = next(r for r in observer.rows() if r["slot"] == 1)
+                assert abs(row["x"] - fighter["x"]) < 1e-4 and abs(row["z"] - fighter["z"]) < 1e-4
+                assert (row["serial"], row["clip"]) == (pose["serial"], pose["clip"])
+            if pose["clip"] in CUTS:
+                cuts.add(pose["clip"])
+            if tick == 11:
+                assert fighter["cell"] == dest and direction * (fighter["x"] - doorway) > 0.25
+                state = json.loads(json.dumps(state))
+        assert fighter["cell"] == source and direction * (fighter["x"] - doorway) < -0.25
+        assert {"cut-left", "cut-right"} <= cuts
+    print("PASS both seats see held attacks and reversed strafes through the cantina jamb")
 
 
 def verify_closing_redirect(worker, a, b, kernel):
@@ -1106,6 +1159,7 @@ def live(endpoint, wasm, kernel):
                 ]
             )
 
+        verify_strafing_doorway(worker, a, b, Kernel(kernel.resolve()))
         verify_weapon_draw(worker, a, b, Kernel(kernel.resolve()))
         verify_closing_redirect(worker, a, b, Kernel(kernel.resolve()))
         verify_melee_pressure(worker, a, b, Kernel(kernel.resolve()))
