@@ -765,6 +765,16 @@ def projectiles(s, nav=None, players=()):
             if guarding:
                 nearest["clash"] = [s["clock"], *end]
                 nearest["contact_kind"] = "guard"
+                if nearest["age"] <= 4:
+                    # A fresh guard sends the shot back along its incoming path.
+                    # The return is an ordinary friendly bolt and can miss a moving shooter.
+                    timed_parry(nearest, s["clock"], end[0], end[2])
+                    returned = dict(b, pos=end, dir=[-d for d in direction], hostile=False, life=15)
+                    if nav:
+                        surface = nav.locate(end[0], end[2], nearest.get("cell"), nearest.get("ground", 0.))
+                        if surface:
+                            returned["cell"], returned["ground"] = surface
+                    surviving.append(returned)
             else:
                 hurt(nearest, b["damage"], s["clock"])
         elif (

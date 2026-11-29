@@ -10,7 +10,7 @@ Open **Custom**, choose your Survivor Arena player seat, then choose a Jedi (mal
 
 The pack enables `preload_roster` so the client prepares the preset character rigs while opening the level. Both seats can use the same prepared rig. Imported Studio designs are built from the selected appearance recipe.
 
-Each sector has three encounters. **Door breach** starts with a duelist and Tusken raiders. **Crossfire** introduces a stormtrooper who commits to an aim before firing. Moving off that line avoids the shot, and a saber guard facing the shooter absorbs it. **Imperial assault** pairs blaster fire with a Gamorrean wielding a heavy axe. Its swing hits harder and leaves a longer recovery. The HUD counts enemies still due through the doors. Clearing an assault advances the sector.
+Each sector has three encounters. **Door breach** starts with a duelist and Tusken raiders. **Crossfire** introduces a stormtrooper who commits to an aim before firing. Move off the firing line to dodge. Face the shot and tap saber guard just before impact to send the bolt back down its incoming path. A later impact on an already raised guard absorbs the bolt. **Imperial assault** pairs blaster fire with a Gamorrean wielding a heavy axe. Its swing hits harder and leaves a longer recovery. The HUD counts enemies still due through the doors. Clearing an assault advances the sector.
 
 ## Local Jedi Outcast saber animations
 

@@ -133,7 +133,7 @@ def crossfire():
         if dodge:
             player["x"] = 2.
         if guard:
-            player["clip"] = "guard"
+            player.update(clip="guard", age=5)
         for _ in range(11):
             s["clock"] += 1
             pursue(s, trooper, [player, ally])
@@ -143,6 +143,25 @@ def crossfire():
         assert player["health"] == expected and ally["health"] == trooper["health"] == 100
         if guard:
             assert player["contact_kind"] == "guard"
+    for age, expected in ((4, 89), (5, 100)):
+        defender = actor(1, 0., 0., 0)
+        defender.update(clip="guard", age=age, duration=10)
+        ally, shooter = actor(2, 0., 1.5, 1), actor(3, 0., 4., 1)
+        s.update(enemies=[shooter], bolts=[dict(pos=[0., 1.2, .7], dir=[0., 0., -1.],
+                                                hostile=True, life=1, damage=11)])
+        for _ in range(8):
+            projectiles(s, players=[defender, ally])
+        assert shooter["health"] == expected and defender["health"] == ally["health"] == 100
+        assert not s["bolts"]
+    defender.update(age=1)
+    s["bolts"] = [dict(pos=[0., 1.2, .7], dir=[0., 0., -1.], hostile=True, life=1, damage=11)]
+    projectiles(s, players=[defender, ally])
+    shooter["x"] = 2.
+    blocker = actor(4, 0., 3., 2)
+    s["enemies"].append(blocker)
+    for _ in range(8):
+        projectiles(s, players=[defender, ally])
+    assert shooter["health"] == 100 and blocker["health"] == 89 and ally["health"] == 100
     print("PASS three encounter rosters and committed trooper shots, sidestep and frontal saber guard")
 
 
@@ -634,6 +653,31 @@ def verify_crossfire_publication(worker, a, b, kernel):
             break
     assert {"aim", "fire"} <= seen and state["players"]["1"]["health"] == 89
     assert state["players"]["2"]["health"] == 100
+    # Exercise the real guard input and publish both legs of the bolt path.
+    state = fresh()
+    state.update(phase="fighting", wave=3, enemies=[actor(3, -.55, 4., 1)],
+                 bolts=[dict(pos=[-.55, 1.2, .7], dir=[0., 0., -1.], life=1, damage=11, hostile=True)])
+    return_seen = False
+    for tick in range(9):
+        a.send("guard" if tick == 0 else "")
+        b.send()
+        job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+        state, frame = step(state, job["seats"], kernel)
+        seq = [seat["seq"] for seat in sorted(job["seats"], key=lambda seat: seat["slot"])]
+        time.sleep(0.05)
+        worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+        for observer in (a, b):
+            rows = {r["slot"]: r for r in observer.rows()}
+            assert rows[1]["health"] == rows[2]["health"] == 100
+            if tick == 0:
+                assert rows[1]["clip"].startswith("parry-") and rows[1]["contact_point"]
+            assert rows[3]["health"] == state["enemies"][0]["health"]
+            mine = next(r for r in rows.values() if r["mine"])
+            if tick == 1:
+                assert any(trail[5] > trail[2] for trail in mine["trails"])
+                return_seen = True
+    assert return_seen and state["enemies"][0]["health"] == 89
+    print("PASS both seats observe the saber parry, outgoing bolt and returned damage")
     print("PASS both seats observe the Imperial assault, blaster telegraph and same bolt damage")
 
 

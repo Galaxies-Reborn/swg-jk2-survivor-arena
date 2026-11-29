@@ -16,10 +16,14 @@ class Navigation:
             det = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2])
             if abs(det) < 1e-6:
                 continue
+            # Reuse each triangle's barycentric coefficients for every foot,
+            # line-of-sight and path query during the match.
+            triangle = (cell, c[0], c[2], b[2] - c[2], c[0] - b[0],
+                        c[2] - a[2], a[0] - c[0], det, a[1], b[1], c[1])
             xs, _, zs = zip(*points)
             for x in range(math.floor(min(xs) / 2), math.floor(max(xs) / 2) + 1):
                 for z in range(math.floor(min(zs) / 2), math.floor(max(zs) / 2) + 1):
-                    self.bins[x, z].append((cell, a, b, c, det))
+                    self.bins[x, z].append(triangle)
         for a, b, vertices in data["portals"]:
             xs, _, zs = zip(*vertices)
             bounds = min(xs), max(xs), min(zs), max(zs)
@@ -64,29 +68,32 @@ class Navigation:
         raise ValueError(f"No walkable entrance inside cell {cell}")
 
     def locate(self, x, z, cell=None, height=0.0):
-        options = []
-        for candidate, a, b, c, det in self.bins.get(
+        best = None
+        for candidate, cx, cz, ux, uz, vx, vz, det, ay, by, cy in self.bins.get(
             (math.floor(x / 2), math.floor(z / 2)), ()
         ):
-            if (
-                cell
-                and candidate != cell
-                and not any(
-                    dest == candidate
-                    and lo - 0.35 <= x <= hi + 0.35
-                    and near - 0.35 <= z <= far + 0.35
-                    for dest, (lo, hi, near, far) in self.doors[cell]
-                )
+            dx, dz = x - cx, z - cz
+            u = (ux * dx + uz * dz) / det
+            if u < -0.00001:
+                continue
+            v = (vx * dx + vz * dz) / det
+            w = 1 - u - v
+            if v < -0.00001 or w < -0.00001:
+                continue
+            y = u * ay + v * by + w * cy
+            delta = abs(y - height)
+            if cell and delta > 0.45:
+                continue
+            if cell and candidate != cell and not any(
+                dest == candidate and lo - 0.35 <= x <= hi + 0.35
+                and near - 0.35 <= z <= far + 0.35
+                for dest, (lo, hi, near, far) in self.doors[cell]
             ):
                 continue
-            u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / det
-            v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / det
-            if min(u, v, 1 - u - v) >= -0.00001:
-                y = u * a[1] + v * b[1] + (1 - u - v) * c[1]
-                if not cell or abs(y - height) <= 0.45:
-                    options.append((candidate != cell, abs(y - height), candidate, y))
-        if options:
-            return min(options)[2:]
+            match = (candidate != cell, delta, candidate, y)
+            if best is None or match < best:
+                best = match
+        return best[2:] if best is not None else None
 
     def slide(self, actor, dx, dz):
         cell, ground = actor.get("cell"), actor.get("ground", 0.0)
