@@ -1,0 +1,10 @@
+[
+  ["WASD", "Move"],
+  ["Mouse", "Aim"],
+  ["LMB", "Attack"],
+  ["RMB", "Guard / charge"],
+  ["X", "Switch weapon"],
+  ["Space", "Jump"],
+  ["V", "Change view"],
+  ["Esc", "Leave"]
+]
