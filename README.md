@@ -28,6 +28,8 @@ When guard is buffered during a cut, the arm lifts through two adjacent frames o
 
 The converter writes one player-local file under `.local/action-motion/`. Removing that file restores SWG-only animation. Keep the converted tracks out of source control and release bundles.
 
+Set `scorch_heat_spread` and `scorch_soot_transparency` between 0 and 1 to tune the glowing edge and the amount of surface texture visible through cooled soot. Both saber scrapes and blaster impacts use these settings.
+
 The pack lists attack clips in `sounds_during_hit`. If damage arrives with a new swing or shot, the impact plays immediately and the attack keeps its own sound timing. A downed fighter drops any pending swing sound.
 
 A raised saber can intercept a sweeping gaderffii one simulation tick before it reaches the defender. The staff prop names its recoil animation in `block_recoil_clip` so the client can place parry sparks along the saber near the displayed staff surface.
