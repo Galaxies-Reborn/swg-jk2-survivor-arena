@@ -20,6 +20,7 @@ from engine.arena import (
     controls,
     blade,
     blade_contact,
+    bolt_body_entry,
     actor,
     attack,
     fresh,
@@ -272,6 +273,26 @@ def rules(kernel):
     print(
         "PASS horizontal swipes cross the view, preserve blade depth, and share their return poses"
     )
+    target = actor(3, 0., 0., 2)
+    target["ground"] = 2.
+    for origin, direction, expected in (
+        ([0., 4., 0.], [0., -1., 0.], 0.17),
+        ([0., 1.5, 0.], [0., 1., 0.], 0.44),
+        ([0., 3., 0.], [1., 0., 0.], 0.),
+        ([0.381, 3., -0.45], [0., 0., 1.], None),
+        ([0., 3., 1.4], [0., 0., -1.], None),
+    ):
+        t = bolt_body_entry(origin, direction, 0.9, target)
+        assert (t is None if expected is None else math.isclose(t, expected, abs_tol=1e-9))
+    # Both targets fall in one old sample bin. Resolve the nearer surface
+    # regardless of which target appears first in the encounter roster.
+    for order in ((0.81, 0.80), (0.80, 0.81)):
+        state = fresh()
+        state["enemies"] = [actor(i, 0., z, 2) for i, z in enumerate(order, 3)]
+        state["bolts"] = [dict(pos=[0., 1., 0.], dir=[0., 0., 1.], life=2, damage=14)]
+        trace = projectiles(state)[0]
+        assert math.isclose(trace[5], 0.42)
+        assert all(e["health"] == (86 if e["z"] == 0.80 else 100) for e in state["enemies"])
     k = Kernel(kernel)
     v = actor(1, 0, 0, 0)
     k.move(v, 1, 1)
@@ -922,6 +943,33 @@ def interrupted_parry(guard, tick):
     assert guard["clip"] == "stagger" and guard["health"] == 88
 
 
+def verify_bolt_graze(worker, a, b, kernel):
+    for offset, hits in ((0.3798, True), (0.3802, False)):
+        state = fresh()
+        target = actor(3, offset, 0.478125, 2)
+        state.update(phase="fighting", wave=1, enemies=[target],
+                     bolts=[dict(pos=[0., 1., 0.], dir=[0., 0., 1.], life=3, damage=14)])
+        a.send()
+        b.send()
+        job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+        state, frame = step(state, job["seats"], kernel)
+        seq = [seat["seq"] for seat in sorted(job["seats"], key=lambda seat: seat["slot"])]
+        time.sleep(0.05)
+        worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+        expected_z = 0.478125 - math.sqrt(0.38**2 - offset**2) if hits else 0.9
+        for observer in (a, b):
+            rows = observer.rows()
+            victim = next(r for r in rows if r["slot"] == 3)
+            mine = next(r for r in rows if r["mine"])
+            assert victim["health"] == (86 if hits else 100)
+            assert math.dist(mine["trails"][0][3:], [0., 1., expected_z]) < 1e-5
+            if hits:
+                assert math.dist(victim["contact_point"], mine["trails"][0][3:]) < 1e-5
+            else:
+                assert not victim["contact_point"]
+    print("PASS both seats see a grazing bolt end at body contact and a near miss continue")
+
+
 def verify_backhand_finish(worker, a, b, kernel):
     state = fresh()
     fighter = actor(1, 0., 0., 0)
@@ -1434,6 +1482,7 @@ def live(endpoint, wasm, kernel):
 
         verify_strafing_doorway(worker, a, b, Kernel(kernel.resolve()))
         verify_weapon_draw(worker, a, b, Kernel(kernel.resolve()))
+        verify_bolt_graze(worker, a, b, Kernel(kernel.resolve()))
         verify_backhand_finish(worker, a, b, Kernel(kernel.resolve()))
         verify_strafe_pivot(worker, a, b, Kernel(kernel.resolve()))
         verify_guard_exit(worker, a, b, Kernel(kernel.resolve()))

@@ -830,6 +830,42 @@ def melee(p, enemies, now, nav=None):
             push(e, p, 0.18, nav)
 
 
+def bolt_body_entry(origin, direction, length, actor):
+    """First point on this bolt segment inside the upright body capsule."""
+    x = origin[0] - actor["x"]
+    y = origin[1] - actor["y"] - actor.get("ground", 0.)
+    z = origin[2] - actor["z"]
+    dx, dy, dz = direction
+    radius = 0.38
+    low, high = 0.32, 1.45
+    # Reject distant bodies before solving the cylinder and rounded caps.
+    if (abs(x) > radius + abs(dx) * length or abs(z) > radius + abs(dz) * length
+            or y < low - radius - abs(dy) * length or y > high + radius + abs(dy) * length):
+        return None
+    radial = x*x + z*z - radius*radius
+    if radial + (y - min(high, max(low, y)))**2 <= 0.:
+        return 0.
+
+    def entry(speed_sq, projection, offset):
+        disc = projection*projection - speed_sq*offset
+        if speed_sq <= 0. or projection >= 0. or disc < 0.:
+            return None
+        # Rationalized smaller root remains accurate near the entry surface.
+        t = offset / (-projection + math.sqrt(disc))
+        return t if 0. <= t <= length else None
+
+    horizontal = dx*dx + dz*dz
+    projection = x*dx + z*dz
+    side = entry(horizontal, projection, radial)
+    nearest = side if side is not None and low <= y + dy*side <= high else None
+    for cap in (low, high):
+        delta = y - cap
+        t = entry(horizontal + dy*dy, projection + delta*dy, radial + delta*delta)
+        if t is not None and (nearest is None or t < nearest):
+            nearest = t
+    return nearest
+
+
 def projectiles(s, nav=None, players=()):
     trails = []
     surviving = []
@@ -854,17 +890,9 @@ def projectiles(s, nav=None, players=()):
         for e in (players if b.get("hostile") else s["enemies"]):
             if not e["health"]:
                 continue
-            # A vertical body capsule. Find first contact along the bolt's swept segment.
-            for j in range(17):
-                t = length * j / 16
-                if t >= min(best, wall):
-                    break
-                x, y, z = [a + d * t for a, d in zip(origin, direction)]
-                local_y = y - e.get("ground", 0.0) - e["y"]
-                dy = local_y - max(0.32, min(1.45, local_y))
-                if (x - e["x"]) ** 2 + (z - e["z"]) ** 2 + dy**2 <= 0.38**2:
-                    nearest, best = e, t
-                    break
+            t = bolt_body_entry(origin, direction, length, e)
+            if t is not None and t < min(best, wall):
+                nearest, best = e, t
         if nearest is not None:
             end = [a + d * best for a, d in zip(origin, direction)]
             guarding = (b.get("hostile") and nearest["style"] == 0 and nearest["clip"] == "guard"
