@@ -7,14 +7,14 @@ ROOT = Path(__file__).resolve().parent
 LEVELS = {
     "cantina": {},
     "infirmary": {
-        "title": "Survivor Arena Â· Infirmary Lockdown",
+        "title": "Infirmary Lockdown",
         "room": "object/building/tatooine/shared_hospital_tatooine_s02.iff",
         "origin": [0.0, 0.184, 0.0],
         "ruleset": "jk2-survivor-infirmary",
         "motion_source": "jk2-survivor-v1",
     },
     "starport": {
-        "title": "Survivor Arena Â· Starport Siege",
+        "title": "Starport Siege",
         "room": "object/building/tatooine/shared_starport_tatooine.iff",
         "origin": [0.0, 0.625, 58.0],
         "ruleset": "jk2-survivor-starport",
