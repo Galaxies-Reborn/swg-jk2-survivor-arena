@@ -220,6 +220,7 @@ def start(a, clip, ticks, now):
             "queued_cut_axes",
             "switch_attack_axes",
             "follow_until",
+            "riposte_until",
             "last_cut",
             "strafe_tick",
         ):
@@ -327,6 +328,9 @@ def controls(s, p, seat, k):
         p.update(
             epoch=seat["epoch"], forward=0, side=0, turn=0, charge=0, last_input=-20
         )
+    # Earlier checkpoints could carry a spent parry opening into hit recovery.
+    if p["clip"] in ("stagger", "down"):
+        p.pop("riposte_until", None)
     previous_guard_press = p.pop("guard_press", None)
     guard_attack = None
     taps = []

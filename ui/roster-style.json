@@ -1,8 +1,8 @@
 {
-  "tile_height": 68,
-  "insignia_size": 28,
-  "radius": 8,
-  "fill": [21, 32, 42],
-  "selected_fill": [51, 64, 74],
-  "hover_fill": [40, 54, 66]
+  "tile_height": 72,
+  "insignia_size": 34,
+  "radius": 6,
+  "fill": [27, 32, 36],
+  "selected_fill": [80, 59, 29],
+  "hover_fill": [54, 48, 36]
 }

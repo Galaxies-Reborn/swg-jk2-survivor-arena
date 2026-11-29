@@ -690,6 +690,21 @@ def rules(kernel):
         controls(duel, guard, dict(epoch=next_epoch, inputs=[]), k)
         assert guard["clip"] == "guard"
     print("PASS a same-tick attack and parry survive restore and accept fresh direction or switch")
+    # A second duelist can land a rear hit during a successful front parry.
+    for legacy in (False, True):
+        guard = actor(1, 0, 0, 0)
+        start_action(guard, "guard", 10, 8)
+        interrupted_parry(guard, 10)
+        if legacy:
+            guard["riposte_until"] = 17
+        guard = json.loads(json.dumps(guard))
+        for tick in range(11, 16):
+            duel["clock"] = tick
+            controls(duel, guard, dict(epoch=0, inputs=[dict(tap, forward=1, side=-1)]), k)
+            if tick < 15:
+                assert guard["clip"] == "stagger"
+        assert (guard["clip"], guard["duration"], guard["strike_damage"]) == ("down-left", 10, 32), guard
+    print("PASS a rear stagger cancels the front parry bonus through checkpoint restore")
     duel["clock"] = 11
     seat = dict(
         slot=1,
@@ -836,6 +851,16 @@ def verify_strafing_doorway(worker, a, b, kernel):
     print("PASS both seats see held attacks and reversed strafes through the cantina jamb")
 
 
+def interrupted_parry(guard, tick):
+    for slot, z, yaw in [(3, 1., math.pi), (4, -1., 0.)]:
+        attacker = actor(slot, 0., z, 0)
+        attacker.update(yaw=yaw, clip="overhead", age=4, duration=10)
+        melee(attacker, [guard], tick)
+        if slot == 3:
+            assert guard["clip"] == "guard" and guard["riposte_until"] == tick + 7
+    assert guard["clip"] == "stagger" and guard["health"] == 88
+
+
 def verify_guard_exit(worker, a, b, kernel):
     for side, reverse_tick, held in [(1, 8, True), (-1, 11, True), (1, 10, False)]:
         state = fresh()
@@ -858,6 +883,27 @@ def verify_guard_exit(worker, a, b, kernel):
                 observed = next(r for r in seat.rows() if r["slot"] == 1)
                 assert observed["clip"] == expected, (tick, observed["clip"], expected)
     print("PASS both seats see the held reversal or the original tap on the first tick out of guard")
+
+    state = fresh()
+    guard = actor(1, 0, 0, 0)
+    guard["epoch"] = a.epoch
+    start_action(guard, "guard", 10, 8)
+    interrupted_parry(guard, 10)
+    state.update(clock=10, players={"1": guard})
+    for tick in range(11, 16):
+        a.send("attack", forward=1, side=-1)
+        b.send()
+        job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+        state, frame = step(state, job["seats"], kernel)
+        seq = [s["seq"] for s in sorted(job["seats"], key=lambda s: s["slot"])]
+        time.sleep(0.05)
+        worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+        for observer in (a, b):
+            row = next(r for r in observer.rows() if r["slot"] == 1)
+            assert row["health"] == 88 and row["clip"] == ("stagger" if tick < 15 else "down-left"), row
+            if tick == 15:
+                assert row["duration_ms"] == 500
+    print("PASS both identities see stagger resolve into the normal held cut after an interrupted parry")
 
 
 def verify_closing_redirect(worker, a, b, kernel):
