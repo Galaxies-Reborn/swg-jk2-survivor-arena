@@ -777,7 +777,7 @@ def timed_parry(defender, now, x, z):
 
 def saber_body_contact(hilt, tip, target):
     """Intersect the finite blade with the sides and caps of the melee cylinder."""
-    dx, dy, dz = (b - a for a, b in zip(hilt, tip))
+    dx, dy, dz = tip[0] - hilt[0], tip[1] - hilt[1], tip[2] - hilt[2]
     x, z = target["x"] - hilt[0], target["z"] - hilt[2]
     y = hilt[1] - target["y"] - target.get("ground", 0.)
     radius_sq = 0.45**2
