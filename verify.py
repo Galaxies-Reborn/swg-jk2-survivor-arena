@@ -21,6 +21,7 @@ from engine.arena import (
     controls,
     blade,
     blade_contact,
+    saber_body_contact,
     bolt_body_entry,
     actor,
     attack,
@@ -347,6 +348,15 @@ def rules(kernel):
         melee(fighter, [target], tick)
         assert target["health"] == (100 if tick < 5 else 68 if tick < 8 else 36)
     print("PASS backhand edge hit, continuous contact and return after separation")
+    body = actor(3, 0., 0., 0)
+    for hilt, tip, hit_y in (
+        ((0., 2., 0.), (0., 1., 0.), 1.88),
+        ((0., 0., 0.), (0., 1., 0.), 0.1),
+        ((0., 1., 0.), (0., 2., 0.), 1.88),
+        ((0., 1., 0.), (0., 1.1, 0.), 1.),
+    ):
+        assert math.isclose(saber_body_contact(hilt, tip, body)[1], hit_y)
+    assert saber_body_contact((0.46, 0., 0.), (0.46, 2., 0.), body) is None
     neutral_attack = dict(release, button="attack")
     hint = pack["windups"]["0"]["attack"]["recovery"]
     assert hint["neutral"] == {"recover-" + clip: RETURN_CUT[clip] for clip in RECOVERY_TICKS}
@@ -1175,6 +1185,35 @@ def verify_backhand_finish(worker, a, b, kernel):
     print("PASS both seats see the backhand hit at the outside edge before the next cut starts")
 
 
+def verify_pitched_return(worker, a, b, kernel):
+    for clip, x, z in (("cut-left", -0.8, 0.6), ("cut-right", -0.6, 0.7)):
+        for pitch in (-0.85, 0.85):
+            state = fresh()
+            fighter = actor(1, 0., 0., 0)
+            fighter.update(epoch=a.epoch, clip=clip, age=3, duration=8, pitch=pitch, stride_swing="return")
+            target, clear = (actor(slot, x, z, 2) for slot in (3, 4))
+            # Stage the downward swing above the floor on the same relative geometry.
+            fighter["y"] = target["y"] = 0.5
+            clear["y"] = target["y"] - math.copysign(0.35, pitch)
+            for enemy in (target, clear):
+                start_action(enemy, "stagger", 12, 0)
+            state.update(players={"1": fighter}, enemies=[target, clear], phase="fighting", wave=1)
+            a.send()
+            b.send()
+            job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+            state, frame = step(state, job["seats"], kernel)
+            seq = [s["seq"] for s in sorted(job["seats"], key=lambda s: s["slot"])]
+            time.sleep(0.05)
+            worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+            for observer in (a, b):
+                rows = {row["slot"]: row for row in observer.rows()}
+                assert rows[3]["health"] == 68 and rows[4]["health"] == 100
+                cx, cy, cz = rows[3]["contact_point"]
+                assert 0.1 <= cy - target["y"] <= 1.88
+                assert math.isclose(math.hypot(cx - x, cz - z), 0.45, abs_tol=1e-5)
+    print("PASS both seats see high and low grazing return cuts and vertical near misses")
+
+
 def verify_strafe_pivot(worker, a, b, kernel):
     for forward in (-1, 1):
         state = fresh()
@@ -1686,6 +1725,7 @@ def live(endpoint, wasm, kernel):
         verify_bolt_cover(worker, a, b, Kernel(kernel.resolve()))
         verify_bolt_graze(worker, a, b, Kernel(kernel.resolve()))
         verify_backhand_finish(worker, a, b, Kernel(kernel.resolve()))
+        verify_pitched_return(worker, a, b, Kernel(kernel.resolve()))
         verify_strafe_pivot(worker, a, b, Kernel(kernel.resolve()))
         verify_guard_exit(worker, a, b, Kernel(kernel.resolve()))
         verify_closing_redirect(worker, a, b, Kernel(kernel.resolve()))

@@ -775,6 +775,36 @@ def timed_parry(defender, now, x, z):
     defender["riposte_until"] = now + 7
 
 
+def saber_body_contact(hilt, tip, target):
+    """Intersect the finite blade with the sides and caps of the melee cylinder."""
+    dx, dy, dz = (b - a for a, b in zip(hilt, tip))
+    x, z = target["x"] - hilt[0], target["z"] - hilt[2]
+    y = hilt[1] - target["y"] - target.get("ground", 0.)
+    radius_sq = 0.45**2
+    horizontal = dx * dx + dz * dz
+    entry, leave = -math.inf, math.inf
+    if horizontal:
+        cross = x * dz - z * dx
+        discriminant = radius_sq * horizontal - cross * cross
+        if discriminant < 0.:
+            return None
+        center = x * dx + z * dz
+        half = math.sqrt(discriminant)
+        entry, leave = (center - half) / horizontal, (center + half) / horizontal
+    elif x * x + z * z > radius_sq:
+        return None
+    if dy:
+        low, high = sorted(((0.1 - y) / dy, (1.88 - y) / dy))
+        entry, leave = max(entry, low), min(leave, high)
+    elif not 0.1 <= y <= 1.88:
+        return None
+    if max(0., entry) > min(1., leave):
+        return None
+    # If the hilt is inside, prefer the exposed exit when the blade reaches it.
+    t = leave if entry < 0. and leave <= 1. else max(0., entry)
+    return hilt[0] + t * dx, hilt[1] + t * dy, hilt[2] + t * dz
+
+
 def melee(p, enemies, now, nav=None):
     if p["clip"] not in CUTS:
         return
@@ -808,21 +838,8 @@ def melee(p, enemies, now, nav=None):
                     e["clash"] = [now, *contact]
                     e["contact_kind"] = "clash"
                     return
-            dx, dz = tip[0] - hilt[0], tip[2] - hilt[2]
-            span_sq = dx * dx + dz * dz
-            offset_x, offset_z = e["x"] - hilt[0], e["z"] - hilt[2]
-            center_t = (offset_x * dx + offset_z * dz) / span_sq
-            along = max(0., min(1., center_t))
-            height = (
-                hilt[1] + along * (tip[1] - hilt[1]) - e["y"] - e.get("ground", 0.0)
-            )
-            if not (
-                0.1 <= height <= 1.88
-                and math.hypot(
-                    e["x"] - hilt[0] - along * dx, e["z"] - hilt[2] - along * dz
-                )
-                <= 0.45
-            ):
+            contact = saber_body_contact(hilt, tip, e)
+            if contact is None:
                 if e["slot"] in overlap:
                     overlap.remove(e["slot"])
                 continue
@@ -834,10 +851,7 @@ def melee(p, enemies, now, nav=None):
                 continue
             p["landed"].append(e["slot"])
             if e["clip"] == "guard" and faces(e, p):
-                e["clash"] = [
-                    now, hilt[0] + along * dx,
-                    hilt[1] + along * (tip[1] - hilt[1]), hilt[2] + along * dz,
-                ]
+                e["clash"] = [now, *contact]
                 e["contact_kind"] = "guard"
                 if e["age"] <= 4:
                     # A timed block turns the defender's blade into the incoming
@@ -850,19 +864,7 @@ def melee(p, enemies, now, nav=None):
                     push(p, e, 0.20, nav)
                     return
                 continue
-            # The closest approach decides damage. Put the impact on the
-            # blade's first exposed intersection with that same body volume.
-            cross = offset_x * dz - offset_z * dx
-            half_chord = math.sqrt(max(0., (0.45**2 - cross**2 / span_sq) / span_sq))
-            entry, exit_t = center_t - half_chord, center_t + half_chord
-            dy = tip[1] - hilt[1]
-            if abs(dy) > 1e-9:
-                lower, upper = sorted(((0.1 - height) / dy, (1.88 - height) / dy))
-                entry, exit_t = max(entry, along + lower), min(exit_t, along + upper)
-            # In close quarters the hilt can already be inside the body.
-            # Use the exit surface when the tip extends through it.
-            contact = exit_t if entry < 0 and exit_t <= 1. else max(0., entry)
-            e["clash"] = [now, hilt[0] + contact * dx, hilt[1] + contact * dy, hilt[2] + contact * dz]
+            e["clash"] = [now, *contact]
             e["contact_kind"] = "saber-hit"
             e["saber_source"] = p["slot"]
             damage = p.get("strike_damage", 32 if p["slot"] <= 2 else 12)
