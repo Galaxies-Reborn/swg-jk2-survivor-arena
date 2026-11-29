@@ -327,6 +327,7 @@ def controls(s, p, seat, k):
         )
     taps = []
     cut_axes = None
+    last_attack_axes = None
     release_axes = None
     follow_axes = None
     switching = p.get("queued") == "switch"
@@ -353,10 +354,12 @@ def controls(s, p, seat, k):
                 # A click can arrive in the same worker job as the swap, or
                 # while a previous strike still has the swap buffered.
                 p["switch_attack_axes"] = axes
-            if i["button"] == "attack" and cut_axes is None:
-                cut_axes = (i["forward"], i["side"])
-                if now - p.get("strafe_tick", -10) <= 2:
-                    release_axes = p["strafe_axes"]
+            if i["button"] == "attack":
+                last_attack_axes = axes
+                if cut_axes is None:
+                    cut_axes = axes
+                    if now - p.get("strafe_tick", -10) <= 2:
+                        release_axes = p["strafe_axes"]
     yaw_delta = max(-1800, min(1800, yaw_input)) / 100
     pitch_delta = max(-1800, min(1800, pitch_input)) / 100
     p["yaw"] = math.remainder(p["yaw"] - math.radians(yaw_delta), math.tau)
@@ -433,8 +436,11 @@ def controls(s, p, seat, k):
     ):
         p["queued"] = "attack"
     drawing = current == "idle" and p["duration"] > 0
-    if (current in CUTS or drawing) and p.get("queued") == "attack" and follow_axes is not None:
-        p["queued_cut_axes"] = follow_axes
+    # A held press can change direction before a block or hit reaction ends.
+    # An isolated tap still carries its click direction through recovery.
+    steering = follow_axes if current in CUTS or drawing else last_attack_axes
+    if p.get("queued") == "attack" and steering is not None:
+        p["queued_cut_axes"] = steering
     requested = None
     if p["style"] == 0 and ("attack" in taps or p.get("queued") == "attack"):
         forward, side = (
@@ -488,7 +494,7 @@ def controls(s, p, seat, k):
             ):
                 p["queued"] = button
                 if button == "attack":
-                    p["queued_cut_axes"] = follow_axes if drawing else cut_axes
+                    p["queued_cut_axes"] = steering
                 else:
                     p.pop("queued_cut_axes", None)
     else:

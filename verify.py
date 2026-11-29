@@ -27,6 +27,7 @@ from engine.arena import (
     projectiles,
     pursue,
     spawn_wave,
+    start as start_action,
     step,
 )
 from server import Client, http, provision
@@ -344,6 +345,25 @@ def rules(kernel):
                     assert fighter["clip"] == first
             assert fighter["clip"] == (mirrored if natural else "ready-" + first)
     print("PASS neutral held attack and ordered steering survive buffered combo restore")
+
+    for clip in ("guard", "stagger"):
+        for side in (-1, 1):
+            for reverse_tick in (8, 9, 10, 11):
+                fighter = actor(1, 0., 0., 0)
+                start_action(fighter, clip, 10, 0)
+                state = fresh()
+                for tick in range(1, 12):
+                    state["clock"] = tick
+                    commands = [dict(tap, side=side)] if tick == 8 else []
+                    if tick == reverse_tick:
+                        commands.append(dict(tap, side=-side))
+                    controls(state, fighter, dict(epoch=0, inputs=commands), k)
+                    if tick == 9:
+                        fighter = json.loads(json.dumps(fighter))
+                    if tick <= 10:
+                        assert fighter["clip"] == clip
+                assert fighter["clip"] == ("cut-left" if side > 0 else "cut-right"), (clip, side, reverse_tick)
+    print("PASS buffered held attack tracks reversals through guard and stagger recovery")
 
     for duration in (6, 8, 10):
         for guard_age in range(1, duration + 1):
@@ -779,6 +799,30 @@ def verify_strafing_doorway(worker, a, b, kernel):
     print("PASS both seats see held attacks and reversed strafes through the cantina jamb")
 
 
+def verify_guard_exit(worker, a, b, kernel):
+    for side, reverse_tick, held in [(1, 8, True), (-1, 11, True), (1, 10, False)]:
+        state = fresh()
+        for tick in range(1, 12):
+            if tick == 1:
+                a.send("guard")
+            if tick == 8:
+                a.send("attack", side=side)
+            if tick == reverse_tick:
+                a.send("attack" if held else "", side=-side)
+            b.send()
+            job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+            state, frame = step(state, job["seats"], kernel)
+            seq = [s["seq"] for s in sorted(job["seats"], key=lambda s: s["slot"])]
+            time.sleep(0.05)
+            worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+            strike_side = -side if held else side
+            expected = "guard" if tick <= 10 else "cut-right" if strike_side > 0 else "cut-left"
+            for seat in (a, b):
+                observed = next(r for r in seat.rows() if r["slot"] == 1)
+                assert observed["clip"] == expected, (tick, observed["clip"], expected)
+    print("PASS both seats see the held reversal or the original tap on the first tick out of guard")
+
+
 def verify_closing_redirect(worker, a, b, kernel):
     for side in (-1, 1):
         for forward in (-1, 0, 1):
@@ -1186,6 +1230,7 @@ def live(endpoint, wasm, kernel):
 
         verify_strafing_doorway(worker, a, b, Kernel(kernel.resolve()))
         verify_weapon_draw(worker, a, b, Kernel(kernel.resolve()))
+        verify_guard_exit(worker, a, b, Kernel(kernel.resolve()))
         verify_closing_redirect(worker, a, b, Kernel(kernel.resolve()))
         verify_melee_pressure(worker, a, b, Kernel(kernel.resolve()))
         verify_melee_pressure(worker, a, b, Kernel(kernel.resolve()), heavy=True)
