@@ -624,12 +624,18 @@ def rules(kernel):
     assert e["contact_kind"] == "hit" and len(contact_traces(e, 5)) == 3
     assert contact_traces(e, 6) != contact_traces(e, 5) and not contact_traces(e, 8)
     assert e["health"] == 68
+    assert abs(e["clash"][3] - (1.1 - 0.45)) < 1e-6
+    inside = actor(5, 0., 0.3, 2)
+    melee(p, [inside], 5)
+    assert abs(inside["clash"][3] - (0.3 + 0.45)) < 1e-6
     rear = actor(4, 0, -1.0, 2)
     melee(p, [rear], 5)
     assert rear["health"] == 100 and not contact_traces(rear, 5)
     s["enemies"] = [e]
     s["bolts"] = [dict(pos=[0, 1.4, 0.5], dir=[0, 0, 1], damage=14, life=3)]
-    assert projectiles(s) and e["health"] == 54
+    s["clock"] = 6
+    trace = projectiles(s)[0]
+    assert e["health"] == 54 and e["clash"] == [6, *trace[3:]] and e["contact_kind"] == "hit"
     duel = fresh()
     spawn_wave(duel)
     assert duel["enemies"][0]["style"] == 0
@@ -936,6 +942,9 @@ def verify_backhand_finish(worker, a, b, kernel):
             rows = {r["slot"]: r for r in observer.rows()}
             assert rows[1]["clip"] == ("cut-right" if tick == 6 else "cut-left")
             assert rows[3]["health"] == (68 if tick >= 5 else 100), (tick, rows[3])
+            if tick == 5:
+                x, _, z = rows[3]["contact_point"]
+                assert math.isclose(math.hypot(x - 1.63 * math.sin(1.35), z - 1.63 * math.cos(1.35)), 0.45, abs_tol=1e-5)
     print("PASS both seats see the backhand hit at the outside edge before the next cut starts")
 
 
@@ -1156,6 +1165,7 @@ def verify_crossfire_publication(worker, a, b, kernel):
     state.update(phase="fighting", wave=3, enemies=[actor(3, -.55, 4., 1)],
                  bolts=[dict(pos=[-.55, 1.2, .7], dir=[0., 0., -1.], life=1, damage=11, hostile=True)])
     return_seen = False
+    impact_seen = set()
     for tick in range(9):
         a.send("guard" if tick == 0 else "")
         b.send()
@@ -1170,11 +1180,14 @@ def verify_crossfire_publication(worker, a, b, kernel):
             if tick == 0:
                 assert rows[1]["clip"].startswith("parry-") and rows[1]["contact_point"]
             assert rows[3]["health"] == state["enemies"][0]["health"]
+            if rows[3]["contact_tick"] == state["clock"] and rows[3]["health"] == 89:
+                assert math.dist(rows[3]["contact_point"], frame["trails"][0][3:]) < 1e-5
+                impact_seen.add(next(r["slot"] for r in rows.values() if r["mine"]))
             mine = next(r for r in rows.values() if r["mine"])
             if tick == 1:
                 assert any(trail[5] > trail[2] for trail in mine["trails"])
                 return_seen = True
-    assert return_seen and state["enemies"][0]["health"] == 89
+    assert return_seen and impact_seen == {1, 2} and state["enemies"][0]["health"] == 89
     print("PASS both seats observe the saber parry, outgoing bolt and returned damage")
     print("PASS both seats observe the Imperial assault, blaster telegraph and same bolt damage")
 

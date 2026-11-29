@@ -759,14 +759,10 @@ def melee(p, enemies, now, nav=None):
                     e["contact_kind"] = "clash"
                     return
             dx, dz = tip[0] - hilt[0], tip[2] - hilt[2]
-            along = max(
-                0.0,
-                min(
-                    1.0,
-                    ((e["x"] - hilt[0]) * dx + (e["z"] - hilt[2]) * dz)
-                    / (dx * dx + dz * dz),
-                ),
-            )
+            span_sq = dx * dx + dz * dz
+            offset_x, offset_z = e["x"] - hilt[0], e["z"] - hilt[2]
+            center_t = (offset_x * dx + offset_z * dz) / span_sq
+            along = max(0., min(1., center_t))
             height = (
                 hilt[1] + along * (tip[1] - hilt[1]) - e["y"] - e.get("ground", 0.0)
             )
@@ -787,11 +783,11 @@ def melee(p, enemies, now, nav=None):
             if nav and not nav.clear(p, e):
                 continue
             p["landed"].append(e["slot"])
-            e["clash"] = [
-                now, hilt[0] + along * dx,
-                hilt[1] + along * (tip[1] - hilt[1]), hilt[2] + along * dz,
-            ]
             if e["clip"] == "guard" and faces(e, p):
+                e["clash"] = [
+                    now, hilt[0] + along * dx,
+                    hilt[1] + along * (tip[1] - hilt[1]), hilt[2] + along * dz,
+                ]
                 e["contact_kind"] = "guard"
                 if e["age"] <= 4:
                     # A timed block turns the defender's blade into the incoming
@@ -804,6 +800,19 @@ def melee(p, enemies, now, nav=None):
                     push(p, e, 0.20, nav)
                     return
                 continue
+            # The closest approach decides damage. Put the impact on the
+            # blade's first exposed intersection with that same body volume.
+            cross = offset_x * dz - offset_z * dx
+            half_chord = math.sqrt(max(0., (0.45**2 - cross**2 / span_sq) / span_sq))
+            entry, exit_t = center_t - half_chord, center_t + half_chord
+            dy = tip[1] - hilt[1]
+            if abs(dy) > 1e-9:
+                lower, upper = sorted(((0.1 - height) / dy, (1.88 - height) / dy))
+                entry, exit_t = max(entry, along + lower), min(exit_t, along + upper)
+            # In close quarters the hilt can already be inside the body.
+            # Use the exit surface when the tip extends through it.
+            contact = exit_t if entry < 0 and exit_t <= 1. else max(0., entry)
+            e["clash"] = [now, hilt[0] + contact * dx, hilt[1] + contact * dy, hilt[2] + contact * dz]
             e["contact_kind"] = "hit"
             damage = p.get("strike_damage", 32 if p["slot"] <= 2 else 12)
             planted = (e["style"] == 2 and (
@@ -874,6 +883,8 @@ def projectiles(s, nav=None, players=()):
                             returned["cell"], returned["ground"] = surface
                     surviving.append(returned)
             else:
+                nearest["clash"] = [s["clock"], *end]
+                nearest["contact_kind"] = "hit"
                 hurt(nearest, b["damage"], s["clock"])
         elif (
             wall > length
