@@ -446,6 +446,15 @@ def controls(s, p, seat, k):
     ):
         p["queued"] = "attack"
     drawing = current == "idle" and p["duration"] > 0
+    if drawing and p["age"] >= p["duration"]:
+        # On the draw's closing tick, apply the same guard/switch override
+        # as during the draw. A newer click after the override still counts.
+        for index in reversed(range(len(taps))):
+            if taps[index] in ("guard", "switch"):
+                p.pop("queued", None)
+                p.pop("queued_cut_axes", None)
+                taps = taps[index:]
+                break
     # A held press can change direction before a block or hit reaction ends.
     # An isolated tap still carries its click direction through recovery.
     steering = follow_axes if current in CUTS or drawing else last_attack_axes

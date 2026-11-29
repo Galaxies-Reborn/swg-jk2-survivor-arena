@@ -810,6 +810,35 @@ def verify_weapon_draw(worker, a, b, kernel):
             assert len(attacks) == 1 and len(state["bolts"]) == int(initial_style == 0)
     print("PASS both seats observe one steered attack after same-job and next-tick weapon draws")
 
+    # A change of intent on the draw's closing tick must beat an older click.
+    for initial_style, override, follow_click in [(0, "switch", False), (0, "switch", True), (1, "guard", False)]:
+        state = fresh()
+        state["players"]["1"] = actor(1, 0., 0., initial_style)
+        for tick in range(1, 8):
+            if tick == 1:
+                a.send("switch")
+                a.send("attack", side=1)
+            elif tick == 4:
+                a.send(override)
+                if follow_click:
+                    a.send("attack", side=-1)
+            b.send()
+            job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+            state, frame = step(state, job["seats"], kernel)
+            seq = [s["seq"] for s in sorted(job["seats"], key=lambda s: s["slot"])]
+            time.sleep(0.05)
+            worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+            state = json.loads(json.dumps(state))
+            for observer in (a, b):
+                row = next(r for r in observer.rows() if r["slot"] == 1)
+                if tick >= 4:
+                    expected = {"guard"} if override == "guard" else {"idle"}
+                    if override == "switch" and tick == 7:
+                        expected = {"cut-left"} if follow_click else {"idle", "walk"}
+                    assert row["style"] == 0 and row["clip"] in expected, (tick, row)
+            assert not state["bolts"]
+    print("PASS both identities see a closing-tick draw cancellation without a stray shot or cut")
+
 
 def verify_strafing_doorway(worker, a, b, kernel):
     from engine.navigation import Navigation
@@ -1238,7 +1267,10 @@ def verify_venue(endpoint, wasm, kernel, level):
         assert ui == json.loads((ROOT / "ui/interface.json").read_bytes()) | json.loads(
             (ROOT / "ui" / f"{level}.json").read_bytes())
         assert (installed.parent / "ui/lobby-banner.jpg").read_bytes() == (ROOT / "ui" / f"{level}-banner.jpg").read_bytes()
-        for name in ("lobby.json", "insignia.json", "insignia.ttf", "fighter-cards.json", "roster-style.json", "bindings.json", "Orbitron-Bold.ttf", "OFL.txt", "InterVariable.ttf", "Inter-OFL.txt"):
+        roster = json.loads((installed.parent / "ui/roster-style.json").read_bytes())
+        assert roster == json.loads((ROOT / "ui/roster-style.json").read_bytes()) | json.loads(
+            (ROOT / "ui" / f"{level}-roster.json").read_bytes())
+        for name in ("lobby.json", "insignia.json", "insignia.ttf", "fighter-cards.json", "bindings.json", "Orbitron-Bold.ttf", "OFL.txt", "InterVariable.ttf", "Inter-OFL.txt"):
             assert (installed.parent / "ui" / name).read_bytes() == (ROOT / "ui" / name).read_bytes()
 
         worker = Client(json.loads((profiles / "worker.json").read_bytes()))
