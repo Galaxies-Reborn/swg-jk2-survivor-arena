@@ -210,6 +210,7 @@ pub fn enter(ctx: &ReducerContext, pack: String) -> Result<(), String> {
     p.seq = 0;
     ctx.db.lower_pose().slot().delete(p.slot);
     ctx.db.contact().slot().delete(p.slot);
+    ctx.db.saber_source().slot().delete(p.slot);
     p.inputs.clear();
     p.online = true;
     if ctx.db.lease_clock().count() == 0 {
@@ -306,7 +307,7 @@ struct Output {
     #[serde(default)]
     bolt_trail_count: u8,
     #[serde(default)]
-    contacts: Vec<Contact>,
+    contacts: Vec<FrameContact>,
     #[serde(default)]
     lower_poses: Vec<LowerPose>,
     caption: String,
@@ -327,6 +328,19 @@ pub struct Contact {
     x: f32,
     y: f32,
     z: f32,
+}
+#[derive(Deserialize)]
+struct FrameContact {
+    #[serde(flatten)]
+    contact: Contact,
+    #[serde(default)]
+    saber_source: u8,
+}
+#[spacetimedb::table(accessor=saber_source,private)]
+pub struct SaberSource {
+    #[primary_key]
+    slot: u8,
+    source: u8,
 }
 #[derive(Deserialize)]
 #[spacetimedb::table(accessor=lower_pose,private)]
@@ -395,10 +409,19 @@ pub fn commit_frame(
         ctx.db.seat().slot().update(s);
     }
     let mut contact_slots = std::collections::BTreeSet::new();
-    for contact in frame.contacts {
+    for FrameContact { contact, saber_source } in frame.contacts {
         if !ids.contains(&contact.slot) || !contact_slots.insert(contact.slot)
+            || saber_source > 32 || saber_source == contact.slot
             || [contact.x, contact.y, contact.z].iter().any(|v| !v.is_finite() || v.abs() > 128.) {
             return Err("invalid contact".into());
+        }
+        let prior = ctx.db.saber_source().slot().find(contact.slot);
+        if saber_source == 0 {
+            if prior.is_some() { ctx.db.saber_source().slot().delete(contact.slot); }
+        } else if prior.as_ref().is_none_or(|s| s.source != saber_source) {
+            let row = SaberSource { slot: contact.slot, source: saber_source };
+            if prior.is_some() { ctx.db.saber_source().slot().update(row); }
+            else { ctx.db.saber_source().insert(row); }
         }
         if ctx.db.contact().slot().find(contact.slot).is_some() {
             ctx.db.contact().slot().update(contact);
@@ -409,6 +432,7 @@ pub fn commit_frame(
     for old in ctx.db.contact().iter().collect::<Vec<_>>() {
         if !contact_slots.contains(&old.slot) {
             ctx.db.contact().slot().delete(old.slot);
+            ctx.db.saber_source().slot().delete(old.slot);
         }
     }
     let mut lower_slots = std::collections::BTreeSet::new();
@@ -446,6 +470,24 @@ pub fn commit_frame(
     ctx.db.arena().id().update(a);
     Ok(())
 }
+#[derive(SpacetimeType)]
+pub struct ContactSceneRow {
+    slot: u8,
+    actor: Avatar,
+    saber_source: u8,
+}
+
+#[spacetimedb::view(accessor=action_contact_scene,public,primary_key=slot)]
+pub fn contact_scene(ctx: &ViewContext) -> Vec<ContactSceneRow> {
+    scene(ctx).into_iter().map(|actor| {
+        let slot = actor.slot;
+        let saber_source = if actor.contact_point.is_empty() { 0 } else {
+            ctx.db.saber_source().slot().find(slot).map_or(0, |s| s.source)
+        };
+        ContactSceneRow { slot, actor, saber_source }
+    }).collect()
+}
+
 #[derive(SpacetimeType)]
 pub struct Avatar {
     slot: u8,

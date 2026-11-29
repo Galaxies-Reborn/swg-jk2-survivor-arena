@@ -688,7 +688,7 @@ def contact_traces(actor, now):
         return []
     tick, x, y, z = event
     age = now - tick
-    hit = actor.get("contact_kind") == "hit"
+    hit = actor.get("contact_kind") in ("hit", "saber-hit")
     if age < 0 or age >= (3 if hit else 5):
         return []
     # Reconstruct short ballistic streaks from the resolved world-space point.
@@ -813,7 +813,8 @@ def melee(p, enemies, now, nav=None):
             # Use the exit surface when the tip extends through it.
             contact = exit_t if entry < 0 and exit_t <= 1. else max(0., entry)
             e["clash"] = [now, hilt[0] + contact * dx, hilt[1] + contact * dy, hilt[2] + contact * dz]
-            e["contact_kind"] = "hit"
+            e["contact_kind"] = "saber-hit"
+            e["saber_source"] = p["slot"]
             damage = p.get("strike_damage", 32 if p["slot"] <= 2 else 12)
             planted = (e["style"] == 2 and (
                 (e["clip"] == "overhead" and 4 <= e["age"] < 7)
@@ -1210,7 +1211,8 @@ def step(state, seats, k):
         streaks = contact_traces(a, s["clock"])
         if streaks:
             tick, x, y, z = a["clash"]
-            contacts.append(dict(slot=a["slot"], tick=tick, x=x, y=y, z=z))
+            source = a["saber_source"] if a.get("contact_kind") == "saber-hit" else 0
+            contacts.append(dict(slot=a["slot"], tick=tick, x=x, y=y, z=z, saber_source=source))
         trails.extend(streaks[: max(0, 32 - len(trails))])
         view = {
             name: a[name]

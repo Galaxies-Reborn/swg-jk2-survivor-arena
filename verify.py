@@ -652,7 +652,8 @@ def rules(kernel):
     melee(p, [e], 5)
     melee(p, [e], 5)
     from engine.arena import contact_traces
-    assert e["contact_kind"] == "hit" and len(contact_traces(e, 5)) == 3
+    assert e["contact_kind"] == "saber-hit" and e["saber_source"] == p["slot"]
+    assert len(contact_traces(e, 5)) == 3
     assert contact_traces(e, 6) != contact_traces(e, 5) and not contact_traces(e, 8)
     assert e["health"] == 68
     assert abs(e["clash"][3] - (1.1 - 0.45)) < 1e-6
@@ -1422,6 +1423,25 @@ def verify_contact_publication(worker, a, b, kernel):
                 assert math.dist(row["contact_point"], point) < 1e-5
             else:
                 assert row["contact_point"] == []
+    # The same contact must carry the attacking seat through the authorized
+    # scene. A later bolt/staff hit can reuse the victim's checkpoint.
+    target = actor(3, 0, 1.1, 2)
+    striker = actor(2, 0, 0, 0)
+    striker.update(clip="overhead", age=4)
+    melee(striker, [target], state["clock"])
+    assert target["health"] == 68
+    state["enemies"] = [target]
+    for source in (2, 0):
+        if not source:
+            target = state["enemies"][0]
+            target.update(clash=[state["clock"], 0., 1., 1.], contact_kind="hit")
+        job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+        state, frame = step(state, job["seats"], kernel)
+        time.sleep(0.05)
+        worker.call("commit_frame", [job["revision"], [0, 0], json.dumps(state), json.dumps(frame)])
+        for seat in (a, b):
+            rows = seat.client.rows("action_contact_scene")
+            assert next(r for r in rows if r["slot"] == 3)["saber_source"] == source
     job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
     state, frame = step(fresh(), job["seats"], kernel)
     time.sleep(0.05)
