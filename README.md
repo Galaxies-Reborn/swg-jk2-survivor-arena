@@ -8,6 +8,8 @@ The server runs compiled combat and movement routines from Jedi Outcast 1.04. Th
 
 Open **Custom**, choose your Survivor Arena player seat, then choose a Jedi (male or female), Stormtrooper, Ewok or Jawa. Saved Galaxies Reborn character drafts also appear here. To import a portable Character Creator Studio template, drop its JSON file on the character list and select the new entry. Each player assembles the body, clothing, hair and palette from their own SWG installation. Install any custom wearable skin through its launcher package. The realm shares the appearance recipe with the other admitted player. Characters use the same combat rules and can switch between saber and blaster with **X**.
 
+The pack enables `preload_roster` so the client prepares the preset character rigs while opening the level. Both seats can use the same prepared rig. Imported Studio designs are built from the selected appearance recipe.
+
 Each sector has three encounters. **Door breach** starts with a duelist and Tusken raiders. **Crossfire** introduces a stormtrooper who commits to an aim before firing. Moving off that line avoids the shot, and a saber guard facing the shooter absorbs it. **Imperial assault** pairs blaster fire with a Gamorrean wielding a heavy axe. Its swing hits harder and leaves a longer recovery. The HUD counts enemies still due through the doors. Clearing an assault advances the sector.
 
 ## Local Jedi Outcast saber animations

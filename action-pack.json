@@ -10,6 +10,7 @@
     -17
   ],
   "appearance": "appearance/stormtrooper.sat",
+  "preload_roster": true,
   "default_character": "stormtrooper",
   "characters": {
     "jedi-male": {
