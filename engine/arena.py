@@ -888,6 +888,7 @@ def melee(p, enemies, now, nav=None, paths=None):
                         fighter["follow_until"] = -1
                     e["clash"] = [now, *contact]
                     e["contact_kind"] = "clash"
+                    e["clash_source"] = p["slot"]
                     return
             contact = saber_body_contact(hilt, tip, defender)
             if contact is None:
@@ -1346,7 +1347,11 @@ def step(state, seats, k):
         streaks = contact_traces(a, s["clock"])
         if streaks:
             tick, x, y, z = a["clash"]
-            source = a["saber_source"] if a.get("contact_kind") == "saber-hit" else 0
+            source = 0
+            if a.get("contact_kind") == "saber-hit":
+                source = a["saber_source"]
+            elif a.get("contact_kind") == "clash":
+                source = a.get("clash_source", 0)
             contacts.append(dict(slot=a["slot"], tick=tick, x=x, y=y, z=z, saber_source=source))
         trails.extend(streaks[: max(0, 32 - len(trails))])
         view = {

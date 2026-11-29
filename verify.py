@@ -889,6 +889,7 @@ def rules(kernel):
     melee(crossed, [attacker], 9)
     assert (crossed["clip"], attacker["clip"]) == ("stagger", "stagger")
     assert crossed["health"] == attacker["health"] == 100 and attacker["clash"][0] == 9
+    assert attacker["clash_source"] == crossed["slot"]
     assert (crossed["rebound_pose"], attacker["rebound_pose"]) == ("rebound-top", "clash-top")
     for side in ("top", "left", "right"):
         wall = "wall-recoil-" + side
@@ -1691,6 +1692,9 @@ def verify_contact_publication(worker, a, b, kernel):
             assert owner["bolt_trail_count"] == 1 and owner["trails"][0][0] >= 3.
             row = next(r for r in rows if r["slot"] == 3)
             assert row["bolt_trail_count"] == 0
+            sources = seat.client.rows("action_contact_scene")
+            source = next(r["saber_source"] for r in sources if r["slot"] == 3)
+            assert source == (striker["slot"] if age < 5 else 0)
             if age < 5:
                 assert len(owner["trails"]) == 7
                 assert row["contact_tick"] == tick and len(row["contact_point"]) == 3
@@ -1705,8 +1709,16 @@ def verify_contact_publication(worker, a, b, kernel):
     melee(striker, [target], state["clock"])
     assert target["health"] == 68
     state["enemies"] = [target]
-    for source in (2, 0):
-        if not source:
+    for kind, source in (("saber-hit", 2), ("clash", 1), ("clash", 0), ("hit", 0)):
+        if kind == "clash":
+            target = state["enemies"][0]
+            target.update(clash=[state["clock"], 0., 1., 1.], contact_kind=kind)
+            if source:
+                target["clash_source"] = source
+            else:
+                # Older persisted clashes may still carry the prior body hit source.
+                target.pop("clash_source")
+        elif not source:
             target = state["enemies"][0]
             target.update(clash=[state["clock"], 0., 1., 1.], contact_kind="hit")
         job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
