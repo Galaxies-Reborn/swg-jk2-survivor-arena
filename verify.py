@@ -22,6 +22,7 @@ from engine.arena import (
     blade,
     blade_contact,
     saber_body_contact,
+    sweep_pose,
     bolt_body_entry,
     actor,
     attack,
@@ -325,6 +326,23 @@ def rules(kernel):
     k.move(v, 0, 1)
     assert v["vx"] < 0 and v["vz"] == 0
     print("PASS ground acceleration, finite braking and strafe response")
+    for side, x, health in ((1, 0.75, 100), (-1, 0.6, 88)):
+        duelist = actor(3, 0., 0., 0)
+        duelist.update(clip="cut-right", age=4, duration=8)
+        runner = actor(1, x, 0.35, 1)
+        runner["vx"] = -5.8 * side
+        paths = {1: k.move(runner, 0, -side)}
+        melee(duelist, [runner], 5, paths=paths)
+        assert runner["health"] == health
+        if health < 100:
+            # Contact pushed the player. Subsequent attacks in the same tick
+            # must use that displacement instead of replaying the old path.
+            assert sweep_pose(runner, paths, 0.5) is runner
+    jumper = actor(1, 0., 0., 0)
+    jumper.update(y=0.5, vy=3.)
+    paths = {1: controls(fresh(), jumper, dict(epoch=0, inputs=[]), k)}
+    assert math.isclose(sweep_pose(jumper, paths, 0.5)["y"], 0.575)
+    assert math.isclose(jumper["y"], 0.65)
     # A key-up can arrive in the same worker tick as the mouse-down.
     tap = dict(forward=0, side=1, turn=0, look=0, pitch=0, button="attack")
     release = dict(tap, side=0, button="")
@@ -1263,6 +1281,35 @@ def verify_strafe_pivot(worker, a, b, kernel):
     print("PASS a straight step supersedes the previous strafe in both players' opening cut")
 
 
+def verify_moving_sweep(worker, a, b, kernel):
+    # At 5.8 m/s, reversing input brakes through five distinct root positions.
+    # The old tick-end origin missed the first pair and hit the second pair.
+    for clip, old_side, x, z, health in (
+        ("cut-right", 1, 0.65, 1.25, 68), ("cut-left", -1, -1.25, 0.7, 68),
+        ("cut-right", -1, 0.8, 1.8, 100), ("cut-left", 1, -1.45, 1.35, 100),
+    ):
+        fighter = actor(1, 0., 0., 0)
+        fighter.update(epoch=a.epoch, vx=-5.8 * old_side, clip=clip, duration=8, age=3, stride_swing="return")
+        target = actor(3, x, z, 2)
+        start_action(target, "stagger", 12, 0)
+        state = fresh()
+        state.update(players={"1": fighter}, enemies=[target], phase="fighting", wave=1)
+        a.send(side=-old_side)
+        b.send()
+        job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+        state, frame = step(state, job["seats"], kernel)
+        seq = [seat["seq"] for seat in sorted(job["seats"], key=lambda seat: seat["slot"])]
+        time.sleep(0.05)
+        worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+        for observer in (a, b):
+            victim = next(row for row in observer.rows() if row["slot"] == 3)
+            assert victim["health"] == health, (clip, old_side, victim["health"], health)
+            if health == 68:
+                cx, _, cz = victim["contact_point"]
+                assert math.isclose(math.hypot(cx - x, cz - z), 0.45, abs_tol=1e-5)
+    print("PASS both seats see moving return hits and clear passes while reversing strafe")
+
+
 def verify_guard_exit(worker, a, b, kernel):
     for side, reverse_tick, held in [(1, 8, True), (-1, 11, True), (1, 10, False)]:
         state = fresh()
@@ -1755,6 +1802,7 @@ def live(endpoint, wasm, kernel):
         verify_backhand_finish(worker, a, b, Kernel(kernel.resolve()))
         verify_pitched_return(worker, a, b, Kernel(kernel.resolve()))
         verify_strafe_pivot(worker, a, b, Kernel(kernel.resolve()))
+        verify_moving_sweep(worker, a, b, Kernel(kernel.resolve()))
         verify_guard_exit(worker, a, b, Kernel(kernel.resolve()))
         verify_closing_redirect(worker, a, b, Kernel(kernel.resolve()))
         verify_melee_pressure(worker, a, b, Kernel(kernel.resolve()))

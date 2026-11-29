@@ -165,6 +165,7 @@ class Kernel:
             not self.navigation or p.get("cell") is not None
         ):
             return
+        path = [movement_sample(p)]
         dx = forward * math.sin(p["yaw"]) - side * math.cos(p["yaw"])
         dz = forward * math.cos(p["yaw"]) + side * math.sin(p["yaw"])
         norm = max(1.0, math.hypot(dx, dz))
@@ -198,7 +199,34 @@ class Kernel:
             else:
                 p["x"] += v[0] * step
                 p["z"] += v[2] * step
+            path.append(movement_sample(p))
         p["vx"], p["vz"] = v[0], v[2]
+        return path
+
+
+def movement_sample(p):
+    ground = p.get("ground", 0.)
+    return p["x"], p["z"], p.get("cell"), ground, p.get("floor_ground", ground), p["y"]
+
+
+def sweep_pose(fighter, paths, fraction):
+    path = paths.get(fighter["slot"]) if paths else None
+    # An earlier resolved knockback supersedes this fighter's movement path.
+    if not path or fraction == 1. or path[-1][:2] != (fighter["x"], fighter["z"]):
+        return fighter
+    position = fraction * (len(path) - 1)
+    index = int(position)
+    t = position - index
+    x, z, cell, ground, floor, y = path[index]
+    nx, nz, _, nground, nfloor, ny = path[index + 1]
+    # Ground support is solved in the movement substeps. Jump travel is
+    # integrated once after movement, across the full simulation tick.
+    jump_travel = fighter["y"] - path[-1][5]
+    return dict(
+        fighter, cell=cell, x=x + (nx - x) * t, z=z + (nz - z) * t,
+        y=y + (ny - y) * t + jump_travel * fraction,
+        ground=ground + (nground - ground) * t, floor_ground=floor + (nfloor - floor) * t,
+    )
 
 
 def actor(slot, x, z, style):
@@ -413,7 +441,9 @@ def controls(s, p, seat, k):
     if p["side"]:
         p.update(strafe_axes=(p["forward"], p["side"]), strafe_tick=now)
     p["yaw"] = math.remainder(p["yaw"] - 0.10 * p["turn"], math.tau)
-    k.move(p, p["forward"], p["side"])
+    path = k.move(p, p["forward"], p["side"])
+    if path is None and (p["vy"] or now >= p.get("lift_tick", math.inf)):
+        path = [movement_sample(p)] * 2
     p["y"] = max(0.0, p["y"] + DT * p["vy"])
     p["vy"] = p["vy"] - DT * 13.0 if p["y"] > 0 else 0.0
     if now >= p.get("lift_tick", math.inf):
@@ -643,6 +673,7 @@ def controls(s, p, seat, k):
         p["guard_lift_tick"] = now
     if now % 4 == 0:
         p["energy"] = min(100, p["energy"] + 1)
+    return path
 
 
 def faces(actor, target):
@@ -770,8 +801,8 @@ def contact_side(fighter, x, z):
     return "left" if lateral > 0 else "right"
 
 
-def timed_parry(defender, now, x, z):
-    pose = "parry-" + contact_side(defender, x, z)
+def timed_parry(defender, now, x, z, contact_pose=None):
+    pose = "parry-" + contact_side(contact_pose or defender, x, z)
     remaining = max(1, defender["duration"] - defender["age"])
     defender["parry_pose"] = [now, pose, remaining]
     defender["riposte_until"] = now + 7
@@ -807,7 +838,7 @@ def saber_body_contact(hilt, tip, target):
     return hilt[0] + t * dx, hilt[1] + t * dy, hilt[2] + t * dz
 
 
-def melee(p, enemies, now, nav=None):
+def melee(p, enemies, now, nav=None, paths=None):
     if p["clip"] not in CUTS:
         return
     # Keep the fast end of a return cut resolved when comparing two moving blades.
@@ -817,30 +848,32 @@ def melee(p, enemies, now, nav=None):
     overlap = p.get("overlap_from_cut", [])
     for sample in range(intervals + 1):
         fraction = sample / intervals
-        segment = blade(p, fraction)
+        attacker = sweep_pose(p, paths, fraction)
+        segment = blade(attacker, fraction)
         if not segment:
             continue
         hilt, tip = segment
         for e in enemies:
             if e["slot"] in p["landed"] or not e["health"]:
                 continue
-            if distance(p, e) > 3.4:
+            defender = sweep_pose(e, paths, fraction)
+            if distance(attacker, defender) > 3.4:
                 if e["slot"] in overlap:
                     overlap.remove(e["slot"])
                 continue
-            other = blade(e, fraction) if e["style"] == 0 else None
+            other = blade(defender, fraction) if e["style"] == 0 else None
             if other:
                 contact = blade_contact(segment, other)
-                if contact and (not nav or nav.clear(p, e)):
-                    for fighter, role in ((p, "rebound"), (e, "clash")):
-                        side = contact_side(fighter, contact[0], contact[2])
+                if contact and (not nav or nav.clear(attacker, defender)):
+                    for fighter, pose, role in ((p, attacker, "rebound"), (e, defender, "clash")):
+                        side = contact_side(pose, contact[0], contact[2])
                         start(fighter, "stagger", 4, now)
                         fighter["rebound_pose"] = role + "-" + side
                         fighter["follow_until"] = -1
                     e["clash"] = [now, *contact]
                     e["contact_kind"] = "clash"
                     return
-            contact = saber_body_contact(hilt, tip, e)
+            contact = saber_body_contact(hilt, tip, defender)
             if contact is None:
                 if e["slot"] in overlap:
                     overlap.remove(e["slot"])
@@ -849,19 +882,19 @@ def melee(p, enemies, now, nav=None):
             # just struck. Require separation before a second body contact.
             if e["slot"] in overlap:
                 continue
-            if nav and not nav.clear(p, e):
+            if nav and not nav.clear(attacker, defender):
                 continue
             p["landed"].append(e["slot"])
-            if e["clip"] == "guard" and faces(e, p):
+            if e["clip"] == "guard" and faces(defender, attacker):
                 e["clash"] = [now, *contact]
                 e["contact_kind"] = "guard"
                 if e["age"] <= 4:
                     # A timed block turns the defender's blade into the incoming
                     # cut. Its visual recovery can be interrupted by a riposte.
                     _, x, _, z = e["clash"]
-                    timed_parry(e, now, x, z)
+                    timed_parry(e, now, x, z, defender)
                     start(p, "stagger", 7, now)
-                    p["rebound_pose"] = "blocked-" + contact_side(p, x, z)
+                    p["rebound_pose"] = "blocked-" + contact_side(attacker, x, z)
                     p["follow_until"] = -1
                     push(p, e, 0.20, nav)
                     return
@@ -1084,7 +1117,7 @@ def staff_opening(enemies, target_slot, impact):
     return True
 
 
-def pursue(s, e, players, nav=None):
+def pursue(s, e, players, nav=None, paths=None):
     if not e["health"] or not players:
         return
     now = s["clock"]
@@ -1097,7 +1130,7 @@ def pursue(s, e, players, nav=None):
     e["age"] += 1
     if e["style"] == 0:
         if e["clip"] in CUTS:
-            melee(e, players, now, nav)
+            melee(e, players, now, nav, paths)
         # Give the duelist two published ticks to show the knockaway before
         # starting its automatic counter. Player ripostes remain input-driven.
         parry = e.get("parry_pose")
@@ -1200,6 +1233,7 @@ def step(state, seats, k):
         s["clock"] = old
     s["clock"] += 1
     active = []
+    paths = {}
     for seat in seats:
         n = seat["slot"]
         if str(n) not in s["players"]:
@@ -1211,7 +1245,9 @@ def step(state, seats, k):
         p["short_rig"] = seat.get("short_rig", False)
         active.append(p)
         if s["phase"] != "defeat":
-            controls(s, p, seat, k)
+            path = controls(s, p, seat, k)
+            if path:
+                paths[n] = path
     trails = []
     if s["phase"] == "intermission":
         s["wait"] -= 1
@@ -1228,12 +1264,12 @@ def step(state, seats, k):
         before = sum(e["health"] > 0 for e in s["enemies"])
         for p in active:
             if p["health"]:
-                melee(p, s["enemies"], s["clock"], k.navigation)
+                melee(p, s["enemies"], s["clock"], k.navigation, paths)
         trails = projectiles(s, k.navigation, active)
         for e in s["enemies"]:
             if k.navigation:
                 k.navigation.recover_floor(e)
-            pursue(s, e, [p for p in active if p["health"]], k.navigation)
+            pursue(s, e, [p for p in active if p["health"]], k.navigation, paths)
         remaining = sum(e["health"] > 0 for e in s["enemies"])
         s["score"] += 100 * (before - remaining)
         if not any(p["health"] for p in active):
