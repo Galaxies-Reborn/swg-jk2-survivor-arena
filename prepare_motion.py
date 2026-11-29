@@ -269,9 +269,10 @@ def decode(data, cfg, model, saber):
             # returns enter at the strike marker and bypass this guard-to-side move.
             entry = len(windup) - 1
             frames_out = windup[:-1] + frames_out
-        if clip.startswith("ready-") and clip not in ("ready-cut-left", "ready-cut-right"):
-            # Retail starts and strikes are separate frame ranges. Include the
-            # strike's first sample so the preparation can land on the same pose.
+        if clip.startswith("ready-"):
+            # Starts and spinning transitions both end on a different GLA
+            # range from the attack. Carry the actual strike pose into the
+            # preparation so both views aim at the incoming wrist and emitter.
             _, strike = read_clip(ACTIONS[clip.removeprefix("ready-")])
             frames_out.append(strike[0])
         clips[clip] = dict(fps=fps, frames=frames_out, entry=entry)
