@@ -202,6 +202,7 @@ def actor(slot, x, z, style):
 
 
 def start(a, clip, ticks, now):
+    a.pop("overlap_from_cut", None)
     a.pop("guard_press", None)
     if clip != "guard" or a.get("guard_lift_tick") != now - 1:
         a.pop("guard_lift_tick", None)
@@ -566,6 +567,7 @@ def controls(s, p, seat, k):
                     p["yaw"]
                 )
                 carrying = not following and side * lateral_speed > 0.7
+                previous_hits = p["landed"] if chained else []
                 attack(
                     p,
                     clip,
@@ -574,6 +576,8 @@ def controls(s, p, seat, k):
                     counter=counter,
                     lead=int(not counter and (chained or carrying)),
                 )
+                if previous_hits:
+                    p["overlap_from_cut"] = previous_hits
             if p["duration"]:
                 break
         if not p["duration"] and "takeoff" in p:
@@ -627,8 +631,10 @@ def blade(actor, frame_fraction):
     linked_side = actor["slot"] <= 2 and actor["duration"] == 8 and actor["clip"] in ("cut-left", "cut-right")
     if linked_side and actor["clip"] == "cut-left":
         # The backhand carries across the body later in both camera views.
-        # Move the full contact interval so its width and sweep speed survive.
-        phase -= 0.075
+        # After the center crossing, ease out the delay so the outer edge
+        # resolves by tick six, when a held attack can link to the next cut.
+        finish = max(0., min(1., (phase - 0.64) / (0.75 - 0.64)))
+        phase -= 0.075 - 0.045 * finish * finish * (3. - 2. * finish)
     if not 0.22 <= phase <= 0.72:
         return None
     t = (phase - 0.22) / 0.50
@@ -726,6 +732,7 @@ def melee(p, enemies, now, nav=None):
     intervals = 8 if p["clip"] in ("cut-left", "cut-right") or any(
         e["style"] == 0 and e["clip"] in ("cut-left", "cut-right") for e in enemies
     ) else 4
+    overlap = p.get("overlap_from_cut", [])
     for sample in range(intervals + 1):
         fraction = sample / intervals
         segment = blade(p, fraction)
@@ -736,6 +743,8 @@ def melee(p, enemies, now, nav=None):
             if e["slot"] in p["landed"] or not e["health"]:
                 continue
             if distance(p, e) > 3.4:
+                if e["slot"] in overlap:
+                    overlap.remove(e["slot"])
                 continue
             other = blade(e, fraction) if e["style"] == 0 else None
             if other:
@@ -768,6 +777,12 @@ def melee(p, enemies, now, nav=None):
                 )
                 <= 0.45
             ):
+                if e["slot"] in overlap:
+                    overlap.remove(e["slot"])
+                continue
+            # A direct reversal may start inside the body the outgoing blade
+            # just struck. Require separation before a second body contact.
+            if e["slot"] in overlap:
                 continue
             if nav and not nav.clear(p, e):
                 continue

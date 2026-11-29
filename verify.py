@@ -291,6 +291,23 @@ def rules(kernel):
     swing = actor(1, 0, 0, 0)
     controls(fresh(), swing, dict(epoch=0, inputs=[tap, release]), k)
     assert swing["clip"] == CUTS[k.lib.saber_cut(0, 1, 0)] and swing["side"] == 0
+    # One continuous contact at the turn deals damage once. A target that
+    # moves clear and enters the return sweep can take the second hit.
+    fighter = actor(1, 0., 0., 0)
+    attack(fighter, "cut-left", 8, 0, lead=1)
+    target = actor(3, 1.63 * math.sin(1.35), 1.63 * math.cos(1.35), 2)
+    for tick in range(1, 9):
+        controls(dict(clock=tick, enemies=[target]), fighter,
+                 dict(epoch=0, inputs=[dict(tap, side=0)]), k)
+        if tick == 7:
+            fighter = json.loads(json.dumps(fighter))
+            target["x"] = 4.
+        elif tick == 8:
+            _, tip = blade(fighter, 0.5)
+            target.update(x=tip[0], z=tip[2])
+        melee(fighter, [target], tick)
+        assert target["health"] == (100 if tick < 5 else 68 if tick < 8 else 36)
+    print("PASS backhand edge hit, continuous contact and return after separation")
     neutral_attack = dict(release, button="attack")
     hint = pack["windups"]["0"]["attack"]["recovery"]
     assert hint["neutral"] == {"recover-" + clip: RETURN_CUT[clip] for clip in RECOVERY_TICKS}
@@ -899,6 +916,29 @@ def interrupted_parry(guard, tick):
     assert guard["clip"] == "stagger" and guard["health"] == 88
 
 
+def verify_backhand_finish(worker, a, b, kernel):
+    state = fresh()
+    fighter = actor(1, 0., 0., 0)
+    fighter["epoch"] = a.epoch
+    attack(fighter, "cut-left", 8, 0, lead=1)
+    target = actor(3, 1.63 * math.sin(1.35), 1.63 * math.cos(1.35), 2)
+    start_action(target, "stagger", 12, 0)
+    state.update(players={"1": fighter}, enemies=[target], phase="fighting", wave=1)
+    for tick in range(1, 7):
+        a.send("attack")
+        b.send()
+        job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+        state, frame = step(state, job["seats"], kernel)
+        seq = [s["seq"] for s in sorted(job["seats"], key=lambda s: s["slot"])]
+        time.sleep(0.05)
+        worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+        for observer in (a, b):
+            rows = {r["slot"]: r for r in observer.rows()}
+            assert rows[1]["clip"] == ("cut-right" if tick == 6 else "cut-left")
+            assert rows[3]["health"] == (68 if tick >= 5 else 100), (tick, rows[3])
+    print("PASS both seats see the backhand hit at the outside edge before the next cut starts")
+
+
 def verify_strafe_pivot(worker, a, b, kernel):
     for forward in (-1, 1):
         state = fresh()
@@ -1381,6 +1421,7 @@ def live(endpoint, wasm, kernel):
 
         verify_strafing_doorway(worker, a, b, Kernel(kernel.resolve()))
         verify_weapon_draw(worker, a, b, Kernel(kernel.resolve()))
+        verify_backhand_finish(worker, a, b, Kernel(kernel.resolve()))
         verify_strafe_pivot(worker, a, b, Kernel(kernel.resolve()))
         verify_guard_exit(worker, a, b, Kernel(kernel.resolve()))
         verify_closing_redirect(worker, a, b, Kernel(kernel.resolve()))
