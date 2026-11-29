@@ -531,6 +531,16 @@ def rules(kernel):
     from engine.navigation import Navigation
 
     nav = Navigation(ROOT / ".local/navigation.json")
+    # A target below the floor cannot take a hit inside the extra segment
+    # used by the renderer to find the visible floor triangle.
+    cell, ground = nav.locate(0., 0.)
+    below = actor(3, 0., 0., 2)
+    below["ground"] = ground - 1.85
+    shot = fresh()
+    shot.update(enemies=[below], bolts=[dict(pos=[0., ground+0.45, 0.],
+                dir=[0., -1., 0.], life=3, damage=14, cell=cell, ground=ground)])
+    floor_trace = projectiles(shot, nav)[0]
+    assert below["health"] == 100 and ground-0.053 < floor_trace[4] < ground-0.02
     wave = fresh()
     spawn_wave(wave, nav)
     assert len(wave["enemies"]) == 2 and len(wave["arrivals"]) == 1
@@ -941,6 +951,50 @@ def interrupted_parry(guard, tick):
         if slot == 3:
             assert guard["clip"] == "guard" and guard["riposte_until"] == tick + 7
     assert guard["clip"] == "stagger" and guard["health"] == 88
+
+
+def verify_bolt_cover(worker, a, b, kernel):
+    from engine.navigation import Navigation
+
+    nav = Navigation(ROOT / ".local/navigation.json")
+    kernel.navigation = nav
+    lo, hi, jamb_z, far = next(bounds for dest, bounds in nav.doors[3] if dest == 12)
+    door = (lo + hi) / 2
+    left, right = door - 0.5, door
+    assert nav.locate(left, jamb_z, 3, 0.) and not nav.locate(right, jamb_z, 3, 0.)
+    for _ in range(30):
+        mid = (left + right) * 0.5
+        if nav.locate(mid, jamb_z, 3, 0.):
+            left = mid
+        else:
+            right = mid
+    wall = left
+    for covered in (True, False):
+        z = jamb_z if covered else (jamb_z + far) / 2
+        # The raider stands on valid floor. Its capsule intersects the ray
+        # two centimeters beyond the jamb, inside the old sampling interval.
+        offset = 0.35
+        target = actor(3, wall + 0.02 + math.sqrt(0.38**2 - offset**2), z + offset, 2)
+        target["cell"], target["ground"] = nav.locate(target["x"], target["z"])
+        state = fresh()
+        state.update(phase="fighting", wave=1, enemies=[target],
+                     bolts=[dict(pos=[wall-0.45, 1., z], dir=[1., 0., 0.],
+                                 life=3, damage=14, cell=3, ground=0.)])
+        a.send()
+        b.send()
+        job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+        state, frame = step(state, job["seats"], kernel)
+        seq = [seat["seq"] for seat in sorted(job["seats"], key=lambda seat: seat["slot"])]
+        time.sleep(0.05)
+        worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+        for observer in (a, b):
+            rows = observer.rows()
+            target_row = next(r for r in rows if r["slot"] == 3)
+            trail = next(r for r in rows if r["mine"])["trails"][0]
+            assert target_row["health"] == (100 if covered else 86)
+            assert math.dist(trail[3:], [wall if covered else wall+0.02, 1., z]) < 0.00006
+            assert bool(target_row["contact_point"]) != covered
+    print("PASS both seats see the bolt stop on the cantina jamb and hit through the open doorway")
 
 
 def verify_bolt_graze(worker, a, b, kernel):
@@ -1482,6 +1536,7 @@ def live(endpoint, wasm, kernel):
 
         verify_strafing_doorway(worker, a, b, Kernel(kernel.resolve()))
         verify_weapon_draw(worker, a, b, Kernel(kernel.resolve()))
+        verify_bolt_cover(worker, a, b, Kernel(kernel.resolve()))
         verify_bolt_graze(worker, a, b, Kernel(kernel.resolve()))
         verify_backhand_finish(worker, a, b, Kernel(kernel.resolve()))
         verify_strafe_pivot(worker, a, b, Kernel(kernel.resolve()))

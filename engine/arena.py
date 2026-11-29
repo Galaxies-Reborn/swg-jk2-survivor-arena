@@ -883,8 +883,24 @@ def projectiles(s, nav=None, players=()):
                 x, y, z = (a + d * t for a, d in zip(origin, direction))
                 surface = nav.locate(x, z, b.get("cell"), b.get("ground", 0.0))
                 if not surface or y < surface[1]:
-                    wall = t
-                    end = [x, y, z]
+                    # The first blocked sample can be over 5 cm past a jamb.
+                    # Resolve the last clear point before comparing body hits.
+                    clear, blocked = length * (j - 1) / 17, t
+                    cell, ground = b.get("cell"), b.get("ground", 0.0)
+                    for _ in range(10):
+                        mid = (clear + blocked) * 0.5
+                        mx, my, mz = (a + d * mid for a, d in zip(origin, direction))
+                        spot = nav.locate(mx, mz, cell, ground)
+                        if spot and my >= spot[1]:
+                            clear = mid
+                            cell, ground = spot
+                        else:
+                            blocked = mid
+                    wall = clear
+                    # On a confirmed floor impact, the render mesh can sit
+                    # below the walkable surface. Keep the sampled floor
+                    # segment for decal placement. Damage still stops at wall.
+                    end = [x, y, z] if surface else [a + d * wall for a, d in zip(origin, direction)]
                     break
                 b["cell"], b["ground"] = surface
         for e in (players if b.get("hostile") else s["enemies"]):
