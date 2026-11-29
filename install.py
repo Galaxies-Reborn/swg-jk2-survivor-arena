@@ -9,7 +9,7 @@ from levels import LEVELS, pack_name, presentation_files
 def install(client, profile, level=None):
     if not client.is_dir():
         raise ValueError("Client root must exist")
-    if profile.name not in ("player-1.json", "player-2.json"):
+    if profile.name not in tuple(f"player-{n}.json" for n in range(1,5)):
         raise ValueError("Select a player-N.json profile")
     credential = json.loads(profile.read_bytes())
     if set(credential) != {"token", "database", "endpoint"}:

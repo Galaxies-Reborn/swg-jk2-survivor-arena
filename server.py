@@ -114,7 +114,7 @@ def provision(url, wasm, directory, level="cantina"):
     db = "survivor-" + uuid.uuid4().hex[:16]
     accounts = {}
     try:
-        for role in ("operator", "worker", "player-1", "player-2"):
+        for role in ("operator", "worker", "player-1", "player-2", "player-3", "player-4"):
             account = http(url + "/v1/identity")
             accounts[role] = account
             with (pending / (role + ".json")).open("x", encoding="utf-8") as f:
@@ -135,6 +135,7 @@ def provision(url, wasm, directory, level="cantina"):
                 for n in ("player-1", "player-2", "worker")
             ],
         )
+        op.call("admit_companions", [["0x"+accounts[n]["identity"]] for n in ("player-3", "player-4")])
         (pending / "module.sha256").write_text(
             hashlib.sha256(data).hexdigest(), encoding="ascii"
         )
@@ -153,9 +154,9 @@ def tick(client, kernel):
         return False
     job = json.loads(rows[0]["snapshot"])
     state, scene = step(json.loads(job["state"]), job["seats"], kernel)
-    acks = [0, 0]
+    acks = [0] * (4 if any(s["slot"] in (31, 32) for s in job["seats"]) else 2)
     for seat in job["seats"]:
-        acks[seat["slot"] - 1] = seat["seq"]
+        acks[(1, 2, 31, 32).index(seat["slot"])] = seat["seq"]
     client.call(
         "commit_frame", [job["revision"], acks, json.dumps(state), json.dumps(scene)]
     )

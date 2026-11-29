@@ -1774,6 +1774,42 @@ def verify_venue(endpoint, wasm, kernel, level):
         print(f"PASS installed {level}, two authorized seats, wrong venue rejection")
 
 
+def four_player_party(endpoint, wasm, kernel):
+    from server import tick
+    with tempfile.TemporaryDirectory() as temp:
+        profiles = Path(temp) / "profiles"
+        provision(endpoint, wasm, profiles)
+        def profile(name):
+            return json.loads((profiles / (name + ".json")).read_bytes())
+        seats = []
+        choices = ("jedi-male", "jedi-female", "stormtrooper", "jawa")
+        for i, choice in enumerate(choices, 1):
+            credential = profile(f"player-{i}")
+            Client(credential).call("select_character", [choice])
+            seats.append(Seat(credential))
+        worker = Client(profile("worker"))
+        k = Kernel(kernel)
+        slots = (1, 2, 31, 32)
+        for _ in range(6):
+            for i, seat in enumerate(seats):
+                seat.send(forward=1 if i%2 else -1)
+            time.sleep(.052)
+            assert tick(worker, k)
+        for slot, seat in zip(slots, seats):
+            rows = seat.rows()
+            assert [r["slot"] for r in rows if r["mine"]] == [slot]
+            assert {r["slot"]:r["costume"] for r in rows} == dict(zip(slots,choices))
+            assert seat.client.rows("simulation_work") == []
+        for i, seat in enumerate(seats):
+            own = next(r for r in seat.rows() if r["mine"])
+            spawn_z = 0. if i < 2 else -1.1
+            direction = 1 if i%2 else -1
+            assert (own["z"] - spawn_z)*direction > .05, own
+        seats[-1].leave()
+        assert seats[-1].rows() == [] and all(r["slot"] != 32 for r in seats[0].rows())
+        print("PASS four independently controlled identities with replicated costumes, motion and leave")
+
+
 def live(endpoint, wasm, kernel):
     with tempfile.TemporaryDirectory() as temp:
         directory = Path(temp) / "profiles"
@@ -2111,4 +2147,5 @@ if __name__ == "__main__":
     if args.wasm:
         for level in ("starport", "infirmary"):
             verify_venue(args.endpoint, args.wasm, args.kernel, level)
+        four_player_party(args.endpoint, args.wasm, args.kernel)
         live(args.endpoint, args.wasm, args.kernel)

@@ -123,6 +123,23 @@ pub fn admit(
     ctx.db.arena().id().update(a);
     Ok(())
 }
+// Upper slots leave existing enemies and persisted encounters at their original IDs.
+const PLAYER_SLOTS: [u8; 4] = [1, 2, 31, 32];
+
+#[spacetimedb::reducer]
+pub fn admit_companions(ctx: &ReducerContext, third: Identity, fourth: Identity) -> Result<(), String> {
+    let a = ctx.db.arena().id().find(0).ok_or("missing realm")?;
+    if ctx.sender() != a.owner || a.worker.is_none() || third == fourth {
+        return Err("invalid companion roster".into());
+    }
+    for (slot, owner) in [(31, third), (32, fourth)] {
+        if owner == a.owner || Some(owner) == a.worker || ctx.db.seat().owner().find(owner).is_some() {
+            return Err("duplicate companion identity".into());
+        }
+        ctx.db.seat().try_insert(Seat { slot, owner, epoch: 0, seq: 0, online: false, seen: 0, inputs: vec![] })?;
+    }
+    Ok(())
+}
 fn lease(ctx: &ReducerContext, epoch: u64) -> Result<Seat, String> {
     let p = ctx
         .db
@@ -285,7 +302,7 @@ pub fn work(ctx: &ViewContext) -> Vec<Work> {
     if a.worker != Some(ctx.sender()) {
         return vec![];
     }
-    let seats = (1..=2)
+    let seats = PLAYER_SLOTS.into_iter()
         .filter_map(|slot| ctx.db.seat().slot().find(slot))
         .filter(|s| s.online)
         .map(|s| {
@@ -368,7 +385,7 @@ pub fn commit_frame(
     if revision != a.revision || now - a.last_step < 40_000 {
         return Err("stale or early frame".into());
     }
-    if acks.len() != 2 || state.len() > 65536 || output.len() > 32768 {
+    if !matches!(acks.len(), 2 | 4) || state.len() > 65536 || output.len() > 32768 {
         return Err("frame budget".into());
     }
     if expire_sessions(ctx, now) {
@@ -391,7 +408,7 @@ pub fn commit_frame(
     for actor in &frame.actors {
         if !(1..=32).contains(&actor.slot)
             || !ids.insert(actor.slot)
-            || actor.style > if actor.slot <= 2 { 1 } else { 4 }
+            || actor.style > if PLAYER_SLOTS.contains(&actor.slot) { 1 } else { 4 }
             || actor.clip.len() > 48
             || ![actor.x, actor.y, actor.z, actor.yaw, actor.pitch]
                 .iter()
@@ -401,7 +418,8 @@ pub fn commit_frame(
         }
     }
     for mut s in ctx.db.seat().iter().collect::<Vec<_>>() {
-        let ack = acks[usize::from(s.slot - 1)];
+        let index = PLAYER_SLOTS.iter().position(|&slot| slot == s.slot).ok_or("unknown seat")?;
+        let ack = if let Some(&ack) = acks.get(index) { ack } else if !s.online { 0 } else { return Err("missing seat acknowledgement".into()); };
         if s.online != ids.contains(&s.slot) || ack > s.seq {
             return Err("invalid frame membership".into());
         }
@@ -437,7 +455,7 @@ pub fn commit_frame(
     }
     let mut lower_slots = std::collections::BTreeSet::new();
     for pose in frame.lower_poses {
-        if !(1..=2).contains(&pose.slot) || !ids.contains(&pose.slot)
+        if !PLAYER_SLOTS.contains(&pose.slot) || !ids.contains(&pose.slot)
             || !lower_slots.insert(pose.slot) || pose.clip.is_empty() || pose.clip.len() > 48
             || pose.duration_ms == 0 || pose.elapsed_ms >= pose.duration_ms {
             return Err("invalid lower pose".into());
@@ -448,7 +466,7 @@ pub fn commit_frame(
             ctx.db.lower_pose().insert(pose);
         }
     }
-    for slot in 1..=2u8 {
+    for slot in PLAYER_SLOTS {
         if !lower_slots.contains(&slot) {
             ctx.db.lower_pose().slot().delete(slot);
         }
@@ -532,7 +550,7 @@ pub fn scene(ctx: &ViewContext) -> Vec<Avatar> {
     };
     let a = ctx.db.arena().id().find(0).unwrap();
     let mut actors = a.actors;
-    actors.retain(|p| p.slot > 2 || ctx.db.seat().slot().find(p.slot).is_some_and(|s| s.online));
+    actors.retain(|p| !PLAYER_SLOTS.contains(&p.slot) || ctx.db.seat().slot().find(p.slot).is_some_and(|s| s.online));
     if !actors.iter().any(|p| p.slot == me.slot) {
         actors.push(Actor {
             slot: me.slot,
@@ -558,7 +576,7 @@ pub fn scene(ctx: &ViewContext) -> Vec<Avatar> {
             let contact = ctx.db.contact().slot().find(p.slot);
             Avatar {
                 slot: p.slot,
-                costume: if p.slot <= 2 {ctx.db.costume().slot().find(p.slot).map_or_else(String::new, |c| c.selection)} else {String::new()},
+                costume: if PLAYER_SLOTS.contains(&p.slot) {ctx.db.costume().slot().find(p.slot).map_or_else(String::new, |c| c.selection)} else {String::new()},
                 mine,
                 epoch: if mine { me.epoch } else { 0 },
                 x: p.x,

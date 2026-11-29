@@ -703,7 +703,7 @@ def blade(actor, frame_fraction):
     if actor["clip"] not in CUTS:
         return None
     phase = (actor["age"] - 1 + frame_fraction) / (actor["duration"] or 9)
-    linked_side = actor["slot"] <= 2 and actor["duration"] == 8 and actor["clip"] in ("cut-left", "cut-right")
+    linked_side = actor["slot"] in (1, 2, 31, 32) and actor["duration"] == 8 and actor["clip"] in ("cut-left", "cut-right")
     stride = actor.get("stride_swing")
     if linked_side and not stride and actor["clip"] == "cut-left":
         # The backhand carries across the body later in both camera views.
@@ -918,7 +918,7 @@ def melee(p, enemies, now, nav=None, paths=None):
             e["clash"] = [now, *contact]
             e["contact_kind"] = "saber-hit"
             e["saber_source"] = p["slot"]
-            damage = p.get("strike_damage", 32 if p["slot"] <= 2 else 12)
+            damage = p.get("strike_damage", 32 if p["slot"] in (1, 2, 31, 32) else 12)
             planted = (e["style"] == 2 and (
                 (e["clip"] == "overhead" and 4 <= e["age"] < 7)
                 or (e["clip"] == "staff-sweep" and 6 <= e["age"] < 9)
@@ -1268,7 +1268,7 @@ def step(state, seats, k):
         n = seat["slot"]
         if str(n) not in s["players"]:
             x, z = k.navigation.deployment if k.navigation else (0., 0.)
-            s["players"][str(n)] = actor(n, x + (-0.55 if n == 1 else 0.55), z, 0)
+            s["players"][str(n)] = actor(n, x + (-0.55 if n in (1,31) else 0.55), z - (1.1 if n >= 31 else 0.), 0)
         p = s["players"][str(n)]
         if k.navigation:
             k.navigation.recover_floor(p)

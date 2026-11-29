@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory)][string]$Standalone,
     [string]$ClientRoot,
     [string]$Navigation,
-    [ValidateSet(1,2)][int[]]$Seats = @(1,2),
+    [ValidateSet(1,2,3,4)][int[]]$Seats = @(1,2,3,4),
     [ValidateRange(1024,65535)][int]$Port = 38431,
     [ValidateSet('cantina','starport','infirmary')][string]$Level = 'cantina',
     [string]$StateDirectory
