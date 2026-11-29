@@ -478,6 +478,28 @@ def rules(kernel):
         "PASS movement-only redirect during saber preparation after checkpoint restore"
     )
 
+    # Real input selects the moving volume. An old checkpoint or a fresh
+    # standing attack keeps the ordinary arc, and a new clip clears the link.
+    for side, opening, following in ((1, "cut-right", "cut-left"), (-1, "cut-left", "cut-right")):
+        fighter = actor(1, 0., 0., 0)
+        state = fresh()
+        for tick in range(1, 14):
+            state["clock"] = tick
+            command = dict(tap, side=side if tick <= 5 else -side, button="" if tick < 5 else "attack")
+            controls(state, fighter, dict(epoch=0, inputs=[command]), k)
+            if tick == 5:
+                assert fighter["clip"] == opening and fighter["stride_swing"] == "opening"
+                fighter = json.loads(json.dumps(fighter))
+            elif fighter["clip"] == following:
+                break
+        assert fighter["clip"] == following and fighter["stride_swing"] == "return"
+        fighter["age"] = 4
+        hilt, tip = blade(fighter, 0.5)
+        assert math.isclose(math.dist(hilt, tip), 1.07)
+        attack(fighter, opening, 10, tick + 1)
+        fighter["age"] = 4
+        hilt, tip = blade(fighter, 0.5)
+        assert math.isclose(math.dist(hilt, tip), 1.47)
     def combo(next_side):
         fighter = actor(1, 0, 0, 0)
         state = fresh()

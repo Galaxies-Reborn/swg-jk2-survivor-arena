@@ -43,6 +43,13 @@ SWEEPS = (
     (1.35, -1.35, 1.15, 1.15),
     (math.pi - 0.55, math.pi + 0.55, 1.0, 1.0),
 )
+# Measured lateral swings from a moving sidestep. Entries give the active
+# phase range and starting/finishing yaw (radians). The longer left wind-up
+# reaches center later. Direct returns begin at the preceding side guard.
+STRIDE_SWEEPS = {
+    "opening": {"cut-left": (0.34, 0.80, 1.18, -0.98), "cut-right": (0.28, 0.80, -0.72, 1.25)},
+    "return": {"cut-left": (0.285, 0.75, 1.30, -0.83), "cut-right": (0.24, 0.72, -1.15, 1.29)},
+}
 # A connected cut can reverse along its incoming arc. Neutral input alternates
 # sides after the opener. Directional input still selects the next JK2 cut.
 RETURN_CUT = dict(
@@ -202,6 +209,7 @@ def actor(slot, x, z, style):
 
 
 def start(a, clip, ticks, now):
+    a.pop("stride_swing", None)
     a.pop("overlap_from_cut", None)
     a.pop("guard_press", None)
     if clip != "guard" or a.get("guard_lift_tick") != now - 1:
@@ -567,6 +575,7 @@ def controls(s, p, seat, k):
                     p["yaw"]
                 )
                 carrying = not following and side * lateral_speed > 0.7
+                reversing = chained and p.get("stride_swing") == "opening" and clip == RETURN_CUT[current]
                 previous_hits = p["landed"] if chained else []
                 attack(
                     p,
@@ -576,6 +585,10 @@ def controls(s, p, seat, k):
                     counter=counter,
                     lead=int(not counter and (chained or carrying)),
                 )
+                if carrying and not counter and clip in ("cut-left", "cut-right"):
+                    p["stride_swing"] = "opening"
+                elif reversing:
+                    p["stride_swing"] = "return"
                 if previous_hits:
                     p["overlap_from_cut"] = previous_hits
             if p["duration"]:
@@ -629,20 +642,25 @@ def blade(actor, frame_fraction):
         return None
     phase = (actor["age"] - 1 + frame_fraction) / (actor["duration"] or 9)
     linked_side = actor["slot"] <= 2 and actor["duration"] == 8 and actor["clip"] in ("cut-left", "cut-right")
-    if linked_side and actor["clip"] == "cut-left":
+    stride = actor.get("stride_swing")
+    if linked_side and not stride and actor["clip"] == "cut-left":
         # The backhand carries across the body later in both camera views.
         # After the center crossing, ease out the delay so the outer edge
         # resolves by tick six, when a held attack can link to the next cut.
         finish = max(0., min(1., (phase - 0.64) / (0.75 - 0.64)))
         phase -= 0.075 - 0.045 * finish * finish * (3. - 2. * finish)
-    if not 0.22 <= phase <= 0.72:
+    start_yaw, end_yaw, top, bottom = SWEEPS[CUTS.index(actor["clip"])]
+    start_phase, end_phase = 0.22, 0.72
+    if stride:
+        start_phase, end_phase, start_yaw, end_yaw = STRIDE_SWEEPS[stride][actor["clip"]]
+        top = bottom = 1.
+    if not start_phase <= phase <= end_phase:
         return None
-    t = (phase - 0.22) / 0.50
-    if linked_side:
+    t = (phase - start_phase) / (end_phase - start_phase)
+    if linked_side and not stride:
         # The player's linked lateral cut carries its outgoing guard before
         # accelerating across the body. Keep both active-window boundaries.
         t *= 0.15 + 0.85 * t
-    start_yaw, end_yaw, top, bottom = SWEEPS[CUTS.index(actor["clip"])]
     yaw = actor["yaw"] - start_yaw - (end_yaw - start_yaw) * t
     pitch = actor["pitch"]
     y = actor["y"] + actor.get("ground", 0.0) + top + (bottom - top) * t
@@ -655,6 +673,8 @@ def blade(actor, frame_fraction):
             actor["z"] + horizontal * math.cos(yaw),
         )
 
+    if stride:
+        return point(0.48), point(1.55)
     return point(0.18), point(1.65)
 
 
