@@ -345,6 +345,7 @@
   "return_tip_speed_mps": 24,
   "return_pairs": [["cut-left", "cut-right"]],
   "view_guard": {
+    "ready_stance_clip": "parry-right",
     "incoming_swings": ["staff-sweep", "staff-strike"],
     "side_grip_travel_m": [[0, 0, 0], [0.145, 0.11, -0.06]],
     "clips": ["guard", "guard-from-cut", "parry-top", "parry-top-from-cut", "parry-left", "parry-right"],
