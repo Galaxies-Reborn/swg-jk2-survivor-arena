@@ -531,6 +531,33 @@ def rules(kernel):
             if late["clip"].startswith("ready-"):
                 break
         assert late["clip"] == "ready-" + following and blade(late, 0.5) is None
+        # Press the opposite strafe on the last preparation tick. A press one
+        # tick later belongs to the next link: the strike is already visible.
+        closing = json.loads(json.dumps(late))
+        closing_state = dict(late_state)
+        while closing["age"] < closing["duration"]:
+            closing_state["clock"] += 1
+            controls(closing_state, closing, dict(epoch=0, inputs=[dict(tap, side=-side)]), k)
+        for reverse_on_close in (True, False):
+            turn = json.loads(json.dumps(closing))
+            turn_state = dict(closing_state)
+            turn_state["clock"] += 1
+            command = dict(tap, side=side if reverse_on_close else -side)
+            controls(turn_state, turn, dict(epoch=0, inputs=[command]), k)
+            if reverse_on_close:
+                assert turn["clip"] == "ready-" + opening and blade(turn, 0.5) is None
+                deadline = turn["steer_until"]
+                for _ in range(turn["duration"]):
+                    turn_state["clock"] += 1
+                    controls(turn_state, turn, dict(epoch=0, inputs=[dict(tap, side=-side)]), k)
+                assert turn["clip"] == opening and turn.get("stride_swing") == "return"
+                assert deadline == closing_state["clock"] + 1
+            else:
+                assert turn["clip"] == following
+                committed = turn["serial"]
+                turn_state["clock"] += 1
+                controls(turn_state, turn, dict(epoch=0, inputs=[dict(tap, side=side)]), k)
+                assert turn["clip"] == following and turn["serial"] == committed
         for next_side, stopped in ((side, False), (0, False), (0, True)):
             turn = json.loads(json.dumps(late))
             turn_state = dict(late_state)
@@ -1283,14 +1310,15 @@ def verify_guard_exit(worker, a, b, kernel):
 
 def verify_closing_redirect(worker, a, b, kernel):
     for side in (-1, 1):
-        for forward in (-1, 0, 1):
+        for forward, redirect_tick in ((-1, 10), (0, 10), (1, 10), (0, 11)):
             state = fresh()
             lateral = "cut-right" if side > 0 else "cut-left"
             mirrored = "cut-left" if side > 0 else "cut-right"
             diagonal = ("down-" if forward > 0 else "up-") + ("left" if side > 0 else "right")
-            for tick in range(1, 14):
+            for tick in range(1, redirect_tick + 4):
                 if not forward:
-                    a.send("attack", side=side if tick < 10 else 0)
+                    return_side = -side if redirect_tick == 11 else 0
+                    a.send("attack", side=side if tick < redirect_tick else return_side)
                 elif tick < 5:
                     a.send("attack", side=side)
                 elif tick <= 10:
@@ -1305,16 +1333,16 @@ def verify_closing_redirect(worker, a, b, kernel):
                 seq = [seat["seq"] for seat in sorted(job["seats"], key=lambda seat: seat["slot"])]
                 worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
                 expected = lateral
-                if 8 <= tick < 10:
+                if 8 <= tick < redirect_tick:
                     expected = "ready-" + (diagonal if forward else lateral)
-                elif 10 <= tick < 13:
+                elif redirect_tick <= tick < redirect_tick + 3:
                     expected = "ready-" + (lateral if forward else mirrored)
-                elif tick == 13 and not forward:
+                elif tick == redirect_tick + 3 and not forward:
                     expected = mirrored
                 for observer in (a, b):
                     row = next(row for row in observer.rows() if row["slot"] == 1)
                     assert row["clip"] == expected, (tick, side, forward, row["clip"], expected)
-    print("PASS both identities observe closing-tick diagonal redirects and neutral held returns")
+    print("PASS both identities observe diagonal redirects, neutral returns and final-tick strafe reversals")
 
     for sign, opening, intermediate, returning in (
         (1, "down-right", "down-left", "up-left"),

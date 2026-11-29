@@ -94,7 +94,7 @@ def prepared_attack(p, clip, now):
         p["stride_swing"] = "return"
 
 
-def prepare_cut(p, origin, clip, now, steer_until):
+def prepare_cut(p, origin, clip, now, steer_until=None):
     distance = abs(sector_delta(origin, QUADRANTS[clip][0]))
     if distance:
         # A blade already preparing a cut can correct by one sector in a
@@ -105,7 +105,9 @@ def prepare_cut(p, origin, clip, now, steer_until):
         start(p, "ready-" + clip, ticks, now)
         if stride and clip in ("cut-left", "cut-right"):
             p["stride_swing"] = stride
-        p.update(ready_origin=origin, steer_until=steer_until)
+        # Sample steering through the original preparation's closing tick.
+        # Redirecting the wrist keeps that deadline, even on a longer arc.
+        p.update(ready_origin=origin, steer_until=now + ticks if steer_until is None else steer_until)
     else:
         prepared_attack(p, clip, now)
 
@@ -536,7 +538,7 @@ def controls(s, p, seat, k):
         and "switch" not in taps
     )
     if chained and QUADRANTS[current][1] != QUADRANTS[requested][0]:
-        prepare_cut(p, QUADRANTS[current][1], requested, now, now + 2)
+        prepare_cut(p, QUADRANTS[current][1], requested, now)
         p.pop("queued", None)
         p.pop("queued_cut_axes", None)
         taps.clear()
