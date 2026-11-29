@@ -624,6 +624,31 @@ def verify_closing_redirect(worker, a, b, kernel):
     print("PASS both identities observe the closing-tick redirect for all four diagonal windups")
 
 
+def verify_pincer_publication(worker, a, b, kernel):
+    state = fresh()
+    state.update(wave=3, wait=1)
+    for tick in range(43):
+        a.send()
+        b.send()
+        job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+        state, frame = step(state, job["seats"], kernel)
+        seq = [s["seq"] for s in sorted(job["seats"], key=lambda seat: seat["slot"])]
+        time.sleep(0.05)
+        worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+        if tick in (0, 17, 18, 41, 42):
+            count = 2 + 2 * (tick >= 18) + 2 * (tick >= 42)
+            for seat in (a, b):
+                rows = seat.rows()
+                enemies = sorted((r for r in rows if r["slot"] > 2), key=lambda r: r["slot"])
+                assert len(enemies) == count
+                assert [r["style"] for r in enemies] == [1, 2, 2, 1, 1, 2][:count]
+                caption = next(r["caption"] for r in rows if r["mine"])
+                assert "Pincer raid" in caption and ("Watch both doors" in caption) == (count < 6)
+                if tick in (0, 18, 42):
+                    assert enemies[-1]["z"] * enemies[-2]["z"] < 0
+    print("PASS two identities see three synchronized opposite-door pincer pairs and warnings")
+
+
 def verify_crossfire_publication(worker, a, b, kernel):
     state = fresh()
     state.update(phase="fighting", wave=3, enemies=[actor(3, -0.55, 5., 1), actor(4, 8., 8., 3)])
@@ -893,6 +918,7 @@ def live(endpoint, wasm, kernel):
             )
 
         verify_closing_redirect(worker, a, b, Kernel(kernel.resolve()))
+        verify_pincer_publication(worker, a, b, Kernel(kernel.resolve()))
         verify_crossfire_publication(worker, a, b, Kernel(kernel.resolve()))
         verify_staff_publication(worker, a, b, Kernel(kernel.resolve()))
         verify_contact_publication(worker, a, b, Kernel(kernel.resolve()))

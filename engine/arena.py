@@ -237,7 +237,7 @@ def fresh():
     )
 
 
-ENCOUNTERS = ("Door breach", "Crossfire", "Imperial assault")
+ENCOUNTERS = ("Door breach", "Crossfire", "Imperial assault", "Pincer raid")
 
 
 def spawn_wave(s, nav=None):
@@ -251,7 +251,12 @@ def spawn_wave(s, nav=None):
         e = actor(3 + i, 0, (-1 if door else 1) * SPAWN_RADIUS, 2)
         if nav:
             e.update(nav.entrances[door])
-        if encounter == 2 and i == 1:
+        if encounter == 3:
+            # Pairs enter on the same tick from separate doors. Alternate which
+            # flank gets the rifle and which must be held against a melee rush.
+            rifle = (i % 2) == ((i // 2) % 2)
+            e.update(style=1 if rifle else 2, health=min(95, 42 + 4 * s["wave"]))
+        elif encounter == 2 and i == 1:
             e.update(style=3, health=100)
         elif encounter == 2 and i % 3 != 1:
             e.update(style=1, health=min(80, 40 + 3 * s["wave"]))
@@ -966,8 +971,12 @@ def step(state, seats, k):
             spawn_wave(s, k.navigation)
     if s["phase"] == "fighting":
         if s.get("arrivals") and s["clock"] >= s["next_arrival"]:
-            s["enemies"].append(s["arrivals"].pop(0))
-            s["next_arrival"] = s["clock"] + (8 if s["wave"] % 3 == 0 else 12)
+            encounter = ENCOUNTERS[(s["wave"] - 1) % len(ENCOUNTERS)]
+            batch = 2 if encounter == "Pincer raid" else 1
+            s["enemies"].extend(s["arrivals"][:batch])
+            del s["arrivals"][:batch]
+            interval = {"Pincer raid": 24, "Imperial assault": 8}.get(encounter, 12)
+            s["next_arrival"] = s["clock"] + interval
         before = sum(e["health"] > 0 for e in s["enemies"])
         for p in active:
             if p["health"]:
@@ -992,6 +1001,9 @@ def step(state, seats, k):
     caption = f"Wave {wave}  |  Sector {sector + 1}: {ENCOUNTERS[encounter]}  |  Score {s['score']}"
     if s["phase"] == "fighting":
         caption += f"  |  {remaining} hostiles left"
+        if ENCOUNTERS[encounter] == "Pincer raid" and s.get("arrivals"):
+            seconds = math.ceil(max(0, s["next_arrival"] - s["clock"]) * DT)
+            caption += f"  |  Watch both doors: {seconds}s"
     if s["phase"] == "intermission":
         caption += f"  |  Next wave in {math.ceil(s['wait'] * DT)}s"
     if s["phase"] == "defeat":

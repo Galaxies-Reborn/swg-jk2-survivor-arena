@@ -29,6 +29,7 @@
       "template": "object/mobile/shared_stormtrooper.iff"
     },
     "ewok": {
+      "jump_source_rig": "appearance/skeleton/all_b.skt",
       "label": "Ewok",
       "appearance": "appearance/ewok_m.sat",
       "template": "object/mobile/shared_dressed_ewok_m_01.iff",
@@ -84,6 +85,7 @@
       }
     },
     "jawa": {
+      "jump_source_rig": "appearance/skeleton/all_b.skt",
       "label": "Jawa",
       "appearance": "appearance/jawa_m.sat",
       "template": "object/mobile/shared_jawa.iff",
