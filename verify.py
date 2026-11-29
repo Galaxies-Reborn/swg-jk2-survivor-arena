@@ -670,16 +670,19 @@ def denied(call):
 
 def verify_closing_redirect(worker, a, b, kernel):
     for side in (-1, 1):
-        for forward in (-1, 1):
+        for forward in (-1, 0, 1):
             state = fresh()
             lateral = "cut-right" if side > 0 else "cut-left"
+            mirrored = "cut-left" if side > 0 else "cut-right"
             diagonal = ("down-" if forward > 0 else "up-") + ("left" if side > 0 else "right")
             for tick in range(1, 14):
-                if tick < 5:
+                if not forward:
+                    a.send("attack", side=side if tick < 10 else 0)
+                elif tick < 5:
                     a.send("attack", side=side)
                 elif tick <= 10:
                     a.send("attack", forward=forward, side=-side)
-                if tick >= 10:
+                if forward and tick >= 10:
                     # At tick ten both packets arrive in sequence in one job.
                     a.send(side=side)
                 b.send()
@@ -690,13 +693,15 @@ def verify_closing_redirect(worker, a, b, kernel):
                 worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
                 expected = lateral
                 if 8 <= tick < 10:
-                    expected = "ready-" + diagonal
+                    expected = "ready-" + (diagonal if forward else lateral)
                 elif 10 <= tick < 13:
-                    expected = "ready-" + lateral
+                    expected = "ready-" + (lateral if forward else mirrored)
+                elif tick == 13 and not forward:
+                    expected = mirrored
                 for observer in (a, b):
                     row = next(row for row in observer.rows() if row["slot"] == 1)
                     assert row["clip"] == expected, (tick, side, forward, row["clip"], expected)
-    print("PASS both identities observe the closing-tick redirect for all four diagonal windups")
+    print("PASS both identities observe closing-tick diagonal redirects and neutral held returns")
 
 
 def verify_melee_pressure(worker, a, b, kernel, heavy=False):

@@ -321,17 +321,13 @@ def controls(s, p, seat, k):
     taps = []
     cut_axes = None
     release_axes = None
-    steer_axes = None
     follow_axes = None
     yaw_input = pitch_input = 0
     for i in seat["inputs"]:
         axes = (i["forward"], i["side"])
-        if any(axes) and (axes != (p["forward"], p["side"]) or i["button"] == "attack"):
-            steer_axes = axes
-            follow_axes = axes
-        elif i["button"] == "attack":
-            # Held attack at neutral requests the natural return. A plain
-            # key-up still preserves the direction of a single buffered tap.
+        # Held attack at neutral requests the natural return. A plain
+        # key-up still preserves the direction of a single buffered tap.
+        if i["button"] == "attack" or (any(axes) and axes != (p["forward"], p["side"])):
             follow_axes = axes
         p.update(forward=i["forward"], side=i["side"], turn=i["turn"], last_input=now)
         if i["side"]:
@@ -389,15 +385,16 @@ def controls(s, p, seat, k):
         else:
             dest = current[6:]
             redirect = (
-                steer_axes
+                follow_axes is not None
                 and now <= p.get("steer_until", -1)
                 # Age includes the last published ready pose. Its closing
                 # tick still consumes movement before committing a strike.
                 and p["age"] <= p["duration"]
             )
-            desired = (
-                directional_cut(k, p, s["enemies"], *steer_axes) if redirect else dest
-            )
+            desired = dest
+            if redirect:
+                desired = (directional_cut(k, p, s["enemies"], *follow_axes) if any(follow_axes)
+                           else RETURN_CUT.get(p.get("last_cut"), dest))
             if desired != dest:
                 # Turn from the current blade sector; the original deadline
                 # stays fixed so fresh input cannot prolong recovery forever.
