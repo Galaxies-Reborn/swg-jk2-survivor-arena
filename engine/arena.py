@@ -985,6 +985,7 @@ def pursue(s, e, players, nav=None):
                 return
             e["staff_impact_age"] = strike_age
             e["staff_target"] = p["slot"]
+            e["low_overhead"] = e["style"] == 3 and not sweep and p.get("short_rig", False)
             e["staff_stride"] = min(0.39, max(0.22, (dist - 1.35) / 3))
             start(e, attack_clip, 24 if e["style"] == 3 else 19 if sweep else 18, now)
             e["last_staff"] = attack_clip
@@ -1028,6 +1029,7 @@ def step(state, seats, k):
         p = s["players"].setdefault(
             str(n), actor(n, (-0.55 if n == 1 else 0.55), 0.0, 0)
         )
+        p["short_rig"] = seat.get("short_rig", False)
         active.append(p)
         if s["phase"] != "defeat":
             controls(s, p, seat, k)
@@ -1113,7 +1115,7 @@ def step(state, seats, k):
         }
         view["y"] += a.get("ground", 0.0)
         if a["style"] in (2, 3) and a["clip"] == "overhead":
-            view["clip"] = "staff-strike"
+            view["clip"] = "axe-strike-low" if a.get("low_overhead") else "staff-strike"
         if a["clip"] == "stagger" and "rebound_pose" in a:
             view["clip"] = a["rebound_pose"]
         view.update(

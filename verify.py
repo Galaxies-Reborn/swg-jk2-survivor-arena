@@ -782,7 +782,9 @@ def verify_melee_pressure(worker, a, b, kernel, heavy=False):
         worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
         for seat in (a, b):
             actors = {r["slot"]: r for r in seat.rows()}
-            assert actors[3]["clip"] == actors[5]["clip"] == "staff-strike"
+            assert actors[3]["clip"] == "staff-strike"
+            # The right seat is an Ewok. Only the heavy overhead has a lower arc.
+            assert actors[5]["clip"] == ("axe-strike-low" if heavy else "staff-strike")
             assert actors[4]["clip"] == ("idle" if tick < sweep_start else "staff-sweep")
             if tick >= sweep_start:
                 assert actors[4]["serial"] + sweep_age - (actors[3]["serial"] + 7) == 8

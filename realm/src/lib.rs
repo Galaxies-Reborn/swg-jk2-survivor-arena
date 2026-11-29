@@ -287,7 +287,11 @@ pub fn work(ctx: &ViewContext) -> Vec<Work> {
     let seats = (1..=2)
         .filter_map(|slot| ctx.db.seat().slot().find(slot))
         .filter(|s| s.online)
-        .map(|s| json!({"slot":s.slot,"epoch":s.epoch,"seq":s.seq,"inputs":s.inputs}))
+        .map(|s| {
+            let short_rig = ctx.db.costume().slot().find(s.slot)
+                .is_some_and(|c| matches!(c.selection.as_str(), "jawa" | "ewok"));
+            json!({"slot":s.slot,"epoch":s.epoch,"seq":s.seq,"inputs":s.inputs,"short_rig":short_rig})
+        })
         .collect::<Vec<_>>();
     if seats.is_empty() {
         return vec![];
