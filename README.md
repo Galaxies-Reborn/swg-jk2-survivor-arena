@@ -111,3 +111,5 @@ The two Jedi presets specify a first-person cuff fit in `view_sleeve_fit`. The c
 The client ZIP includes original roster illustrations for every venue. A compatible launcher reads optional square JPEGs from `ui/portraits/<fighter-id>.jpg` when opening character select. Use `default.jpg` for Studio imports. The portrait is menu artwork. The deployed character uses the appearance from the player's local content pack.
 
 Cantina hosts running Start-Arena with a compatible client checkout generate table footprints and their top surfaces from the host's retail installation. Both seats deploy on the open main floor. Grounded fighters stop at the tables and can jump onto them. The worker stops blaster shots crossing a tabletop, and clients place the visual impact on their own mesh. An older explicit navigation file supplied without a client checkout still supports floor-and-door play.
+
+The optional `motion/return-acceleration.json` sets initial first-person angular acceleration in radians per second squared for named linked lateral cuts. The renderer eases back to its full turn rate over the first 110 ms. The worker owns hit timing.
