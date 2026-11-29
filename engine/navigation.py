@@ -6,11 +6,40 @@ import heapq
 from collections import defaultdict, deque
 
 
+def tabletop_edges(vertices):
+    # A rotated tabletop can repeat corners across its rendering primitives.
+    points = sorted(set((round(x, 5), round(z, 5)) for x, _, z in vertices))
+    def half(points):
+        hull = []
+        for x, z in points:
+            while len(hull) >= 2:
+                (ax, az), (bx, bz) = hull[-2:]
+                if (bx-ax)*(z-az) - (bz-az)*(x-ax) > 0:
+                    break
+                hull.pop()
+            hull.append((x, z))
+        return hull[:-1]
+    hull = half(points) + half(reversed(points))
+    if len(hull) < 3:
+        raise ValueError("Degenerate tabletop in navigation")
+    return [(x, z, bx-x, bz-z, (bx-x)**2 + (bz-z)**2)
+            for (x,z), (bx,bz) in zip(hull, hull[1:] + hull[:1])]
+
+
 class Navigation:
     def __init__(self, path):
         data = json.loads(path.read_bytes())
         self.bins = defaultdict(list)
         self.doors = defaultdict(list)
+        self.deployment = data.get("deployment", (0., 0.))
+        self.platforms = defaultdict(list)
+        for cell, bottom, vertices in data.get("platforms", []):
+            edges = tabletop_edges(vertices)
+            xs, ys, zs = zip(*vertices)
+            shape = (bottom, max(ys), edges)
+            for x in range(math.floor((min(xs)-0.22)/2), math.floor((max(xs)+0.22)/2)+1):
+                for z in range(math.floor((min(zs)-0.22)/2), math.floor((max(zs)+0.22)/2)+1):
+                    self.platforms[cell, x, z].append(shape)
         for cell, points in data["floors"]:
             a, b, c = points
             det = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2])
@@ -95,6 +124,56 @@ class Navigation:
                 best = match
         return best[2:] if best is not None else None
 
+    def platform_top(self, x, z, cell, floor, radius=0.19):
+        highest = None
+        for bottom, top, edges in self.platforms.get((cell, math.floor(x/2), math.floor(z/2)), ()):
+            if top <= floor or bottom > floor + 0.45:
+                continue
+            inside = True
+            for ax, az, dx, dz, length2 in edges:
+                rx, rz = x-ax, z-az
+                inside &= dx*rz - dz*rx >= 0.
+                t = max(0., min(1., (rx*dx + rz*dz)/length2))
+                if (rx-t*dx)**2 + (rz-t*dz)**2 <= radius**2:
+                    inside = True
+                    break
+            if inside:
+                highest = top if highest is None else max(top, highest)
+        return highest
+
+    def tabletop_crossing(self, origin, direction, start, end, cell):
+        if not direction[1]:
+            return None
+        # A bolt's 5.3 cm sample interval fits inside the spatial bins' padding.
+        x = origin[0] + direction[0]*end
+        z = origin[2] + direction[2]*end
+        first = None
+        for _, top, edges in self.platforms.get((cell, math.floor(x/2), math.floor(z/2)), ()):
+            t = (top - origin[1])/direction[1]
+            if not start <= t <= end or (first is not None and t >= first):
+                continue
+            px, pz = origin[0] + direction[0]*t, origin[2] + direction[2]*t
+            if all(dx*(pz-az) >= dz*(px-ax) for ax, az, dx, dz, _ in edges):
+                first = t
+        return first
+
+    def recover_floor(self, actor):
+        # Only legacy checkpoints lack the underlying floor at a furnished venue.
+        if not self.platforms or "floor_ground" in actor or "cell" not in actor:
+            return
+        x, z, cell, floor = actor["x"], actor["z"], actor["cell"], actor.get("ground", 0.)
+        top = self.platform_top(x, z, cell, floor)
+        if top is not None and floor + actor["y"] < top:
+            for ring in range(1, 13):
+                for spoke in range(16):
+                    angle = spoke * math.tau / 16
+                    nx, nz = x + ring*0.2*math.cos(angle), z + ring*0.2*math.sin(angle)
+                    spot = self._footing(nx, nz, cell, floor)
+                    if spot and spot[0] == cell and self.platform_top(nx, nz, *spot) is None:
+                        actor.update(x=nx, z=nz, ground=spot[1], floor_ground=spot[1])
+                        return
+        actor["floor_ground"] = floor
+
     def _footing(self, x, z, cell, ground):
         spot = self.locate(x, z, cell, ground)
         if spot and all(
@@ -132,13 +211,15 @@ class Navigation:
             along = math.copysign(min(abs(shift), budget), shift)
             nx, nz = (x, z + along) if across_x else (x + along, z)
             spot = self._footing(nx, nz, cell, ground)
-            if spot:
+            if spot and self.platform_top(nx, nz, *spot) is None:
+                if self.platforms:
+                    actor["floor_ground"] = spot[1]
                 actor.update(x=nx, z=nz, cell=spot[0], ground=spot[1])
                 return True
         return False
 
     def slide(self, actor, dx, dz):
-        cell, ground = actor.get("cell"), actor.get("ground", 0.0)
+        cell, ground = actor.get("cell"), actor.get("floor_ground", actor.get("ground", 0.0))
         moved = []
         for axis, delta, tangent in (("x", dx, dz), ("z", dz, dx)):
             if delta == 0 and cell is not None:
@@ -148,9 +229,20 @@ class Navigation:
             z = actor["z"] + (delta if axis == "z" else 0)
             spot = self._footing(x, z, cell, ground)
             if spot:
+                previous = actor.get("ground", ground)
+                feet = previous + actor.get("y", 0.)
+                top = self.platform_top(x, z, *spot) if self.platforms else None
+                if top is not None and feet < top - 0.012:
+                    moved.append(False)
+                    continue
+                support = spot[1] if top is None else top
+                if previous != ground or top is not None:
+                    actor["y"] = max(0., feet - support)
                 actor[axis] += delta
                 cell, ground = spot
-                actor.update(cell=cell, ground=ground)
+                actor.update(cell=cell, ground=support)
+                if self.platforms:
+                    actor["floor_ground"] = ground
                 moved.append(True)
             elif abs(tangent) <= 0.25 * abs(delta) and self._slide_jamb(
                 actor, axis, delta, tangent, cell, ground
@@ -161,10 +253,10 @@ class Navigation:
                 moved.append(False)
         return moved
 
-    def clear(self, actor, target):
+    def clear(self, actor, target, *, walking=False):
         dx, dz = target["x"] - actor["x"], target["z"] - actor["z"]
         count = max(1, math.ceil(math.hypot(dx, dz) / 0.12))
-        cell, ground = actor.get("cell"), actor.get("ground", 0.0)
+        cell, ground = actor.get("cell"), actor.get("floor_ground", actor.get("ground", 0.0))
         for step in range(1, count + 1):
             spot = self.locate(
                 actor["x"] + dx * step / count,
@@ -175,10 +267,25 @@ class Navigation:
             if not spot:
                 return False
             cell, ground = spot
+            if walking and self.platforms and self.platform_top(
+                actor["x"] + dx * step/count, actor["z"] + dz * step/count, cell, ground, 0.
+            ) is not None:
+                return False
         return True
 
     def waypoint(self, actor, target):
         wx, wz = self._portal_target(actor, target)
+        # A grounded pursuer can reach the near edge of a raised target's table.
+        if target.get("floor_ground", target.get("ground")) != target.get("ground") and actor.get("cell") == target.get("cell"):
+            dx, dz = actor["x"] - wx, actor["z"] - wz
+            length = math.hypot(dx, dz)
+            if length > 0.001:
+                for step in range(1, 17):
+                    x, z = wx + dx/length*step*0.12, wz + dz/length*step*0.12
+                    spot = self._footing(x, z, target["cell"], target["floor_ground"])
+                    if spot and self.platform_top(x, z, *spot, radius=0.22) is None:
+                        wx, wz = x, z
+                        break
         goal = dict(x=wx, z=wz)
         route = actor.get("detour")
         if (
@@ -213,7 +320,7 @@ class Navigation:
             ox, oz = radius * dz / length, -radius * dx / length
             if not self.clear(
                 dict(actor, x=actor["x"] + ox, z=actor["z"] + oz),
-                dict(x=target["x"] + ox, z=target["z"] + oz),
+                dict(x=target["x"] + ox, z=target["z"] + oz), walking=True,
             ):
                 return False
         return True
@@ -237,6 +344,7 @@ class Navigation:
                     at
                     if at
                     and at[0] == cell
+                    and self.platform_top(x, z, *at, radius=0.22) is None
                     and all(
                         self.locate(x + ox, z + oz, cell, at[1])
                         for ox, oz in ((0.22, 0), (-0.22, 0), (0, 0.22), (0, -0.22))

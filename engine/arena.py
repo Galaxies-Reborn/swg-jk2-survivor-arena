@@ -314,7 +314,7 @@ def shoot(s, p, k, charge):
             pos=[p["x"], p["y"] + p.get("ground", 0.0) + 1.42, p["z"]],
             dir=direction,
             cell=p.get("cell"),
-            ground=p.get("ground", 0.0),
+            ground=p.get("floor_ground", p.get("ground", 0.0)),
             damage=k.lib.bryar_damage(14, charge),
             life=15,
         )
@@ -903,6 +903,12 @@ def projectiles(s, nav=None, players=()):
                 t = length * j / 17
                 x, y, z = (a + d * t for a, d in zip(origin, direction))
                 surface = nav.locate(x, z, b.get("cell"), b.get("ground", 0.0))
+                if nav.platforms and surface:
+                    contact = nav.tabletop_crossing(origin, direction, length*(j-1)/17, t, surface[0])
+                    if contact is not None:
+                        wall = contact
+                        end = [a + d*wall for a, d in zip(origin, direction)]
+                        break
                 if not surface or y < surface[1]:
                     # The first blocked sample can be over 5 cm past a jamb.
                     # Resolve the last clear point before comparing body hits.
@@ -943,7 +949,7 @@ def projectiles(s, nav=None, players=()):
                     timed_parry(nearest, s["clock"], end[0], end[2])
                     returned = dict(b, pos=end, dir=[-d for d in direction], hostile=False, life=15)
                     if nav:
-                        surface = nav.locate(end[0], end[2], nearest.get("cell"), nearest.get("ground", 0.))
+                        surface = nav.locate(end[0], end[2], nearest.get("cell"), nearest.get("floor_ground", nearest.get("ground", 0.)))
                         if surface:
                             returned["cell"], returned["ground"] = surface
                     surviving.append(returned)
@@ -1162,9 +1168,12 @@ def step(state, seats, k):
     active = []
     for seat in seats:
         n = seat["slot"]
-        p = s["players"].setdefault(
-            str(n), actor(n, (-0.55 if n == 1 else 0.55), 0.0, 0)
-        )
+        if str(n) not in s["players"]:
+            x, z = k.navigation.deployment if k.navigation else (0., 0.)
+            s["players"][str(n)] = actor(n, x + (-0.55 if n == 1 else 0.55), z, 0)
+        p = s["players"][str(n)]
+        if k.navigation:
+            k.navigation.recover_floor(p)
         p["short_rig"] = seat.get("short_rig", False)
         active.append(p)
         if s["phase"] != "defeat":
@@ -1188,6 +1197,8 @@ def step(state, seats, k):
                 melee(p, s["enemies"], s["clock"], k.navigation)
         trails = projectiles(s, k.navigation, active)
         for e in s["enemies"]:
+            if k.navigation:
+                k.navigation.recover_floor(e)
             pursue(s, e, [p for p in active if p["health"]], k.navigation)
         remaining = sum(e["health"] > 0 for e in s["enemies"])
         s["score"] += 100 * (before - remaining)

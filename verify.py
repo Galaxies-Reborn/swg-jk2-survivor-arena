@@ -635,6 +635,47 @@ def rules(kernel):
                 saw_recovery |= jumper["y"] == 0
         assert saw_cut and saw_recovery and jumper["clip"] == "idle"
     print("PASS saber cut across touchdown resumes the original landing phase")
+    if nav.platforms:
+        # Find a real platform in the deployment room and approach its edge
+        # in small movement substeps, then move onto and off the support.
+        cell, ground = nav.locate(*nav.deployment)
+        bottom, top, edges = next(shape for key, shapes in nav.platforms.items()
+                                  if key[0] == cell for shape in shapes)
+        cx = sum(edge[0] for edge in edges) / len(edges)
+        cz = sum(edge[1] for edge in edges) / len(edges)
+        edge_x = max(edge[0] for edge in edges)
+        fighter = actor(1, edge_x + .5, cz, 0)
+        fighter.update(cell=cell, ground=ground)
+        for _ in range(40):
+            nav.slide(fighter, -.04, 0.)
+        contact = fighter["x"]
+        assert contact > cx and not nav.slide(fighter, -.04, 0.)[0]
+        fighter["y"] = top - ground + .1
+        for _ in range(40):
+            nav.slide(fighter, -.04, 0.)
+            if fighter["x"] <= cx:
+                break
+        assert abs(fighter["ground"] - top) < 1e-6 and abs(fighter["y"] - .1) < 1e-4
+        fighter["y"] = 0.
+        for _ in range(40):
+            nav.slide(fighter, .04, 0.)
+            if fighter["ground"] != top:
+                break
+        assert abs(fighter["y"] + fighter["ground"] - top) < 1e-4
+        shot = fresh()
+        shot["bolts"] = [dict(pos=[cx, top + .32, cz], dir=[0., -1., 0.],
+                              cell=cell, ground=ground, damage=10, life=10)]
+        trace = projectiles(shot, nav)[0]
+        assert not shot["bolts"] and abs(trace[4] - top) < 1e-6
+        shot["bolts"] = [dict(pos=[cx, top - .12, cz], dir=[1., 0., 0.],
+                              cell=cell, ground=ground, damage=10, life=10)]
+        projectiles(shot, nav)
+        assert shot["bolts"]
+        embedded = actor(1, cx, cz, 0)
+        embedded.update(cell=cell, ground=bottom)
+        nav.recover_floor(embedded)
+        assert nav.platform_top(embedded["x"], embedded["z"], cell, embedded["ground"]) is None
+        print("PASS tabletop edge, jump support, step-off height and checkpoint recovery")
     v = actor(1, -0.55, 0.0, 0)
     for _ in range(30):
         k.move(v, 1, 0)

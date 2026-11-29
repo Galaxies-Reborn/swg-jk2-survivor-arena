@@ -22,15 +22,26 @@ $hostProcess = $null
 Push-Location $PSScriptRoot
 try {
     if (!$Navigation) { $Navigation = Join-Path $PSScriptRoot ".local/navigation$suffix.json" }
-    if (!(Test-Path -LiteralPath $Navigation) -or !(Get-Content -Raw -LiteralPath $Navigation | ConvertFrom-Json).entrances) {
+    $Navigation = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Navigation)
+    $recipe = Join-Path $PSScriptRoot "navigation-$Level.json"
+    $recipeArgs = @()
+    if (Test-Path -LiteralPath $recipe) { $recipeArgs = @($recipe) }
+    $cached = if (Test-Path -LiteralPath $Navigation) { Get-Content -Raw -LiteralPath $Navigation | ConvertFrom-Json }
+    if (!$cached.entrances -or ($ClientRoot -and $recipeArgs.Count -and !$cached.platforms)) {
         if (!$ClientRoot) { throw 'Supply -Navigation from the local SWG installation, or -ClientRoot to generate it.' }
         $retail = (Get-Content -Raw (Join-Path $ClientRoot '.local/content-packs/pre-cu.json') | ConvertFrom-Json).source_root
         $null = New-Item -ItemType Directory -Force (Split-Path -Parent $Navigation)
         $manifest = Join-Path $state "action-pack.json"
         & python levels.py $Level $manifest
         if ($LASTEXITCODE) { throw "Failed to prepare $Level manifest" }
-        & cargo run --locked --manifest-path (Join-Path $ClientRoot 'Cargo.toml') -p poc-client --bin action-navigation -- $manifest $retail $Navigation
-        if ($LASTEXITCODE) { throw 'Local arena navigation extraction failed' }
+        $pending = "$Navigation.$([guid]::NewGuid()).tmp"
+        try {
+            & cargo run --locked --manifest-path (Join-Path $ClientRoot 'Cargo.toml') -p poc-client --bin action-navigation -- $manifest $retail $pending @recipeArgs
+            if ($LASTEXITCODE) { throw 'Local arena navigation extraction failed' }
+            [IO.File]::Move($pending, $Navigation, $true)
+        } finally {
+            [IO.File]::Delete($pending)
+        }
     }
     & cmake -S engine -B build
     if ($LASTEXITCODE) { throw 'CMake configuration failed' }
