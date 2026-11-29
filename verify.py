@@ -163,6 +163,19 @@ def crossfire():
         roles = [e["style"] for e in s["enemies"] + s["arrivals"]]
         assert roles.count(1) == (0, 1, 3)[wave - 1]
         assert roles.count(3) == int(wave == 3)
+    hunter = actor(3, 0., 0., 4)
+    target = actor(1, 0., 12., 0)
+    s.update(clock=0, bolts=[])
+    pursue(s, hunter, [target])
+    assert hunter["clip"] == "aim"
+    target["x"] = 2.
+    shots = []
+    for tick in range(1, 38):
+        s["clock"] = tick
+        pursue(s, hunter, [target])
+        if len(s["bolts"]) > len(shots):
+            shots.append(tick)
+    assert shots == [15, 20] and all(b["dir"][0] == 0 for b in s["bolts"])
     for dodge, guard, expected in ((False, False, 89), (True, False, 100), (False, True, 100)):
         player, ally = actor(1, 0., 5., 0), actor(2, 3., 5., 1)
         player["yaw"] = math.pi
@@ -905,15 +918,15 @@ def verify_contact_publication(worker, a, b, kernel):
     print("PASS two players receive the resolved blade crossing and its expiry", flush=True)
 
 
-def verify_starport(endpoint, wasm, kernel):
+def verify_venue(endpoint, wasm, kernel, level):
     from server import tick
     from levels import manifest
     from install import install
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
         profiles = root / "profiles"
-        provision(endpoint, wasm, profiles, level="starport")
-        ruleset = manifest("starport")["ruleset"]
+        provision(endpoint, wasm, profiles, level=level)
+        ruleset = manifest(level)["ruleset"]
         operator = Client(json.loads((profiles / "operator.json").read_bytes()))
         denied(lambda: operator.call("set_venue", [ruleset]))
         seats = []
@@ -923,14 +936,28 @@ def verify_starport(endpoint, wasm, kernel):
             profile = json.loads(path.read_bytes())
             denied(lambda: Seat(profile))
             seats.append(Seat(profile, ruleset))
-        installed = root / "mods" / "swg-jk2-survivor-starport" / "action-pack.json"
-        assert json.loads(installed.read_bytes()) == manifest("starport")
+        installed = root / "mods" / f"swg-jk2-survivor-{level}" / "action-pack.json"
+        assert json.loads(installed.read_bytes()) == manifest(level)
         worker = Client(json.loads((profiles / "worker.json").read_bytes()))
         assert tick(worker, Kernel(kernel))
         assert all({r["slot"] for r in seat.rows()} == {1, 2} for seat in seats)
+        if level == "infirmary":
+            state = fresh()
+            state.update(wave=4, wait=1)
+            for seat in seats:
+                seat.send()
+            job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+            state, frame = step(state, job["seats"], Kernel(kernel))
+            seq = [s["seq"] for s in sorted(job["seats"], key=lambda s: s["slot"])]
+            time.sleep(0.05)
+            worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+            for seat in seats:
+                rows = seat.rows()
+                assert {r["style"] for r in rows if r["slot"] > 2} == {3, 4}
+                assert "Hunter ambush" in next(r["caption"] for r in rows if r["mine"])
         for seat in seats:
             seat.leave()
-        print("PASS installed Starport Siege, two authorized seats, wrong venue rejection")
+        print(f"PASS installed {level}, two authorized seats, wrong venue rejection")
 
 
 def live(endpoint, wasm, kernel):
@@ -1242,5 +1269,6 @@ if __name__ == "__main__":
     args = ap.parse_args()
     rules(args.kernel)
     if args.wasm:
-        verify_starport(args.endpoint, args.wasm, args.kernel)
+        for level in ("starport", "infirmary"):
+            verify_venue(args.endpoint, args.wasm, args.kernel, level)
         live(args.endpoint, args.wasm, args.kernel)

@@ -145,7 +145,8 @@
     "Lightsaber",
     "Blaster",
     "Raider",
-    "Gamorrean"
+    "Gamorrean",
+    "Tusken sharpshooter"
   ],
   "bindings": {
     "Mouse1": "attack",
@@ -247,7 +248,7 @@
       "mesh": "appearance/mesh/wp_pistol_d18_l0.msh",
       "view_blaster": { "muzzle": "muzzle", "fire_clip": "fire" },
       "styles": [
-        1
+        1, 4
       ],
       "beams": [],
       "travels": false
@@ -273,6 +274,7 @@
   ],
   "walk_upper": {"2": "staff-ready", "3": "staff-ready"},
   "overrides": {
+    "4": {"idle": "aim", "walk": "run"},
     "3": {"staff-strike": "axe-strike", "staff-sweep": "axe-sweep", "idle": "staff-ready", "stagger": "staff-recoil", "walk": "run"},
     "2": {
       "stagger": "staff-recoil",
@@ -296,10 +298,11 @@
   ],
   "movement_lead_m": 0.14,
   "gait_full_speed_mps": 5.8,
-  "actor_templates": {"2": "object/mobile/shared_tusken_raider.iff", "3": "object/mobile/shared_gamorrean.iff"},
+  "actor_templates": {"2": "object/mobile/shared_tusken_raider.iff", "3": "object/mobile/shared_gamorrean.iff", "4": "object/mobile/shared_tusken_raider.iff"},
   "appearances": {
     "2": "appearance/tusken_raider_m.sat",
-    "3": "appearance/gamorrean_m.sat"
+    "3": "appearance/gamorrean_m.sat",
+    "4": "appearance/tusken_raider_m.sat"
   },
   "clip_timing": {
     "axe-strike": [[0,0],[0.16,0.22],[0.33,0.414],[0.55,0.51],[0.77,0.68],[0.96,0.90],[1,1]],

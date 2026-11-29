@@ -1,6 +1,6 @@
 # Survivor Arena
 
-A one- or two-player cooperative FPS combat mod set in the Tatooine cantina or starport. Fight waves of Tusken raiders with a lightsaber and a blaster. Raiders enter through the front and back doors, with reinforcements following at intervals. In the fourth encounter, Pincer raid, riflemen and melee raiders arrive together through opposite entrances. The HUD counts down each reinforcement group. A red-bladed duelist leads the raiders. Watch the windup, guard as the blade arrives and attack during the opening. The Gamorrean gives you more time to read its heavy axe. Sidestep the overhead as it steps in, or jump the low sweep. Clear a wave to recover health and bring downed teammates back. If the party falls, either player can start a fresh run. The server owns movement, projectile and saber hits, enemy AI, wave progression and score.
+A one- or two-player cooperative FPS combat mod set in the Tatooine cantina, starport or medical center. Fight waves of Tusken raiders with a lightsaber and a blaster. Raiders enter through the front and back doors, with reinforcements following at intervals. In the fourth encounter, Pincer raid, riflemen and melee raiders arrive together through opposite entrances. The HUD counts down each reinforcement group. A red-bladed duelist leads the raiders. Watch the windup, guard as the blade arrives and attack during the opening. The Gamorrean gives you more time to read its heavy axe. Sidestep the overhead as it steps in, or jump the low sweep. Clear a wave to recover health and bring downed teammates back. If the party falls, either player can start a fresh run. The server owns movement, projectile and saber hits, enemy AI, wave progression and score.
 
 The server runs compiled combat and movement routines from Jedi Outcast 1.04. The client renders locally owned SWG assets and can use saber motion from a local Jedi Outcast installation. The mod includes the selected JK2 gameplay functions, a survivor simulation, an independent SpacetimeDB adapter and a data-only client pack. [Source map and licenses](NOTICE.md)
 
@@ -10,7 +10,7 @@ Open **Custom**, choose your Survivor Arena player seat, then choose a Jedi (mal
 
 The pack enables `preload_roster` so the client prepares the preset character rigs while opening the level. Both seats can use the same prepared rig. Imported Studio designs are built from the selected appearance recipe.
 
-Each sector has three encounters. **Door breach** starts with a duelist and Tusken raiders. **Crossfire** introduces a stormtrooper who commits to an aim before firing. Move off the firing line to dodge. Face the shot and tap saber guard just before impact to send the bolt back down its incoming path. A later impact on an already raised guard absorbs the bolt. **Imperial assault** pairs blaster fire with a Gamorrean wielding a heavy axe. Its swing hits harder and leaves a longer recovery. The HUD counts enemies still due through the doors. Clearing an assault advances the sector.
+Each sector has five encounters. **Door breach** starts with a duelist and Tusken raiders. **Crossfire** introduces a stormtrooper who commits to an aim before firing. Move off the firing line to dodge. Face the shot and tap saber guard just before impact to send the bolt back down its incoming path. A later impact on an already raised guard absorbs the bolt. **Imperial assault** pairs blaster fire with a Gamorrean wielding a heavy axe. Its swing hits harder and leaves a longer recovery. The HUD counts enemies still due through the doors. In **Pincer raid**, paired reinforcements approach from different doors. **Hunter ambush** sends Tusken sharpshooters alongside axe and staff fighters. The sharpshooter holds its aim, fires twice down the same line a quarter-second apart, then leaves an opening. Clearing the ambush advances the sector.
 
 ## Local Jedi Outcast saber animations
 
@@ -56,6 +56,10 @@ For two computers, use `-Seats 1` on the host. Give player 2 only their own `pla
 ## Starport Siege
 
 Pass `-Level starport` to Start-Arena.ps1 with the same standalone and client-root arguments. This installs **Survivor Arena · Starport Siege** under **Custom**. Its realm uses port 38432 by default and keeps its own seats and progress. Players start in the Tatooine starport concourse. Waves enter from the three exterior doors. When installing a transferred player profile on another machine, pass `--level starport` to install.py. The host extracts walkable surfaces from its local SWG content pack.
+
+## Infirmary Lockdown
+
+Pass `-Level infirmary` to Start-Arena.ps1 to install the medical center and its two seats. The realm defaults to port 38433. Players start in the central ward, with enemies approaching from entrances at opposite ends. Use `--level infirmary` when installing a transferred seat.
 
 ## Build and verify independently
 

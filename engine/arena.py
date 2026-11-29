@@ -240,7 +240,7 @@ def fresh():
     )
 
 
-ENCOUNTERS = ("Door breach", "Crossfire", "Imperial assault", "Pincer raid")
+ENCOUNTERS = ("Door breach", "Crossfire", "Imperial assault", "Pincer raid", "Hunter ambush")
 
 
 def spawn_wave(s, nav=None):
@@ -254,7 +254,9 @@ def spawn_wave(s, nav=None):
         e = actor(3 + i, 0, (-1 if door else 1) * SPAWN_RADIUS, 2)
         if nav:
             e.update(nav.entrances[door])
-        if encounter == 3:
+        if encounter == 4:
+            e.update(style=(4, 3, 2)[i % 3], health=min(100, 48 + 4 * s["wave"]))
+        elif encounter == 3:
             # Pairs enter on the same tick from separate doors. Alternate which
             # flank gets the rifle and which must be held against a melee rush.
             rifle = (i % 2) == ((i // 2) % 2)
@@ -912,12 +914,18 @@ def pursue(s, e, players, nav=None):
             start(e, "guard", 7, now)
             e["guard_ready"] = now + 28
             return
-    if e["style"] == 1 and e["clip"] == "aim" and e["age"] >= e["duration"]:
-        direction = e.pop("aim")
+    ranged = e["style"] in (1, 4)
+    opening_shot = e["clip"] == "aim" and e["age"] >= e["duration"]
+    second_shot = e["style"] == 4 and e["clip"] == "fire" and e["age"] == 5 and "aim" in e
+    if ranged and (opening_shot or second_shot):
+        # Both shots follow the sightline committed during the windup.
+        direction = e["aim"]
         s["bolts"].append(dict(pos=[e["x"], e.get("ground", 0.) + 1.42, e["z"]],
                                dir=direction, cell=e.get("cell"), ground=e.get("ground", 0.),
                                damage=min(18, 8 + s["wave"]), life=15, hostile=True))
-        start(e, "fire", 12, now)
+        if second_shot or e["style"] == 1:
+            del e["aim"]
+        start(e, "fire", 18 if second_shot else 12, now)
         return
     if e["duration"] and e["age"] >= e["duration"]:
         finish(e, now)
@@ -925,13 +933,13 @@ def pursue(s, e, players, nav=None):
         if e["style"] in (2, 3) and e["clip"] in ("overhead", "staff-sweep"):
             staff_attack(s, e, players, nav)
         return
-    if e["style"] == 1 and dist <= 10. and (not nav or nav.clear(e, p)):
+    if ranged and dist <= (13. if e["style"] == 4 else 10.) and (not nav or nav.clear(e, p)):
         height = p.get("ground", 0.) + p["y"] + 1.05 - e.get("ground", 0.) - 1.42
         length = max(0.01, math.hypot(dist, height))
         e["aim"] = [dx / length, height / length, dz / length]
-        start(e, "aim", 11, now)
+        start(e, "aim", 15 if e["style"] == 4 else 11, now)
         return
-    if e["style"] != 1 and dist <= (1.48 if e["style"] == 0 else 2.50) and (not nav or nav.clear(e, p)):
+    if not ranged and dist <= (1.48 if e["style"] == 0 else 2.50) and (not nav or nav.clear(e, p)):
         if e["style"] == 0:
             sequence = ("down-right", "cut-left", "overhead", "up-right")
             index = e.get("cut_index", 0)
@@ -1032,6 +1040,8 @@ def step(state, seats, k):
     caption = f"Wave {wave}  |  Sector {sector + 1}: {ENCOUNTERS[encounter]}  |  Score {s['score']}"
     if s["phase"] == "fighting":
         caption += f"  |  {remaining} hostiles left"
+        if ENCOUNTERS[encounter] == "Hunter ambush" and any(e["style"] == 4 for e in enemies):
+            caption += "  |  Dodge both sharpshooter bolts"
         if ENCOUNTERS[encounter] == "Pincer raid" and s.get("arrivals"):
             seconds = math.ceil(max(0, s["next_arrival"] - s["clock"]) * DT)
             caption += f"  |  Watch both doors: {seconds}s"

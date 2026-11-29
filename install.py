@@ -3,10 +3,10 @@
 import argparse
 import json
 from pathlib import Path
+from levels import LEVELS, write_manifest
 
 
 def install(client, profile, level=None):
-    from levels import write_manifest
     if not client.is_dir():
         raise ValueError("Client root must exist")
     if profile.name not in ("player-1.json", "player-2.json"):
@@ -16,10 +16,10 @@ def install(client, profile, level=None):
         raise ValueError("Malformed player profile")
     level_file = profile.parent / "level"
     saved_level = level_file.read_text().strip() if level_file.is_file() else (level or "cantina")
-    if saved_level not in ("cantina", "starport") or level not in (None, saved_level):
+    if saved_level not in LEVELS or level not in (None, saved_level):
         raise ValueError("Level does not match the provisioned realm")
     level = saved_level
-    pack = client / "mods" / ("swg-jk2-survivor-arena" if level == "cantina" else "swg-jk2-survivor-starport")
+    pack = client / "mods" / ("swg-jk2-survivor-arena" if level == "cantina" else f"swg-jk2-survivor-{level}")
     private = client / ".local" / "action-realms" / pack.name
     pack.mkdir(exist_ok=True, parents=True)
     private.mkdir(mode=0o700, exist_ok=True, parents=True)
@@ -38,6 +38,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("client", type=Path)
     ap.add_argument("profile", type=Path)
-    ap.add_argument("--level", choices=("cantina", "starport"))
+    ap.add_argument("--level", choices=LEVELS)
     args = ap.parse_args()
     install(args.client, args.profile, args.level)

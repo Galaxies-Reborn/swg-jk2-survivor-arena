@@ -6,7 +6,7 @@ param(
     [string]$Navigation,
     [ValidateSet(1,2)][int[]]$Seats = @(1,2),
     [ValidateRange(1024,65535)][int]$Port = 38431,
-    [ValidateSet('cantina','starport')][string]$Level = 'cantina',
+    [ValidateSet('cantina','starport','infirmary')][string]$Level = 'cantina',
     [string]$StateDirectory
 )
 $ErrorActionPreference = 'Stop'
@@ -14,6 +14,7 @@ $standalonePath = (Resolve-Path -LiteralPath $Standalone).Path
 $suffix = if ($Level -eq 'cantina') { '' } else { "-$Level" }
 if (!$StateDirectory) { $StateDirectory = Join-Path $PSScriptRoot ".local/arena$suffix" }
 if ($Level -eq 'starport' -and !$PSBoundParameters.ContainsKey('Port')) { $Port = 38432 }
+if ($Level -eq 'infirmary' -and !$PSBoundParameters.ContainsKey('Port')) { $Port = 38433 }
 $state = [IO.Path]::GetFullPath($StateDirectory)
 if ($ClientRoot) { $ClientRoot = (Resolve-Path -LiteralPath $ClientRoot).Path }
 $endpoint = "http://127.0.0.1:$Port"

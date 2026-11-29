@@ -15,6 +15,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
 from engine.arena import Kernel, step
+from levels import LEVELS
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -200,7 +201,7 @@ if __name__ == "__main__":
     commands = parser.add_subparsers(dest="command", required=True)
     setup = commands.add_parser("provision")
     setup.add_argument("wasm", type=Path)
-    setup.add_argument("--level", choices=("cantina","starport"), default="cantina")
+    setup.add_argument("--level", choices=LEVELS, default="cantina")
     setup.add_argument("--profiles", required=True, type=Path)
     setup.add_argument("--endpoint", default="http://127.0.0.1:38431")
     worker = commands.add_parser("serve")

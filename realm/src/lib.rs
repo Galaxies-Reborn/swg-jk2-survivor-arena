@@ -186,7 +186,7 @@ pub struct Venue {
 #[spacetimedb::reducer]
 pub fn set_venue(ctx: &ReducerContext, pack: String) -> Result<(), String> {
     let arena = ctx.db.arena().id().find(0).ok_or("missing realm")?;
-    if ctx.sender() != arena.owner || arena.worker.is_some() || pack != "jk2-survivor-starport" {
+    if ctx.sender() != arena.owner || arena.worker.is_some() || !matches!(pack.as_str(), "jk2-survivor-starport" | "jk2-survivor-infirmary") {
         return Err("Select an available venue before admitting the party".into());
     }
     ctx.db.venue().try_insert(Venue { id: 0, pack })?;
@@ -373,7 +373,7 @@ pub fn commit_frame(
     for actor in &frame.actors {
         if !(1..=32).contains(&actor.slot)
             || !ids.insert(actor.slot)
-            || actor.style > if actor.slot <= 2 { 1 } else { 3 }
+            || actor.style > if actor.slot <= 2 { 1 } else { 4 }
             || actor.clip.len() > 48
             || ![actor.x, actor.y, actor.z, actor.yaw, actor.pitch]
                 .iter()
