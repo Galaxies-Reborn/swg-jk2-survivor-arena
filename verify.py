@@ -938,6 +938,9 @@ def verify_venue(endpoint, wasm, kernel, level):
             seats.append(Seat(profile, ruleset))
         installed = root / "mods" / f"swg-jk2-survivor-{level}" / "action-pack.json"
         assert json.loads(installed.read_bytes()) == manifest(level)
+        for name in ("interface.json", "Orbitron-Bold.ttf", "OFL.txt", "InterVariable.ttf", "Inter-OFL.txt"):
+            assert (installed.parent / "ui" / name).read_bytes() == (ROOT / "ui" / name).read_bytes()
+
         worker = Client(json.loads((profiles / "worker.json").read_bytes()))
         assert tick(worker, Kernel(kernel))
         assert all({r["slot"] for r in seat.rows()} == {1, 2} for seat in seats)

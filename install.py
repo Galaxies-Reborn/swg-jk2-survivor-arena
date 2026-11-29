@@ -3,7 +3,7 @@
 import argparse
 import json
 from pathlib import Path
-from levels import LEVELS, write_manifest
+from levels import LEVELS, pack_name, presentation_files
 
 
 def install(client, profile, level=None):
@@ -19,7 +19,7 @@ def install(client, profile, level=None):
     if saved_level not in LEVELS or level not in (None, saved_level):
         raise ValueError("Level does not match the provisioned realm")
     level = saved_level
-    pack = client / "mods" / ("swg-jk2-survivor-arena" if level == "cantina" else f"swg-jk2-survivor-{level}")
+    pack = client / "mods" / pack_name(level)
     private = client / ".local" / "action-realms" / pack.name
     pack.mkdir(exist_ok=True, parents=True)
     private.mkdir(mode=0o700, exist_ok=True, parents=True)
@@ -27,7 +27,10 @@ def install(client, profile, level=None):
     if target.exists() and target.read_bytes() != profile.read_bytes():
         raise FileExistsError(f"A different seat is already installed at {target}")
     if Path(__file__).resolve().parent != pack.resolve():
-        write_manifest(level, pack / "action-pack.json")
+        for name, data in presentation_files(level):
+            destination = pack / name
+            destination.parent.mkdir(exist_ok=True, parents=True)
+            destination.write_bytes(data)
     if not target.exists():
         with target.open("xb") as f:
             f.write(profile.read_bytes())

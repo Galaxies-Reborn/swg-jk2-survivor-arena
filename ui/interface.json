@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "group": "survivor-arena",
+  "title": "Survivor Arena",
+  "layout": {"panel_width": 1040, "roster_columns": 2},
+  "venue_prompt": "Choose a venue and player seat",
+  "import_hint": "Drop a Character Creator Studio JSON here to import a fighter.",
+  "controls": "WASD move  ·  Mouse aim  ·  Left attack  ·  Right guard / charge  ·  X weapon  ·  Space jump  ·  V camera  ·  Esc leave",
+  "heading": "Choose your fighter",
+  "briefing": "Hold the room as raiders breach the doors. Clear each wave to recover health and revive your partner.",
+  "deploy": "Enter arena",
+  "body_font": "InterVariable.ttf",
+  "font": "Orbitron-Bold.ttf",
+  "accent": [245, 182, 46],
+  "surface": [24, 18, 9],
+  "edge": [92, 71, 38],
+  "ink": [247, 242, 231],
+  "muted": [202, 191, 168],
+  "fighters": [
+    ["jedi-male", "Jedi knight", "Meet the opening blow with a saber guard. Reverse your strafe to turn the next cut back through the attacker."],
+    ["jedi-female", "Jedi knight", "Catch an incoming blade, then press attack during the opening for a riposte."],
+    ["stormtrooper", "Imperial infantry", "Switch to the blaster for the long approach. Charge a bolt while the next group advances."],
+    ["ewok", "Forest fighter", "Jump a low sweep and close the gap while the heavy attacker recovers."],
+    ["jawa", "Dune scavenger", "Step across the firing line after the shooter takes aim. A sharpshooter sends two bolts along that line."]
+  ]
+}

@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "ruleset": "jk2-survivor-v1",
-  "title": "Survivor Arena",
+  "title": "Cantina Holdout",
   "era": "pre-cu",
   "room": "object/building/tatooine/shared_cantina_tatooine.iff",
   "origin": [

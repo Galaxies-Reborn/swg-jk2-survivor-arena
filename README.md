@@ -6,7 +6,9 @@ The server runs compiled combat and movement routines from Jedi Outcast 1.04. Th
 
 ## Characters and encounters
 
-Open **Custom**, choose your Survivor Arena player seat, then choose a Jedi (male or female), Stormtrooper, Ewok or Jawa. Saved Galaxies Reborn character drafts also appear here. To import a portable Character Creator Studio template, drop its JSON file on the character list and select the new entry. Each player assembles the body, clothing, hair and palette from their own SWG installation. Install any custom wearable skin through its launcher package. The realm shares the appearance recipe with the other admitted player. Characters use the same combat rules and can switch between saber and blaster with **X**.
+Open **Custom → Survivor Arena**, choose a venue and player seat, then choose a Jedi (male or female), Stormtrooper, Ewok or Jawa. Saved Galaxies Reborn character drafts also appear here. To import a portable Character Creator Studio template, drop its JSON file on the character list then select the new entry and choose **Enter arena**. Each player assembles the body, clothing, hair and palette from their own SWG installation. Install any custom wearable skin through its launcher package. The realm shares the appearance recipe with the other admitted player. Characters use the same combat rules and can switch between saber and blaster with **X**.
+
+The standalone pack owns its lobby copy, fighter descriptions, ordering, colors and display font under `ui/`. Installing a venue copies this directory beside its manifest. The compatible client discovers the interface at runtime, uses it for fighter selection and the combat HUD. The pack includes Orbitron Bold for titles and Inter for controls and body text. Both fonts ship with their SIL Open Font License notices.
 
 The pack enables `preload_roster` so the client prepares the preset character rigs while opening the level. Both seats can use the same prepared rig. Imported Studio designs are built from the selected appearance recipe.
 
@@ -38,7 +40,7 @@ Use a Bevy client with action-pack schema 2 and indoor_arena, chase camera, laye
 ./Start-Arena.ps1 -Standalone '<path to spacetimedb-standalone.exe>' -ClientRoot '<game client root>'
 ```
 
-The launcher builds the GPL combat library and the separate realm WASM, starts a dedicated loopback host on port 38431, provisions two player identities on first use, installs the selected pack and profiles, and runs the simulation. Start the compatible client and choose **Custom â†’ Survivor Arena Â· Player 1**. A second client can choose **Player 2**. Escape leaves the arena. The host persists the match in `.local/arena`. Reuse the same state directory and port to resume. Ctrl+C ends the hosting session.
+The launcher builds the GPL combat library and the separate realm WASM, starts a dedicated loopback host on port 38431, provisions two player identities on first use, installs the selected pack and profiles, and runs the simulation. Start the compatible client and choose **Custom → Survivor Arena → Cantina Holdout → Player 1**. A second client can choose **Player 2**. Escape leaves the arena. The host persists the match in `.local/arena`. Reuse the same state directory and port to resume. Ctrl+C ends the hosting session.
 
 For two computers, use `-Seats 1` on the host. Give player 2 only their own `player-2.json` file privately. On their machine, run `python install.py "<client root>" "<path to player-2.json>"` and forward local port 38431 to the host's loopback port over an authenticated tunnel. Each machine prepares its own SWG content. The operator and worker profiles and host signing key stay on the server. The host reads its own walkable floors and passable doorways from `.local/navigation.json`. The launcher generates this file from the host’s SWG installation using the client checkout on first run. For a headless host, supply the generated file with `-Navigation`. Keep this retail-derived file local.
 
@@ -55,11 +57,15 @@ For two computers, use `-Seats 1` on the host. Give player 2 only their own `pla
 
 ## Starport Siege
 
-Pass `-Level starport` to Start-Arena.ps1 with the same standalone and client-root arguments. This installs **Survivor Arena · Starport Siege** under **Custom**. Its realm uses port 38432 by default and keeps its own seats and progress. Players start in the Tatooine starport concourse. Waves enter from the three exterior doors. When installing a transferred player profile on another machine, pass `--level starport` to install.py. The host extracts walkable surfaces from its local SWG content pack.
+Pass `-Level starport` to Start-Arena.ps1 with the same standalone and client-root arguments. This installs **Starport Siege** under **Custom → Survivor Arena**. Its realm uses port 38432 by default and keeps its own seats and progress. Players start in the Tatooine starport concourse. Waves enter from the three exterior doors. When installing a transferred player profile on another machine, pass `--level starport` to install.py. The host extracts walkable surfaces from its local SWG content pack.
 
 ## Infirmary Lockdown
 
 Pass `-Level infirmary` to Start-Arena.ps1 to install the medical center and its two seats. The realm defaults to port 38433. Players start in the central ward, with enemies approaching from entrances at opposite ends. Use `--level infirmary` when installing a transferred seat.
+
+## Standalone client package
+
+Run `python package_client.py Survivor-Arena.zip` to build the client presentation for all three venues. Extract the archive at the Galaxies Reborn client root. On a compatible client, open **Custom → Survivor Arena**, choose a venue and seat, then inspect a fighter and choose **Enter arena**. A host supplies each player’s private seat separately. The archive contains the presentation manifests, theme, display font and licenses. The simulation runs on the host. Retail content is resolved from the player's installed content pack.
 
 ## Build and verify independently
 
