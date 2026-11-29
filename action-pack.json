@@ -708,6 +708,18 @@
       "attack": {
         "duration_ms": 500,
         "interruptible_clips": ["jump", "jump-forward", "jump-back", "jump-run", "recover-cut-right", "recover-cut-left", "recover-up-right", "recover-up-left", "recover-down-right", "recover-down-left", "recover-overhead"],
+        "recovery": {
+          "duration_ms": 400,
+          "neutral": {
+            "recover-cut-right": "cut-left",
+            "recover-cut-left": "cut-right",
+            "recover-down-right": "up-left",
+            "recover-down-left": "up-right",
+            "recover-up-right": "down-left",
+            "recover-up-left": "down-right",
+            "recover-overhead": "cut-right"
+          }
+        },
         "clips": [
           "up-left",
           "overhead",

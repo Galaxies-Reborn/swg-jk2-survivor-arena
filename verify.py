@@ -15,6 +15,7 @@ from engine.arena import (
     JUMP_PREP,
     JUMP_FLIGHT,
     RECOVERY_TICKS,
+    RETURN_CUT,
     Kernel,
     controls,
     blade,
@@ -290,6 +291,28 @@ def rules(kernel):
     controls(fresh(), swing, dict(epoch=0, inputs=[tap, release]), k)
     assert swing["clip"] == CUTS[k.lib.saber_cut(0, 1, 0)] and swing["side"] == 0
     neutral_attack = dict(release, button="attack")
+    hint = pack["windups"]["0"]["attack"]["recovery"]
+    assert hint["neutral"] == {"recover-" + clip: RETURN_CUT[clip] for clip in RECOVERY_TICKS}
+    for clip, length in RECOVERY_TICKS.items():
+        fighter = actor(1, 0, 0, 0)
+        state = fresh()
+        attack(fighter, clip, 10, 0)
+        fighter["age"] = state["clock"] = 10
+        controls(state, fighter, dict(epoch=0, inputs=[]), k)
+        for age in range(length + 1):
+            restored = json.loads(json.dumps(fighter))
+            state["clock"] = 10 + age
+            controls(state, restored, dict(epoch=0, inputs=[neutral_attack]), k)
+            if age < length:
+                assert restored["clip"] == RETURN_CUT[clip]
+                assert restored["duration"] * 50 == hint["duration_ms"]
+            else:
+                assert restored["clip"] == "overhead" and restored["duration"] == 10
+        restored = json.loads(json.dumps(fighter))
+        state["clock"] = 11
+        controls(state, restored, dict(epoch=1, inputs=[neutral_attack]), k)
+        assert restored["clip"] == "overhead"
+    print("PASS fresh neutral press matches the preview throughout each authored recovery and resets at rest")
     strafe = dict(tap, button="")
     for inputs, expected in (
         ([strafe, release, neutral_attack], "cut-right"),

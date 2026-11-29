@@ -422,7 +422,13 @@ def controls(s, p, seat, k):
         forward, side = (
             p.get("queued_cut_axes") or cut_axes or (p["forward"], p["side"])
         )
-        following = p.get("follow_until", -1) >= now and p.get("last_cut") in RETURN_CUT
+        follow_until = p.get("follow_until", -1)
+        recovery = p.get("recovery_pose")
+        if current in ("idle", "walk") and recovery and follow_until >= recovery[1]:
+            # A fresh press can pick up the blade while the arm is still
+            # returning. Use the published recovery clock, including on resume.
+            follow_until = max(follow_until, recovery[1] + recovery[2] - 1)
+        following = follow_until >= now and p.get("last_cut") in RETURN_CUT
         if not (forward or side) and not following and release_axes is not None:
             forward, side = release_axes
         requested = (
