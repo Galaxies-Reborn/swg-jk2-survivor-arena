@@ -28,7 +28,7 @@ When guard is buffered during a cut, the arm lifts through two adjacent frames o
 
 The converter writes one player-local file under `.local/action-motion/`. Removing that file restores SWG-only animation. Keep the converted tracks out of source control and release bundles.
 
-Set `scorch_heat_spread` and `scorch_soot_transparency` between 0 and 1 to tune the glowing edge and the amount of surface texture visible through cooled soot. Both saber scrapes and blaster impacts use these settings.
+Set `scorch_heat_spread` and `scorch_soot_transparency` between 0 and 1 to tune the glowing edge and the amount of surface texture visible through cooled soot. Both saber scrapes and blaster impacts use these settings. Map an exact retail shader path to `wood`, `metal` or `other` in `contact_materials` to select the burn, spark and impact sound for that surface. The cantina bookcase uses wood.
 
 The pack lists attack clips in `sounds_during_hit`. If damage arrives with a new swing or shot, the impact plays immediately and the attack keeps its own sound timing. A downed fighter drops any pending swing sound.
 

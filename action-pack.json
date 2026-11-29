@@ -717,6 +717,9 @@
   "impact_particles": true,
   "particle_contact_trails": true,
   "surface_scars": true,
+  "contact_materials": {
+    "shader/frn_all_chep_bookcase_s01_as8.sht": "wood"
+  },
   "scorch_heat_spread": 1.0,
   "scorch_soot_transparency": 1.0,
   "contact_clips": ["parry-top", "parry-top-from-cut", "parry-left", "parry-right", "clash-top", "clash-left", "clash-right"],
