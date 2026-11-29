@@ -14,13 +14,13 @@
   "default_character": "stormtrooper",
   "characters": {
     "jedi-male": {
-      "view_sleeve_fit": {"setback_m": 0.072, "radius_scale": 0.55},
+      "view_sleeve_fit": {"setback_m": 0.096, "radius_scale": 0.49},
       "label": "Jedi (male)",
       "appearance": "appearance/hum_m.sat",
       "template": "object/mobile/shared_dressed_dark_jedi_human_male_01.iff"
     },
     "jedi-female": {
-      "view_sleeve_fit": {"setback_m": 0.072, "radius_scale": 0.55},
+      "view_sleeve_fit": {"setback_m": 0.096, "radius_scale": 0.49},
       "label": "Jedi (female)",
       "appearance": "appearance/hum_f.sat",
       "template": "object/mobile/shared_dressed_dark_jedi_human_female_01.iff"
