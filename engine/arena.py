@@ -943,7 +943,7 @@ def melee(p, enemies, now, nav=None, paths=None):
             if glancing:
                 p["rebound_pose"] = "recover-" + {"top": "overhead", "right": "cut-right", "left": "cut-left"}[side]
             else:
-                p["rebound_pose"] = "blocked-" + side
+                p["rebound_pose"] = "wall-recoil-" + side
             p["follow_until"] = -1
             return
 

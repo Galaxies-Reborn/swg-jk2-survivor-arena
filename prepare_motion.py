@@ -27,7 +27,9 @@ ACTIONS = {
     "rebound-top": "BOTH_B1_T____",
     "clash-left": "BOTH_D1__L___",
     "clash-right": "BOTH_D1__R___",
-    "clash-top": "BOTH_B1_T____",
+    "wall-recoil-left": "BOTH_B1__L___",
+    "wall-recoil-right": "BOTH_B1__R___",
+    "wall-recoil-top": "BOTH_B1_T____",
     "parry-top": "BOTH_K1_S1_T_",
     "parry-left": "BOTH_K1_S1_TL",
     "parry-right": "BOTH_K1_S1_TR",
@@ -297,6 +299,9 @@ def decode(data, cfg, model, saber):
         raise ValueError("Overhead knockaway is missing its contact or recovery frames")
     clips["guard-from-cut"] = dict(fps=knockaway["fps"], frames=frames_out[2:4], entry=0)
     clips["parry-top-from-cut"] = dict(fps=knockaway["fps"], frames=frames_out[3:], entry=0)
+    # Retail has no straight-up D1 deflection. Receive an overhead bind on
+    # the high horizontal guard, then let the defending wrist yield.
+    clips["clash-top"] = dict(clips["parry-top-from-cut"])
     # All moves start from the same calibration so a return keeps the palm
     # orientation of the preceding move even when it skips its windup.
     guard = clips["cut-left"]["frames"][0]

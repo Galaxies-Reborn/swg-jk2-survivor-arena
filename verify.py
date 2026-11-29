@@ -237,7 +237,7 @@ def wall_reactions(kernel):
         path.write_text(json.dumps(dict(floors=tris(floor), walls=tris(panel), portals=[],
                                         entrances=[[1, doorway], [1, doorway]])))
         nav = Navigation(path)
-    for yaw, expected, ticks in ((0., "blocked-top", 5), (math.acos(.35), "recover-overhead", 3)):
+    for yaw, expected, ticks in ((0., "wall-recoil-top", 5), (math.acos(.35), "recover-overhead", 3)):
         p = actor(1, 0, 0, 0)
         p.update(clip="overhead", age=4, duration=10, cell=1, yaw=yaw)
         e = actor(3, 0, 1.3, 2)
@@ -890,6 +890,10 @@ def rules(kernel):
     assert (crossed["clip"], attacker["clip"]) == ("stagger", "stagger")
     assert crossed["health"] == attacker["health"] == 100 and attacker["clash"][0] == 9
     assert (crossed["rebound_pose"], attacker["rebound_pose"]) == ("rebound-top", "clash-top")
+    for side in ("top", "left", "right"):
+        wall = "wall-recoil-" + side
+        assert wall in pack["clips"] and wall in pack["view_swings"]
+        assert wall not in pack["sounds"] and wall not in pack["contact_clips"]
     for fighter in (crossed, attacker):
         cue = fighter["rebound_pose"]
         assert (cue in pack["sounds"]) == (cue in pack["contact_clips"]) == cue.startswith("clash-")
