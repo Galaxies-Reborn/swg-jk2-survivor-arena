@@ -202,6 +202,7 @@ def actor(slot, x, z, style):
 
 
 def start(a, clip, ticks, now):
+    a.pop("guard_press", None)
     if clip != "guard" or a.get("guard_lift_tick") != now - 1:
         a.pop("guard_lift_tick", None)
     a.pop("recovery_pose", None)
@@ -314,6 +315,7 @@ def shoot(s, p, k, charge):
 def controls(s, p, seat, k):
     now = s["clock"]
     if p["epoch"] != seat["epoch"]:
+        p.pop("guard_press", None)
         p.pop("guard_lift_tick", None)
         p.pop("strafe_tick", None)
         p.pop("steer_until", None)
@@ -325,6 +327,8 @@ def controls(s, p, seat, k):
         p.update(
             epoch=seat["epoch"], forward=0, side=0, turn=0, charge=0, last_input=-20
         )
+    previous_guard_press = p.pop("guard_press", None)
+    guard_attack = None
     taps = []
     cut_axes = None
     last_attack_axes = None
@@ -348,6 +352,7 @@ def controls(s, p, seat, k):
         if i["button"]:
             taps.append(i["button"])
             if i["button"] in ("switch", "guard"):
+                guard_attack = None
                 switching = i["button"] == "switch"
                 p.pop("switch_attack_axes", None)
             elif switching and i["button"] == "attack":
@@ -355,6 +360,7 @@ def controls(s, p, seat, k):
                 # while a previous strike still has the swap buffered.
                 p["switch_attack_axes"] = axes
             if i["button"] == "attack":
+                guard_attack = axes
                 last_attack_axes = axes
                 if cut_axes is None:
                     cut_axes = axes
@@ -441,6 +447,18 @@ def controls(s, p, seat, k):
     steering = follow_axes if current in CUTS or drawing else last_attack_axes
     if p.get("queued") == "attack" and steering is not None:
         p["queued_cut_axes"] = steering
+    counter = p.get("riposte_until", -1) >= now
+    if current == "guard" and counter:
+        # Contact resolves after controls. Honor the press from that exact
+        # contact tick on the next update, after publishing the parry pose.
+        parry = p.get("parry_pose")
+        if (previous_guard_press and parry and p.get("queued") not in ("switch", "guard")
+                and not any(button in ("attack", "guard", "switch") for button in taps)
+                and previous_guard_press[0] == parry[0] == now - 1):
+            cut_axes = previous_guard_press[1:]
+            taps.append("attack")
+        elif last_attack_axes is not None:
+            cut_axes = last_attack_axes
     requested = None
     if p["style"] == 0 and ("attack" in taps or p.get("queued") == "attack"):
         forward, side = (
@@ -480,7 +498,6 @@ def controls(s, p, seat, k):
         p.pop("queued_cut_axes", None)
         taps.clear()
         chained = False
-    counter = p.get("riposte_until", -1) >= now
     if chained or (counter and p["clip"] == "guard" and "attack" in taps):
         p["duration"] = 0
     if p["duration"] and p["age"] >= p["duration"]:
@@ -558,6 +575,8 @@ def controls(s, p, seat, k):
             p["clip"] = "walk" if math.hypot(p["vx"], p["vz"]) > 0.18 else "idle"
     if p.get("queued") != "switch":
         p.pop("switch_attack_axes", None)
+    if p["clip"] == "guard" and guard_attack is not None:
+        p["guard_press"] = [now, *guard_attack]
     p["age"] += 1
     # This interval still resolves the final sweep. Once it is published,
     # the arm can start lifting into the queued block for the next interval.

@@ -653,6 +653,43 @@ def rules(kernel):
         pose = frame["actors"][0]
         assert (pose["clip"], pose["serial"], pose["elapsed_ms"]) == (clip, 10, 50)
         assert pose["health"] == 100 and guard["clip"] == "guard"
+    # The worker handles controls before resolving blade contact in the same tick.
+    for response, expected in [
+        ([], "up-left"),
+        ([dict(tap, forward=1, side=-1), dict(tap, forward=1, side=1)], "up-right"),
+        ([dict(tap, button="jump")], "up-left"),
+        ([dict(tap, button="switch")], "guard"),
+    ]:
+        guard = actor(1, 0, 0, 0)
+        start_action(guard, "guard", 10, 8)
+        foe = actor(3, 0, 1, 0)
+        foe.update(yaw=math.pi, clip="overhead", age=4, duration=10)
+        duel["clock"] = 10
+        controls(duel, guard, dict(epoch=0, inputs=[dict(tap, forward=1, side=-1)]), k)
+        assert guard["clip"] == "guard"
+        melee(foe, [guard], 10)
+        assert guard["riposte_until"] == 17
+        guard = json.loads(json.dumps(guard))
+        duel["clock"] = 11
+        controls(duel, guard, dict(epoch=0, inputs=response), k)
+        assert guard["clip"] == expected, (response, guard["clip"])
+        if expected != "guard":
+            assert guard["duration"] == 6 and guard["strike_damage"] == 44
+    # A press on an earlier tick cannot be banked across a later parry.
+    for press_tick, next_epoch in [(9, 0), (10, 1)]:
+        guard = actor(1, 0, 0, 0)
+        start_action(guard, "guard", 10, 8)
+        for tick in (9, 10):
+            duel["clock"] = tick
+            controls(duel, guard, dict(epoch=0, inputs=[tap] if tick == press_tick else []), k)
+        foe = actor(3, 0, 1, 0)
+        foe.update(yaw=math.pi, clip="overhead", age=4, duration=10)
+        melee(foe, [guard], 10)
+        assert guard["riposte_until"] == 17
+        duel["clock"] = 11
+        controls(duel, guard, dict(epoch=next_epoch, inputs=[]), k)
+        assert guard["clip"] == "guard"
+    print("PASS a same-tick attack and parry survive restore and accept fresh direction or switch")
     duel["clock"] = 11
     seat = dict(
         slot=1,
@@ -1003,10 +1040,12 @@ def verify_staff_publication(worker, a, b, kernel):
     raider = actor(4, 0., 1.4, 2)
     raider.update(clip="overhead", age=5, duration=18, yaw=math.pi)
     state.update(clock=7, phase="fighting", wave=1, enemies=[raider], players={"1": striker})
-    for expected in ("guard-from-cut", "parry-top-from-cut"):
+    for expected in ("guard-from-cut", "parry-top-from-cut", "up-left"):
         if expected == "guard-from-cut":
             a.send("attack", side=-1)
             a.send("guard", side=-1)
+        elif expected == "parry-top-from-cut":
+            a.send("attack", forward=1, side=-1)
         b.send()
         job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
         state, frame = step(state, job["seats"], kernel)
@@ -1022,7 +1061,10 @@ def verify_staff_publication(worker, a, b, kernel):
             assert (rows[1]["clip"], rows[1]["health"]) == (expected, 100)
             if expected == "parry-top-from-cut":
                 assert rows[4]["clip"] == "stagger" and rows[1]["contact_point"]
-    print("PASS buffered guard catches a staff strike on the first recovery tick for both players")
+            elif expected == "up-left":
+                assert rows[1]["duration_ms"] == 300
+                assert state["players"]["1"]["strike_damage"] == 44
+    print("PASS both players see the guard lift, staff parry and buffered forward riposte on consecutive ticks")
 
     # Both players must see damage on the same frame as the continuing staff blow.
     state = fresh()
