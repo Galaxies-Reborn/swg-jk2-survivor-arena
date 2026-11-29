@@ -575,7 +575,14 @@ def controls(s, p, seat, k):
                     p["yaw"]
                 )
                 carrying = not following and side * lateral_speed > 0.7
-                reversing = chained and p.get("stride_swing") == "opening" and clip == RETURN_CUT[current]
+                stride = p.get("stride_swing")
+                # Key reversals can publish a neutral sample while the fighter
+                # still has lateral momentum. Use the opening's release window.
+                coasting = abs(lateral_speed) > 0.7 and now - p.get("strafe_tick", -10) <= 2
+                reversing = (
+                    chained and clip == RETURN_CUT[current]
+                    and (stride == "opening" or (stride == "return" and (p["side"] or coasting)))
+                )
                 previous_hits = p["landed"] if chained else []
                 attack(
                     p,

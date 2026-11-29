@@ -511,6 +511,24 @@ def rules(kernel):
             elif fighter["clip"] == following:
                 break
         assert fighter["clip"] == following and fighter["stride_swing"] == "return"
+        # Reverse on each subsequent cut, then release strafe while keeping
+        # attack held. The neutral return goes back to the ordinary sweep.
+        chain = json.loads(json.dumps(fighter))
+        for next_side, expected, profile in (
+            (side, opening, "return"), (-side, following, "return"), (0, opening, None)
+        ):
+            serial = chain["serial"]
+            for _ in range(8):
+                state["clock"] += 1
+                # Release on the first link's commit tick, as can happen
+                # between opposite key events while the body is still moving.
+                changing_keys = next_side == side and chain["age"] >= math.ceil(chain["duration"] * 0.72)
+                command = dict(tap, side=0 if changing_keys else next_side)
+                controls(state, chain, dict(epoch=0, inputs=[command]), k)
+                if chain["serial"] != serial:
+                    break
+            assert chain["serial"] != serial and chain["clip"] == expected
+            assert chain.get("stride_swing") == profile, (expected, chain.get("stride_swing"), profile)
         fighter["age"] = 4
         hilt, tip = blade(fighter, 0.5)
         assert math.isclose(math.dist(hilt, tip), 1.07)
