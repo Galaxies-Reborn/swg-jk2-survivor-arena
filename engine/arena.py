@@ -78,6 +78,22 @@ def sector_delta(origin, target):
     return (target - origin + 4) % 8 - 4
 
 
+def lateral_speed(p):
+    return -p["vx"] * math.cos(p["yaw"]) + p["vz"] * math.sin(p["yaw"])
+
+
+def prepared_attack(p, clip, now):
+    # A late reversal can briefly enter a preparation before turning back.
+    # Give that return the same volume as a reversal selected one tick earlier.
+    moving_return = (
+        p.get("stride_swing") and clip == RETURN_CUT.get(p.get("last_cut"))
+        and clip in ("cut-left", "cut-right") and (p["side"] or abs(lateral_speed(p)) > 0.7)
+    )
+    attack(p, clip, 8, now, lead=1)
+    if moving_return:
+        p["stride_swing"] = "return"
+
+
 def prepare_cut(p, origin, clip, now, steer_until):
     distance = abs(sector_delta(origin, QUADRANTS[clip][0]))
     if distance:
@@ -85,10 +101,13 @@ def prepare_cut(p, origin, clip, now, steer_until):
         # single tick. Keep the approach beat for a fresh or wider turn.
         short_redirect = p["clip"].startswith("ready-") and distance <= 1
         ticks = math.ceil(distance / 2) + (0 if short_redirect else 1)
+        stride = p.get("stride_swing")
         start(p, "ready-" + clip, ticks, now)
+        if stride and clip in ("cut-left", "cut-right"):
+            p["stride_swing"] = stride
         p.update(ready_origin=origin, steer_until=steer_until)
     else:
-        attack(p, clip, 8, now, lead=1)
+        prepared_attack(p, clip, now)
 
 
 def directional_cut(k, p, enemies, forward, side):
@@ -446,7 +465,7 @@ def controls(s, p, seat, k):
                 ) % 8
                 prepare_cut(p, sector, desired, now, p["steer_until"])
             elif p["age"] >= p["duration"]:
-                attack(p, dest, 8, now, lead=1)
+                prepared_attack(p, dest, now)
             taps.clear()
         current = p["clip"]
     if (
@@ -571,14 +590,12 @@ def controls(s, p, seat, k):
                     p["vz"] = 7.2 * math.cos(p["yaw"])
                     clip = "up-right" if side >= 0 else "up-left"
                 ticks = 6 if counter else 8 if following else 10
-                lateral_speed = -p["vx"] * math.cos(p["yaw"]) + p["vz"] * math.sin(
-                    p["yaw"]
-                )
-                carrying = not following and side * lateral_speed > 0.7
+                speed = lateral_speed(p)
+                carrying = not following and side * speed > 0.7
                 stride = p.get("stride_swing")
                 # Key reversals can publish a neutral sample while the fighter
                 # still has lateral momentum. Use the opening's release window.
-                coasting = abs(lateral_speed) > 0.7 and now - p.get("strafe_tick", -10) <= 2
+                coasting = abs(speed) > 0.7 and now - p.get("strafe_tick", -10) <= 2
                 reversing = (
                     chained and clip == RETURN_CUT[current]
                     and (stride == "opening" or (stride == "return" and (p["side"] or coasting)))

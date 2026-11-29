@@ -511,6 +511,31 @@ def rules(kernel):
             elif fighter["clip"] == following:
                 break
         assert fighter["clip"] == following and fighter["stride_swing"] == "return"
+        # The reversal can arrive just after another cut in the same direction
+        # has begun preparing. Replay the steering across a saved checkpoint.
+        late = json.loads(json.dumps(fighter))
+        late_state = dict(state)
+        for _ in range(8):
+            late_state["clock"] += 1
+            controls(late_state, late, dict(epoch=0, inputs=[dict(tap, side=-side)]), k)
+            if late["clip"].startswith("ready-"):
+                break
+        assert late["clip"] == "ready-" + following and blade(late, 0.5) is None
+        for next_side, stopped in ((side, False), (0, False), (0, True)):
+            turn = json.loads(json.dumps(late))
+            turn_state = dict(late_state)
+            # One more ready tick moves the wrist farther into preparation.
+            turn_state["clock"] += 1
+            controls(turn_state, turn, dict(epoch=0, inputs=[dict(tap, side=-side)]), k)
+            if stopped:
+                turn["vx"] = turn["vz"] = 0.
+            for _ in range(5):
+                turn_state["clock"] += 1
+                controls(turn_state, turn, dict(epoch=0, inputs=[dict(tap, side=next_side)]), k)
+                if turn["clip"] == opening:
+                    break
+            assert turn["clip"] == opening
+            assert turn.get("stride_swing") == (None if stopped else "return")
         # Reverse on each subsequent cut, then release strafe while keeping
         # attack held. The neutral return goes back to the ordinary sweep.
         chain = json.loads(json.dumps(fighter))
