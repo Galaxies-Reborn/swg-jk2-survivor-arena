@@ -30,6 +30,14 @@ class Navigation:
     def __init__(self, path):
         data = json.loads(path.read_bytes())
         self.bins = defaultdict(list)
+        self.wall_bins = defaultdict(list)
+        for cell, (a, b, c) in data.get("walls", ()):
+            ab = tuple(y-x for x, y in zip(a, b))
+            ac = tuple(y-x for x, y in zip(a, c))
+            face = (tuple(a), ab, ac)
+            for x in range(math.floor(min(a[0], b[0], c[0])/2), math.floor(max(a[0], b[0], c[0])/2)+1):
+                for z in range(math.floor(min(a[2], b[2], c[2])/2), math.floor(max(a[2], b[2], c[2])/2)+1):
+                    self.wall_bins[cell, x, z].append(face)
         self.doors = defaultdict(list)
         self.deployment = data.get("deployment", (0., 0.))
         self.platforms = defaultdict(list)
@@ -123,6 +131,42 @@ class Navigation:
             if best is None or match < best:
                 best = match
         return best[2:] if best is not None else None
+
+    def blade_wall(self, cell, hilt, tip):
+        """Nearest two-sided shell triangle on this finite blade, across open portals."""
+        if not self.wall_bins or not cell:
+            return None
+        dx, dy, dz = (b-a for a, b in zip(hilt, tip))
+        cells = [cell]
+        x0, x1 = sorted((hilt[0], tip[0]))
+        z0, z1 = sorted((hilt[2], tip[2]))
+        for dest, (lo, hi, near, far) in self.doors[cell]:
+            if x0 <= hi and x1 >= lo and z0 <= far and z1 >= near:
+                cells.append(dest)
+        nearest = None
+        for x in range(math.floor(x0/2), math.floor(x1/2)+1):
+            for z in range(math.floor(z0/2), math.floor(z1/2)+1):
+                for owner in cells:
+                    for a, (bx, by, bz), (cx, cy, cz) in self.wall_bins.get((owner, x, z), ()):
+                        px, py, pz = dy*cz-dz*cy, dz*cx-dx*cz, dx*cy-dy*cx
+                        det = bx*px + by*py + bz*pz
+                        if abs(det) < 1e-8:
+                            continue
+                        sx, sy, sz = hilt[0]-a[0], hilt[1]-a[1], hilt[2]-a[2]
+                        u = (sx*px + sy*py + sz*pz) / det
+                        if not 0 <= u <= 1:
+                            continue
+                        qx, qy, qz = sy*bz-sz*by, sz*bx-sx*bz, sx*by-sy*bx
+                        v = (dx*qx + dy*qy + dz*qz) / det
+                        if v < 0 or u+v > 1:
+                            continue
+                        t = (cx*qx + cy*qy + cz*qz) / det
+                        if 0 <= t <= 1 and (nearest is None or t < nearest[0]):
+                            normal_length = math.hypot(by*cz-bz*cy, bz*cx-bx*cz, bx*cy-by*cx)
+                            nearest = (t, abs(det) / (normal_length * math.hypot(dx, dy, dz)))
+        if nearest is not None:
+            t, incidence = nearest
+            return (hilt[0]+t*dx, hilt[1]+t*dy, hilt[2]+t*dz), incidence
 
     def platform_top(self, x, z, cell, floor, radius=0.19):
         highest = None

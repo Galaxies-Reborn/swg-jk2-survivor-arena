@@ -224,6 +224,37 @@ def crossfire():
     print("PASS three encounter rosters and committed trooper shots, sidestep and frontal saber guard")
 
 
+def wall_reactions(kernel):
+    from engine.navigation import Navigation
+    # One solid panel with open floor on each side of its right edge.
+    panel = [[-3, 0, .45], [3, 0, .45], [3, 4, .45], [-3, 4, .45]]
+    floor = [[-10, 0, -10], [10, 0, -10], [10, 0, 10], [-10, 0, 10]]
+    doorway = [[5, 0, 0], [6, 0, 0], [6, 2, 0], [5, 2, 0]]
+    def tris(corners):
+        return [[1, [corners[0], corners[i], corners[i+1]]] for i in (1, 2)]
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "geometry.json"
+        path.write_text(json.dumps(dict(floors=tris(floor), walls=tris(panel), portals=[],
+                                        entrances=[[1, doorway], [1, doorway]])))
+        nav = Navigation(path)
+    for yaw, expected, ticks in ((0., "blocked-top", 5), (math.acos(.35), "recover-overhead", 3)):
+        p = actor(1, 0, 0, 0)
+        p.update(clip="overhead", age=4, duration=10, cell=1, yaw=yaw)
+        e = actor(3, 0, 1.3, 2)
+        melee(p, [e], 10, nav)
+        assert e["health"] == 100 and (p["rebound_pose"], p["duration"]) == (expected, ticks)
+        state = fresh()
+        for tick in range(11, 12+ticks):
+            state["clock"] = tick
+            controls(state, p, dict(epoch=0, inputs=[dict(forward=0, side=1, turn=0,
+                     look=0, pitch=0, button="attack")]), kernel)
+        assert p["clip"] == "ready-cut-right" and p["ready_origin"] == 0, p
+    assert nav.blade_wall(1, (5.5,1,0), (5.5,1,1)) is None
+    assert nav.blade_wall(1, (0,1,.8), (0,1,0)) is not None
+    assert nav.blade_wall(1, (0,5,0), (0,5,1)) is None
+    print("PASS wall scrape, square stop, occlusion and buffered directional recovery")
+
+
 def rules(kernel):
     crossfire()
     staff_counters()
@@ -314,6 +345,7 @@ def rules(kernel):
         assert math.isclose(trace[5], 0.42)
         assert all(e["health"] == (86 if e["z"] == 0.80 else 100) for e in state["enemies"])
     k = Kernel(kernel)
+    wall_reactions(k)
     v = actor(1, 0, 0, 0)
     k.move(v, 1, 1)
     assert 0 < math.hypot(v["vx"], v["vz"]) <= 3.6 and abs(v["vx"] + v["vz"]) < 0.001

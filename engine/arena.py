@@ -265,6 +265,7 @@ def start(a, clip, ticks, now):
         a.pop("guard_lift_tick", None)
     a.pop("recovery_pose", None)
     a.pop("rebound_pose", None)
+    a.pop("rebound_sector", None)
     a.pop("parry_pose", None)
     a.pop("ready_origin", None)
     a.pop("steer_until", None)
@@ -575,6 +576,7 @@ def controls(s, p, seat, k):
         chained = False
     if chained or (counter and p["clip"] == "guard" and "attack" in taps):
         p["duration"] = 0
+    impact_sector = p.get("rebound_sector")
     if p["duration"] and p["age"] >= p["duration"]:
         finish(p, now)
     if p["duration"]:
@@ -616,6 +618,9 @@ def controls(s, p, seat, k):
                 p["charge"] = 0
             elif b == "attack":
                 clip = requested
+                if impact_sector is not None and not counter:
+                    prepare_cut(p, impact_sector, clip, now)
+                    break
                 if counter and forward > 0 and p["y"] == 0:
                     # Forward-only impulse, resolved by the regular movement and wall slide.
                     p["vx"] = 7.2 * math.sin(p["yaw"])
@@ -853,7 +858,17 @@ def melee(p, enemies, now, nav=None, paths=None):
         if not segment:
             continue
         hilt, tip = segment
-        for e in enemies:
+        # Trace from the fighter too: at touching distance even the hilt may
+        # have crossed the plane during a single simulation tick.
+        root = (attacker["x"], hilt[1], attacker["z"])
+        wall = nav.blade_wall(attacker.get("cell"), root, hilt) if nav else None
+        targets = () if wall else enemies
+        if nav and not wall:
+            wall = nav.blade_wall(attacker.get("cell"), hilt, tip)
+        if wall:
+            tip = wall[0]
+            segment = hilt, tip
+        for e in targets:
             if e["slot"] in p["landed"] or not e["health"]:
                 continue
             defender = sweep_pose(e, paths, fraction)
@@ -861,7 +876,7 @@ def melee(p, enemies, now, nav=None, paths=None):
                 if e["slot"] in overlap:
                     overlap.remove(e["slot"])
                 continue
-            other = blade(defender, fraction) if e["style"] == 0 else None
+            other = blade(defender, fraction) if e["style"] == 0 and hilt != tip else None
             if other:
                 contact = blade_contact(segment, other)
                 if contact and (not nav or nav.clear(attacker, defender)):
@@ -869,6 +884,7 @@ def melee(p, enemies, now, nav=None, paths=None):
                         side = contact_side(pose, contact[0], contact[2])
                         start(fighter, "stagger", 4, now)
                         fighter["rebound_pose"] = role + "-" + side
+                        fighter["rebound_sector"] = {"top": 0, "right": 2, "left": 6}[side]
                         fighter["follow_until"] = -1
                     e["clash"] = [now, *contact]
                     e["contact_kind"] = "clash"
@@ -916,6 +932,20 @@ def melee(p, enemies, now, nav=None, paths=None):
                 start(e, "stagger", 4, now)
                 e["follow_until"] = -1
             push(e, p, 0.18, nav)
+        if wall:
+            point, incidence = wall
+            side = contact_side(attacker, point[0], point[2])
+            # A shallow scrape runs out along the surface. A square contact
+            # stops the cut and knocks the wrist back before the next input.
+            glancing = incidence < 0.45
+            start(p, "stagger", 3 if glancing else 5, now)
+            p["rebound_sector"] = {"top": 0, "right": 2, "left": 6}[side]
+            if glancing:
+                p["rebound_pose"] = "recover-" + {"top": "overhead", "right": "cut-right", "left": "cut-left"}[side]
+            else:
+                p["rebound_pose"] = "blocked-" + side
+            p["follow_until"] = -1
+            return
 
 
 def bolt_body_entry(origin, direction, length, actor):
@@ -1250,6 +1280,10 @@ def step(state, seats, k):
                 paths[n] = path
     trails = []
     if s["phase"] == "intermission":
+        if k.navigation:
+            for p in active:
+                if p["health"]:
+                    melee(p, (), s["clock"], k.navigation, paths)
         s["wait"] -= 1
         if s["wait"] <= 0:
             spawn_wave(s, k.navigation)
