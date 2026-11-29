@@ -116,4 +116,6 @@ The client ZIP includes original roster illustrations for every venue. A compati
 
 Cantina hosts running Start-Arena with a compatible client checkout generate table footprints and their top surfaces from the host's retail installation. Both seats deploy on the open main floor. Grounded fighters stop at the tables and can jump onto them. The worker stops blaster shots crossing a tabletop, and clients place the visual impact on their own mesh. An older explicit navigation file supplied without a client checkout still supports floor-and-door play.
 
-The optional `motion/return-acceleration.json` sets initial first-person angular acceleration in radians per second squared for named linked lateral cuts. The renderer eases back to its full turn rate over the first 110 ms. The worker owns hit timing.
+The optional `motion/return-acceleration.json` sets initial first-person angular acceleration in radians per second squared for named linked lateral cuts. The renderer eases back to its full turn rate over 110 ms at the reference guard angle. A wider guard extends that interval in proportion to the blade tip's turning radius. The worker owns hit timing.
+
+`motion/return-phase-ms.json` lets each cut in `return_pairs` override the shared phase offset when one lateral strike links directly into another. Values are milliseconds between -80 and 80. A negative value holds the wrist longer near the outgoing guard before it crosses center. The adjustment tapers to zero at both ends of the clip. Preparations and omitted cuts use the shared timing.
