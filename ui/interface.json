@@ -12,10 +12,10 @@
   "body_font": "InterVariable.ttf",
   "font": "Orbitron-Bold.ttf",
   "accent": [245, 182, 46],
-  "surface": [24, 18, 9],
-  "edge": [92, 71, 38],
+  "surface": [14, 22, 29],
+  "edge": [61, 76, 85],
   "ink": [247, 242, 231],
-  "muted": [202, 191, 168],
+  "muted": [185, 198, 203],
   "fighters": [
     ["jedi-male", "Jedi knight", "Meet the opening blow with a saber guard. Reverse your strafe to turn the next cut back through the attacker."],
     ["jedi-female", "Jedi knight", "Catch an incoming blade, then press attack during the opening for a riposte."],
