@@ -72,9 +72,13 @@ def sector_delta(origin, target):
 
 
 def prepare_cut(p, origin, clip, now, steer_until):
-    travel = math.ceil(abs(sector_delta(origin, QUADRANTS[clip][0])) / 2)
-    if travel:
-        start(p, "ready-" + clip, travel + 1, now)
+    distance = abs(sector_delta(origin, QUADRANTS[clip][0]))
+    if distance:
+        # A blade already preparing a cut can correct by one sector in a
+        # single tick. Keep the approach beat for a fresh or wider turn.
+        short_redirect = p["clip"].startswith("ready-") and distance <= 1
+        ticks = math.ceil(distance / 2) + (0 if short_redirect else 1)
+        start(p, "ready-" + clip, ticks, now)
         p.update(ready_origin=origin, steer_until=steer_until)
     else:
         attack(p, clip, 8, now, lead=1)

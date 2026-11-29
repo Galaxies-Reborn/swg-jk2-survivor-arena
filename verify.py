@@ -814,6 +814,30 @@ def verify_closing_redirect(worker, a, b, kernel):
                     assert row["clip"] == expected, (tick, side, forward, row["clip"], expected)
     print("PASS both identities observe closing-tick diagonal redirects and neutral held returns")
 
+    for sign, opening, intermediate, returning in (
+        (1, "down-right", "down-left", "up-left"),
+        (-1, "up-left", "up-right", "down-right"),
+    ):
+        state = fresh()
+        for tick in range(1, 11):
+            a.send("attack", forward=sign if tick <= 8 else -sign, side=sign if tick < 8 else -sign)
+            b.send()
+            job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+            state, frame = step(state, job["seats"], kernel)
+            seq = [seat["seq"] for seat in sorted(job["seats"], key=lambda seat: seat["slot"])]
+            time.sleep(0.05)
+            worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+            if tick == 9:
+                # Resume from the same serialized checkpoint the worker uses.
+                state = json.loads(json.dumps(state))
+            expected = {8: ("ready-" + intermediate, 100), 9: ("ready-" + returning, 50),
+                        10: (returning, 400)}.get(tick, (opening, 500))
+            for observer in (a, b):
+                row = next(row for row in observer.rows() if row["slot"] == 1)
+                assert (row["clip"], row["duration_ms"]) == expected, (tick, sign, row["clip"], expected)
+    print("PASS both seats see the one-sector correction resolve on the next tick after restore")
+
+
 
 def verify_melee_pressure(worker, a, b, kernel, heavy=False):
     # One overhead and one sweep want the left seat. A third attacker has a

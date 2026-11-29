@@ -347,6 +347,7 @@
   "return_tip_speed_mps": 24,
   "preparation_tip_speed_mps": 18,
   "tip_speed_by_clip_mps": {
+    "up-left": 32, "up-right": 32, "down-left": 32, "down-right": 32,
     "recover-up-left": 14, "recover-up-right": 14,
     "recover-down-left": 14, "recover-down-right": 14,
     "recover-overhead": 14, "recover-cut-left": 14, "recover-cut-right": 14
