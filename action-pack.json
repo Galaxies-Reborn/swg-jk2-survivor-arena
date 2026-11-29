@@ -10,6 +10,54 @@
     -17
   ],
   "appearance": "appearance/stormtrooper.sat",
+  "default_character": "stormtrooper",
+  "characters": {
+    "jedi-male": {
+      "label": "Jedi (male)",
+      "appearance": "appearance/hum_m.sat",
+      "template": "object/mobile/shared_dressed_dark_jedi_human_male_01.iff"
+    },
+    "jedi-female": {
+      "label": "Jedi (female)",
+      "appearance": "appearance/hum_f.sat",
+      "template": "object/mobile/shared_dressed_dark_jedi_human_female_01.iff"
+    },
+    "stormtrooper": {
+      "label": "Stormtrooper",
+      "appearance": "appearance/stormtrooper.sat",
+      "template": "object/mobile/shared_stormtrooper.iff"
+    },
+    "ewok": {
+      "label": "Ewok",
+      "appearance": "appearance/ewok_m.sat",
+      "template": "object/mobile/shared_dressed_ewok_m_01.iff",
+      "clips": {
+        "idle": "appearance/animation/ewok_cbt_pistol_standing_ready_idle.ans",
+        "walk": "appearance/animation/ewok_loc_walk.ans",
+        "run": "appearance/animation/ewok_loc_run.ans",
+        "aim": "appearance/animation/ewok_cbt_pistol_standing_aimed_idle.ans",
+        "fire": "appearance/animation/ewok_cbt_pistol_standing_fire_3_front.ans",
+        "down": "appearance/animation/ewok_idl_incapacitated.ans",
+        "sidestep-left": "appearance/animation/ewok_loc_walk.ans",
+        "sidestep-right": "appearance/animation/ewok_loc_walk.ans"
+      }
+    },
+    "jawa": {
+      "label": "Jawa",
+      "appearance": "appearance/jawa_m.sat",
+      "template": "object/mobile/shared_jawa.iff",
+      "clips": {
+        "idle": "appearance/animation/jawa_cbt_pistol_standing_ready_idle.ans",
+        "walk": "appearance/animation/jawa_loc_walk.ans",
+        "run": "appearance/animation/jawa_loc_run.ans",
+        "aim": "appearance/animation/jawa_cbt_pistol_standing_aimed_idle.ans",
+        "fire": "appearance/animation/jawa_cbt_pistol_standing_fire_3_front.ans",
+        "down": "appearance/animation/jawa_idl_incapacitated.ans",
+        "sidestep-left": "appearance/animation/jawa_loc_walk.ans",
+        "sidestep-right": "appearance/animation/jawa_loc_walk.ans"
+      }
+    }
+  },
   "styles": [
     "Lightsaber",
     "Blaster",

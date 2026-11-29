@@ -247,7 +247,7 @@ def spawn_wave(s, nav=None):
     s["enemies"] = []
     s["arrivals"] = []
     for i in range(count):
-        door = (i + s["wave"] - 1) % 2
+        door = (i + s["wave"] - 1) % (len(nav.entrances) if nav else 2)
         e = actor(3 + i, 0, (-1 if door else 1) * SPAWN_RADIUS, 2)
         if nav:
             e.update(nav.entrances[door])

@@ -101,7 +101,9 @@ class Client:
         return [dict(zip(fields, r, strict=True)) for r in table["rows"]]
 
 
-def provision(url, wasm, directory):
+def provision(url, wasm, directory, level="cantina"):
+    from levels import manifest
+    pack = manifest(level)
     endpoint(url)
     data = wasm.read_bytes()
     if directory.exists():
@@ -122,6 +124,9 @@ def provision(url, wasm, directory):
         )
         if "Success" not in receipt:
             raise ValueError("Publication rejected")
+        if level != "cantina":
+            op.call("set_venue", [pack["ruleset"]])
+        (pending / "level").write_text(level, encoding="ascii")
         op.call(
             "admit",
             [
@@ -195,6 +200,7 @@ if __name__ == "__main__":
     commands = parser.add_subparsers(dest="command", required=True)
     setup = commands.add_parser("provision")
     setup.add_argument("wasm", type=Path)
+    setup.add_argument("--level", choices=("cantina","starport"), default="cantina")
     setup.add_argument("--profiles", required=True, type=Path)
     setup.add_argument("--endpoint", default="http://127.0.0.1:38431")
     worker = commands.add_parser("serve")
@@ -207,6 +213,6 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     if args.command == "provision":
-        provision(args.endpoint, args.wasm, args.profiles)
+        provision(args.endpoint, args.wasm, args.profiles, args.level)
     else:
         serve(args.profile, args.kernel, args.navigation)

@@ -29,9 +29,9 @@ class Navigation:
             self._entry_point(cell, vertices)
             for cell, vertices in data.get("entrances", [])
         ]
-        if len(self.entrances) != 2:
+        if len(self.entrances) < 2:
             raise ValueError(
-                "Cantina navigation requires its two exterior doors. Regenerate the navigation file with action-navigation."
+                "Arena navigation requires at least two exterior doors. Regenerate the navigation file with action-navigation."
             )
 
     def _entry_point(self, cell, vertices):

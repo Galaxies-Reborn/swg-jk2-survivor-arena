@@ -541,12 +541,13 @@ def rules(kernel):
 
 
 class Seat:
-    def __init__(self, profile):
+    def __init__(self, profile, ruleset="jk2-survivor-v1"):
+        self.ruleset = ruleset
         self.client = Client(profile)
         self.enter()
 
     def enter(self):
-        self.client.call("enter", ["jk2-survivor-v1"])
+        self.client.call("enter", [self.ruleset])
         self.epoch = next(r["epoch"] for r in self.rows() if r["mine"])
         self.seq = 0
 
@@ -622,6 +623,10 @@ def verify_crossfire_publication(worker, a, b, kernel):
             assert shooter["style"] == 1 and any(r["slot"] == 4 and r["style"] == 3 for r in rows)
             mine = next(r for r in rows if r["mine"])
             assert "Imperial assault" in mine["caption"]
+        for rows in views:
+            assert next(r for r in rows if r["slot"] == 2)["costume"] == "ewok"
+            imported = next(r for r in rows if r["slot"] == 1)["costume"]
+            assert json.loads(imported)["design"]["hair"] == "Bald"
         for field in ("health", "clip", "serial"):
             assert {r["slot"]: r[field] for r in views[0]} == {r["slot"]: r[field] for r in views[1]}
         seen.add(shooter["clip"])
@@ -762,6 +767,34 @@ def verify_contact_publication(worker, a, b, kernel):
     print("PASS two players receive the resolved blade crossing and its expiry", flush=True)
 
 
+def verify_starport(endpoint, wasm, kernel):
+    from server import tick
+    from levels import manifest
+    from install import install
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        profiles = root / "profiles"
+        provision(endpoint, wasm, profiles, level="starport")
+        ruleset = manifest("starport")["ruleset"]
+        operator = Client(json.loads((profiles / "operator.json").read_bytes()))
+        denied(lambda: operator.call("set_venue", [ruleset]))
+        seats = []
+        for i in (1, 2):
+            path = profiles / f"player-{i}.json"
+            install(root, path)
+            profile = json.loads(path.read_bytes())
+            denied(lambda: Seat(profile))
+            seats.append(Seat(profile, ruleset))
+        installed = root / "mods" / "swg-jk2-survivor-starport" / "action-pack.json"
+        assert json.loads(installed.read_bytes()) == manifest("starport")
+        worker = Client(json.loads((profiles / "worker.json").read_bytes()))
+        assert tick(worker, Kernel(kernel))
+        assert all({r["slot"] for r in seat.rows()} == {1, 2} for seat in seats)
+        for seat in seats:
+            seat.leave()
+        print("PASS installed Starport Siege, two authorized seats, wrong venue rejection")
+
+
 def live(endpoint, wasm, kernel):
     with tempfile.TemporaryDirectory() as temp:
         directory = Path(temp) / "profiles"
@@ -770,7 +803,15 @@ def live(endpoint, wasm, kernel):
         def profile(n):
             return json.loads((directory / (n + ".json")).read_bytes())
 
+        first, second = Client(profile("player-1")), Client(profile("player-2"))
+        imported = json.dumps({"race":"rodian", "sex":"female", "design":{"hair":"Bald"}})
+        denied(lambda: first.call("select_character", [json.dumps({"race":"human","sex":"male","design":{"health":100}})]))
+        first.call("select_character", [imported])
+        second.call("select_character", ["ewok"])
         a, b = Seat(profile("player-1")), Seat(profile("player-2"))
+        assert next(r for r in a.rows() if r["mine"])["costume"] == imported
+        assert next(r for r in b.rows() if r["mine"])["costume"] == "ewok"
+        denied(lambda: a.client.call("select_character", ["jawa"]))
         worker = Client(profile("worker"))
         outsider = Client(
             dict(
@@ -783,6 +824,7 @@ def live(endpoint, wasm, kernel):
             outsider.rows("action_scene") == []
             and a.client.rows("simulation_work") == []
         )
+        denied(lambda: outsider.call("select_character", ["ewok"]))
         denied(lambda: outsider.call("enter", ["jk2-survivor-v1"]))
         denied(lambda: a.client.call("commit_frame", [0, [0, 0], "{}", "{}"]))
         denied(lambda: outsider.rows("arena"))
@@ -1059,4 +1101,5 @@ if __name__ == "__main__":
     args = ap.parse_args()
     rules(args.kernel)
     if args.wasm:
+        verify_starport(args.endpoint, args.wasm, args.kernel)
         live(args.endpoint, args.wasm, args.kernel)

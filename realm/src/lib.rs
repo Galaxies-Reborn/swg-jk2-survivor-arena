@@ -1,5 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Session ownership, private checkpoints and atomic publication for the arena server.
+mod character;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use spacetimedb::{Identity, ReducerContext, SpacetimeType, Table, ViewContext};
@@ -43,6 +44,26 @@ pub struct Actor {
     duration_ms: u32,
     pitch: f32,
 }
+#[spacetimedb::table(accessor=costume,private)]
+pub struct Costume {
+    #[primary_key]
+    slot: u8,
+    selection: String,
+}
+
+/// Cosmetic selections belong to the admitted identity and survive a reconnect.
+#[spacetimedb::reducer]
+pub fn select_character(ctx: &ReducerContext, selection: String) -> Result<(), String> {
+    let seat = ctx.db.seat().owner().find(ctx.sender()).ok_or("unassigned identity")?;
+    if seat.online { return Err("Leave the arena before changing character".into()); }
+    character::validate(&selection)?;
+    let slot = seat.slot;
+    let selected = Costume {slot, selection};
+    if ctx.db.costume().slot().find(slot).is_some() { ctx.db.costume().slot().update(selected); }
+    else { ctx.db.costume().insert(selected); }
+    Ok(())
+}
+
 #[spacetimedb::table(accessor=arena,private)]
 pub struct Arena {
     #[primary_key]
@@ -155,9 +176,27 @@ fn presence_changed(ctx: &ReducerContext) {
     a.revision += 1;
     ctx.db.arena().id().update(a);
 }
+#[spacetimedb::table(accessor=venue,private)]
+pub struct Venue {
+    #[primary_key]
+    id: u8,
+    pack: String,
+}
+
+#[spacetimedb::reducer]
+pub fn set_venue(ctx: &ReducerContext, pack: String) -> Result<(), String> {
+    let arena = ctx.db.arena().id().find(0).ok_or("missing realm")?;
+    if ctx.sender() != arena.owner || arena.worker.is_some() || pack != "jk2-survivor-starport" {
+        return Err("Select an available venue before admitting the party".into());
+    }
+    ctx.db.venue().try_insert(Venue { id: 0, pack })?;
+    Ok(())
+}
+
 #[spacetimedb::reducer]
 pub fn enter(ctx: &ReducerContext, pack: String) -> Result<(), String> {
-    if pack != "jk2-survivor-v1" {
+    let venue = ctx.db.venue().id().find(0);
+    if pack != venue.as_ref().map_or("jk2-survivor-v1", |v| v.pack.as_str()) {
         return Err("wrong pack".into());
     }
     let mut p = ctx
@@ -407,6 +446,7 @@ pub fn commit_frame(
 pub struct Avatar {
     slot: u8,
     mine: bool,
+    costume: String,
     epoch: u64,
     x: f32,
     y: f32,
@@ -472,6 +512,7 @@ pub fn scene(ctx: &ViewContext) -> Vec<Avatar> {
             let contact = ctx.db.contact().slot().find(p.slot);
             Avatar {
                 slot: p.slot,
+                costume: if p.slot <= 2 {ctx.db.costume().slot().find(p.slot).map_or_else(String::new, |c| c.selection)} else {String::new()},
                 mine,
                 epoch: if mine { me.epoch } else { 0 },
                 x: p.x,

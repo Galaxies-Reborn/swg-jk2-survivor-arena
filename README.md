@@ -1,8 +1,14 @@
 # Survivor Arena
 
-A one- or two-player cooperative FPS combat mod set in an SWG Tatooine cantina. Fight waves of Tusken raiders with a lightsaber and a blaster. Raiders enter through the front and back doors, with reinforcements following at intervals. A red-bladed duelist leads the raiders. Watch the windup, guard as the blade arrives and attack during the opening. Clear a wave to recover health and bring downed teammates back. If the party falls, either player can start a fresh run. The server owns movement, projectile and saber hits, enemy AI, wave progression and score.
+A one- or two-player cooperative FPS combat mod set in the Tatooine cantina or starport. Fight waves of Tusken raiders with a lightsaber and a blaster. Raiders enter through the front and back doors, with reinforcements following at intervals. A red-bladed duelist leads the raiders. Watch the windup, guard as the blade arrives and attack during the opening. Clear a wave to recover health and bring downed teammates back. If the party falls, either player can start a fresh run. The server owns movement, projectile and saber hits, enemy AI, wave progression and score.
 
 The server runs compiled combat and movement routines from Jedi Outcast 1.04. The client renders locally owned SWG assets and can use saber motion from a local Jedi Outcast installation. The mod includes the selected JK2 gameplay functions, a survivor simulation, an independent SpacetimeDB adapter and a data-only client pack. [Source map and licenses](NOTICE.md)
+
+## Characters and encounters
+
+Open **Custom**, choose your Survivor Arena player seat, then choose a Jedi (male or female), Stormtrooper, Ewok or Jawa. Saved Galaxies Reborn character drafts also appear here. To import a portable Character Creator Studio template, drop its JSON file on the character list and select the new entry. Each player assembles the body, clothing, hair and palette from their own SWG installation. Install any custom wearable skin through its launcher package. The realm shares the appearance recipe with the other admitted player. Characters use the same combat rules and can switch between saber and blaster with **X**.
+
+Each sector has three encounters. **Door breach** starts with a duelist and Tusken raiders. **Crossfire** introduces a stormtrooper who commits to an aim before firing. Moving off that line avoids the shot, and a saber guard facing the shooter absorbs it. **Imperial assault** pairs blaster fire with a Gamorrean wielding a heavy axe. Its swing hits harder and leaves a longer recovery. The HUD counts enemies still due through the doors. Clearing an assault advances the sector.
 
 ## Local Jedi Outcast saber animations
 
@@ -44,6 +50,10 @@ For two computers, use `-Seats 1` on the host. Give player 2 only their own `pla
 | Right mouse with blaster | Start charging. Left mouse fires the charged bolt. |
 | X, Space | Switch weapon, jump |
 | R | Restart after party defeat |
+
+## Starport Siege
+
+Pass `-Level starport` to Start-Arena.ps1 with the same standalone and client-root arguments. This installs **Survivor Arena · Starport Siege** under **Custom**. Its realm uses port 38432 by default and keeps its own seats and progress. Players start in the Tatooine starport concourse. Waves enter from the three exterior doors. When installing a transferred player profile on another machine, pass `--level starport` to install.py. The host extracts walkable surfaces from its local SWG content pack.
 
 ## Build and verify independently
 

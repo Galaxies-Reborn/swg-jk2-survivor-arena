@@ -6,23 +6,30 @@ param(
     [string]$Navigation,
     [ValidateSet(1,2)][int[]]$Seats = @(1,2),
     [ValidateRange(1024,65535)][int]$Port = 38431,
-    [string]$StateDirectory = (Join-Path $PSScriptRoot '.local/arena')
+    [ValidateSet('cantina','starport')][string]$Level = 'cantina',
+    [string]$StateDirectory
 )
 $ErrorActionPreference = 'Stop'
 $standalonePath = (Resolve-Path -LiteralPath $Standalone).Path
+$suffix = if ($Level -eq 'cantina') { '' } else { "-$Level" }
+if (!$StateDirectory) { $StateDirectory = Join-Path $PSScriptRoot ".local/arena$suffix" }
+if ($Level -eq 'starport' -and !$PSBoundParameters.ContainsKey('Port')) { $Port = 38432 }
 $state = [IO.Path]::GetFullPath($StateDirectory)
 if ($ClientRoot) { $ClientRoot = (Resolve-Path -LiteralPath $ClientRoot).Path }
 $endpoint = "http://127.0.0.1:$Port"
 $hostProcess = $null
 Push-Location $PSScriptRoot
 try {
-    if (!$Navigation) { $Navigation = Join-Path $PSScriptRoot '.local/navigation.json' }
+    if (!$Navigation) { $Navigation = Join-Path $PSScriptRoot ".local/navigation$suffix.json" }
     if (!(Test-Path -LiteralPath $Navigation) -or !(Get-Content -Raw -LiteralPath $Navigation | ConvertFrom-Json).entrances) {
         if (!$ClientRoot) { throw 'Supply -Navigation from the local SWG installation, or -ClientRoot to generate it.' }
         $retail = (Get-Content -Raw (Join-Path $ClientRoot '.local/content-packs/pre-cu.json') | ConvertFrom-Json).source_root
         $null = New-Item -ItemType Directory -Force (Split-Path -Parent $Navigation)
-        & cargo run --locked --manifest-path (Join-Path $ClientRoot 'Cargo.toml') -p poc-client --bin action-navigation -- (Join-Path $PSScriptRoot 'action-pack.json') $retail $Navigation
-        if ($LASTEXITCODE) { throw 'Local cantina navigation extraction failed' }
+        $manifest = Join-Path $state "action-pack.json"
+        & python levels.py $Level $manifest
+        if ($LASTEXITCODE) { throw "Failed to prepare $Level manifest" }
+        & cargo run --locked --manifest-path (Join-Path $ClientRoot 'Cargo.toml') -p poc-client --bin action-navigation -- $manifest $retail $Navigation
+        if ($LASTEXITCODE) { throw 'Local arena navigation extraction failed' }
     }
     & cmake -S engine -B build
     if ($LASTEXITCODE) { throw 'CMake configuration failed' }
@@ -46,9 +53,12 @@ try {
     if (!$ready) { throw 'The arena host did not become ready' }
     $profiles = Join-Path $state 'profiles'
     if (!(Test-Path -LiteralPath $profiles)) {
-        & python server.py provision $wasm --endpoint $endpoint --profiles $profiles
+        & python server.py provision $wasm --endpoint $endpoint --profiles $profiles --level $Level
         if ($LASTEXITCODE) { throw 'Provisioning failed' }
     }
+    $levelFile = Join-Path $profiles 'level'
+    $savedLevel = if (Test-Path -LiteralPath $levelFile) { (Get-Content -Raw -LiteralPath $levelFile).Trim() } else { 'cantina' }
+    if ($savedLevel -ne $Level) { throw "This realm was provisioned for $savedLevel. Choose its original level or a fresh state directory." }
     $published = (Get-Content -Raw -LiteralPath (Join-Path $profiles 'module.sha256')).Trim()
     if ($published -ine (Get-FileHash -Algorithm SHA256 $wasm).Hash) {
         throw 'The persisted realm uses another module build. Use its original checkout or provision a fresh state directory.'
