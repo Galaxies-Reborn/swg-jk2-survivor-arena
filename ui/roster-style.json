@@ -1,0 +1,8 @@
+{
+  "tile_height": 68,
+  "insignia_size": 28,
+  "radius": 8,
+  "fill": [21, 32, 42],
+  "selected_fill": [51, 64, 74],
+  "hover_fill": [40, 54, 66]
+}
