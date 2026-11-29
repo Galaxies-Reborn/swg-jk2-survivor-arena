@@ -10,6 +10,8 @@ RIPOSTE_DAMAGE = 44
 # Integrated root travel per 50 ms interval from anticipation through impact.
 # The six weights preserve the distance of the original three full strides.
 STAFF_LUNGE_TRAVEL = (0.15, 0.50, 0.85, 0.85, 0.50, 0.15)
+STAFF_IMPACT_AGE = {"overhead": 7, "staff-sweep": 9}
+STAFF_IMPACT_SPACING = 8
 JUMP_PREP = 4
 JUMP_FLIGHT = 15
 JUMP_TICKS = 36  # Includes crouch, flight, impact and the return to stance.
@@ -815,7 +817,7 @@ def staff_attack(s, e, players, nav):
         else:
             e["x"] += fx * advance
             e["z"] += fz * advance
-    strike_age = 9 if sweeping else 7
+    strike_age = STAFF_IMPACT_AGE[e["clip"]]
     # The horizontal sweep reaches a raised saber one tick before the body.
     intercept = sweeping and age == strike_age - 1
     if not intercept and age != strike_age:
@@ -854,6 +856,17 @@ def staff_attack(s, e, players, nav):
             p["rebound_pose"] = "staff-impact"
         push(p, e, 0.12 if sweeping else 0.20, nav)
         return
+
+
+def staff_opening(enemies, target_slot, impact):
+    # Only live, committed blows occupy an opening. A parry or kill during
+    # anticipation lets a waiting raider step in on the next simulation tick.
+    for ally in enemies:
+        strike_age = STAFF_IMPACT_AGE.get(ally["clip"])
+        if ally["health"] and ally.get("staff_target") == target_slot and strike_age is not None:
+            if abs(impact - (ally["serial"] + strike_age)) < STAFF_IMPACT_SPACING:
+                return False
+    return True
 
 
 def pursue(s, e, players, nav=None):
@@ -917,8 +930,14 @@ def pursue(s, e, players, nav=None):
             e["cut_index"] = index + 1
         else:
             sweep = dist <= 1.48 and e.get("last_staff") == "overhead"
-            e["staff_stride"] = min(0.39, max(0.22, (dist - 1.35) / 3))
             attack_clip = "staff-sweep" if sweep else "overhead"
+            impact = now + STAFF_IMPACT_AGE[attack_clip]
+            if not staff_opening(s["enemies"], p["slot"], impact):
+                if e["clip"] != "idle":
+                    start(e, "idle", 0, now)
+                return
+            e["staff_target"] = p["slot"]
+            e["staff_stride"] = min(0.39, max(0.22, (dist - 1.35) / 3))
             start(e, attack_clip, 24 if e["style"] == 3 else 19 if sweep else 18, now)
             e["last_staff"] = attack_clip
     else:
