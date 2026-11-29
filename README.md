@@ -65,7 +65,7 @@ Pass `-Level infirmary` to Start-Arena.ps1 to install the medical center and its
 
 ## Standalone client package
 
-Run `python package_client.py Survivor-Arena.zip` to build the client presentation for all three venues. Extract the archive at the Galaxies Reborn client root. On a compatible client, open **Custom → Survivor Arena**, choose a venue and seat, then inspect a fighter and choose **Enter arena**. A host supplies each player’s private seat separately. The archive contains the presentation manifests, theme, display font and licenses. The simulation runs on the host. Retail content is resolved from the player's installed content pack.
+Run `python package_client.py Survivor-Arena.zip` to build the client presentation for all three venues. Extract the archive at the Galaxies Reborn client root. On a compatible client, open **Custom → Survivor Arena**, choose a venue and seat, then inspect a fighter and choose **Enter arena**. A host supplies each player’s private seat separately. The archive includes the venue themes, licensed launcher fonts, control guide and fighter cards. Edit `ui/fighter-cards.json` to change the accent and suggested input sequence for a fighter. The default card covers Character Creator Studio imports. Older clients can ignore this optional file. The simulation runs on the host. Retail content is resolved from the player's installed content pack.
 
 ## Build and verify independently
 

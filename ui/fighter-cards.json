@@ -1,0 +1,8 @@
+{
+  "jedi-male": {"color":[104,205,237],"title":"Returning slash","steps":["Hold LMB","Strafe left","Reverse right"]},
+  "jedi-female": {"color":[150,219,170],"title":"Lunging riposte","steps":["Time RMB","Hold W","Tap LMB"]},
+  "stormtrooper": {"color":[197,204,225],"title":"Charged shot","steps":["Equip blaster","Hold RMB","Fire LMB"]},
+  "ewok": {"color":[228,171,110],"title":"Leaping cut","steps":["Close in","Jump","Swing LMB"]},
+  "jawa": {"color":[246,197,94],"title":"Strafing shot","steps":["Equip blaster","Sidestep","Fire LMB"]},
+  "default": {"color":[209,177,238],"title":"Counterattack","steps":["Equip saber","Time RMB","Tap LMB"]}
+}
