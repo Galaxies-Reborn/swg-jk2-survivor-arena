@@ -904,7 +904,8 @@ def melee(p, enemies, now, nav=None, paths=None):
             p["landed"].append(e["slot"])
             if e["clip"] == "guard" and faces(defender, attacker):
                 e["clash"] = [now, *contact]
-                e["contact_kind"] = "guard"
+                e["contact_kind"] = "saber-guard"
+                e["clash_source"] = p["slot"]
                 if e["age"] <= 4:
                     # A timed block turns the defender's blade into the incoming
                     # cut. Its visual recovery can be interrupted by a riposte.
@@ -1350,7 +1351,7 @@ def step(state, seats, k):
             source = 0
             if a.get("contact_kind") == "saber-hit":
                 source = a["saber_source"]
-            elif a.get("contact_kind") == "clash":
+            elif a.get("contact_kind") in ("clash", "saber-guard"):
                 source = a.get("clash_source", 0)
             contacts.append(dict(slot=a["slot"], tick=tick, x=x, y=y, z=z, saber_source=source))
         trails.extend(streaks[: max(0, 32 - len(trails))])

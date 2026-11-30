@@ -637,6 +637,7 @@
     "sample/wep_lightsaber_miss_04.wav": 150
   },
   "sounds": {
+    "saber-guard": ["sample/wep_ltsaber_vs_ltsaber_01.wav", "sample/wep_ltsaber_vs_ltsaber_02.wav"],
     "bolt-deflect": [
       "sample/wep_lsaber_deflect_shot_01.wav",
       "sample/wep_lsaber_deflect_shot_02.wav",

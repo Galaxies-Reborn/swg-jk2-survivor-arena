@@ -905,7 +905,8 @@ def rules(kernel):
     defender.update(clip="guard", age=2, duration=10)
     melee(attacker, [defender], 10)
     assert attacker["clip"] == "stagger" and defender["health"] == 100
-    assert defender["contact_kind"] == "guard" and len(contact_traces(defender, 10)) == 6
+    assert defender["contact_kind"] == "saber-guard" and defender["clash_source"] == attacker["slot"]
+    assert len(contact_traces(defender, 10)) == 6
     assert defender["riposte_until"] == 17
     for cut, side in (("cut-left", "right"), ("cut-right", "left"), ("overhead", "top")):
         striker = actor(3, 0, 1, 0)
@@ -1728,6 +1729,24 @@ def verify_contact_publication(worker, a, b, kernel):
         for seat in (a, b):
             rows = seat.client.rows("action_contact_scene")
             assert next(r for r in rows if r["slot"] == 3)["saber_source"] == source
+    # Resolve an actual held guard and a timed parry. Both observers need the
+    # attacking blade even when the defender stays in its guard animation.
+    for guard_age in (6, 2):
+        target = actor(3, 0, 1, 0)
+        target.update(yaw=math.pi, clip="guard", age=guard_age, duration=10)
+        striker = actor(2, 0, 0, 0)
+        striker.update(clip="overhead", age=4, duration=10)
+        melee(striker, [target], state["clock"])
+        assert target["health"] == 100 and target["contact_kind"] == "saber-guard"
+        assert (striker["clip"] == "stagger") == (guard_age == 2)
+        state["enemies"] = [target]
+        job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+        state, frame = step(state, job["seats"], kernel)
+        time.sleep(0.05)
+        worker.call("commit_frame", [job["revision"], [0, 0], json.dumps(state), json.dumps(frame)])
+        for seat in (a, b):
+            rows = seat.client.rows("action_contact_scene")
+            assert next(r for r in rows if r["slot"] == 3)["saber_source"] == striker["slot"]
     job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
     state, frame = step(fresh(), job["seats"], kernel)
     time.sleep(0.05)
