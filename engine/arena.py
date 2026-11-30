@@ -1226,6 +1226,10 @@ def pursue(s, e, players, nav=None, paths=None):
         start(e, "guard", 7, now)
         if p["clip"] in ("cut-left", "cut-right"):
             e["guard_stance"] = p["clip"].replace("cut-", "guard-low-", 1)
+        elif p["clip"] in ("up-left", "down-left"):
+            # Meet the incoming diagonal with the hilt on the defending
+            # shoulder and the blade angled forward across the cut.
+            e["guard_stance"] = "guard-high-right"
         e["guard_ready"] = now + 28
         return
     if ranged and dist <= (13. if e["style"] == 4 else 10.) and (not nav or nav.clear(e, p)):

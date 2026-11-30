@@ -938,7 +938,9 @@ def rules(kernel):
     assert "guard_stance" not in duelist
     pursue({"clock": 15}, duelist, [striker])
     assert duelist["clip"] in CUTS
-    for cut, stance in (("cut-right", "guard-low-right"), ("overhead", "guard")):
+    for cut, stance in (("cut-right", "guard-low-right"), ("up-left", "guard-high-right"),
+                        ("down-left", "guard-high-right"), ("up-right", "guard"),
+                        ("down-right", "guard"), ("overhead", "guard")):
         striker["clip"] = cut
         duelist = actor(3, 0., 0., 0)
         pursue({"clock": 10}, duelist, [striker])

@@ -14,6 +14,7 @@ ACTIONS = {
     "guard": "BOTH_P1_S1_T_",
     "guard-low-left": "BOTH_P1_S1_BL",
     "guard-low-right": "BOTH_P1_S1_BR",
+    "guard-high-right": "BOTH_P1_S1_TR",
     "recover-cut-right": "BOTH_R1__R_S1",
     "recover-cut-left": "BOTH_R1__L_S1",
     "recover-up-right": "BOTH_R1_TR_S1",
