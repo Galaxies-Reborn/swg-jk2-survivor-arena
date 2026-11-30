@@ -89,8 +89,8 @@
         "aim": "appearance/animation/ewok_cbt_pistol_standing_aimed_idle.ans",
         "fire": "appearance/animation/ewok_cbt_pistol_standing_fire_3_front.ans",
         "down": "appearance/animation/ewok_rea_kneeling_to_incapacitated.ans",
-        "sidestep-left": "appearance/animation/ewok_loc_walk.ans",
-        "sidestep-right": "appearance/animation/ewok_loc_walk.ans"
+        "sidestep-left": "appearance/animation/ewok_cbt_pistol_run_ready_left.ans",
+        "sidestep-right": "appearance/animation/ewok_cbt_pistol_run_ready_right.ans"
       }
     },
     "jawa": {
@@ -117,7 +117,7 @@
         "down-left": "appearance/animation/jawa_cbt_sword_1h_attack_heavy.ans",
         "down-right": "appearance/animation/jawa_cbt_sword_1h_attack_heavy.ans",
         "overhead": "appearance/animation/jawa_cbt_sword_1h_attack_heavy.ans",
-        "stagger": "appearance/animation/jawa_rea_stand_combat_get_hit_light.ans",
+        "stagger": "appearance/animation/jawa_rea_stand_get_hit_heavy.ans",
         "wall-recoil-left": "appearance/animation/jawa_rea_stand_combat_get_hit_light.ans",
         "blocked-left": "appearance/animation/jawa_rea_stand_combat_get_hit_light.ans",
         "wall-recoil-right": "appearance/animation/jawa_rea_stand_combat_get_hit_light.ans",
@@ -152,8 +152,8 @@
         "aim": "appearance/animation/jawa_cbt_pistol_standing_aimed_idle.ans",
         "fire": "appearance/animation/jawa_cbt_pistol_standing_fire_3_front.ans",
         "down": "appearance/animation/jawa_rea_kneeling_to_incapaciated.ans",
-        "sidestep-left": "appearance/animation/jawa_loc_walk.ans",
-        "sidestep-right": "appearance/animation/jawa_loc_walk.ans"
+        "sidestep-left": "appearance/animation/jawa_cbt_pistol_run_ready_left.ans",
+        "sidestep-right": "appearance/animation/jawa_cbt_pistol_run_ready_right.ans"
       }
     }
   },
