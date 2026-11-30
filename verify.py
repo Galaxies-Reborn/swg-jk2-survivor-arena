@@ -988,6 +988,14 @@ def rules(kernel):
         melee(striker, [guard], 10)
         blocked = "blocked-" + side
         assert striker["rebound_pose"] == blocked and striker["duration"] == 7
+        held_side = -1 if side == "left" else 1
+        follow = "cut-left" if held_side < 0 else "cut-right"
+        recovering = json.loads(json.dumps(striker))
+        for age in range(8):
+            controls(dict(duel, clock=11 + age), recovering,
+                     dict(epoch=0, inputs=[dict(tap, side=held_side)]), k)
+        assert recovering["clip"] == "ready-" + follow, (side, recovering["clip"])
+        assert recovering["ready_origin"] == {"top": 0, "right": 2, "left": 6}[side]
         assert blocked in pack["sounds"] and blocked not in pack["contact_clips"]
         assert guard["health"] == 100 and guard["riposte_until"] == 17
         for tick in (10, 11, 12):

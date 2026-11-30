@@ -72,6 +72,7 @@ RETURN_CUT = dict(
 QUADRANTS = dict(
     zip(CUTS, ((0, 4), (7, 3), (5, 1), (6, 2), (1, 5), (3, 7), (2, 6), (4, 4)))
 )
+CONTACT_SECTORS = {"top": 0, "right": 2, "left": 6}
 
 
 def sector_delta(origin, target):
@@ -890,7 +891,7 @@ def melee(p, enemies, now, nav=None, paths=None):
                         side = contact_side(pose, contact[0], contact[2])
                         start(fighter, "stagger", 4, now)
                         fighter["rebound_pose"] = role + "-" + side
-                        fighter["rebound_sector"] = {"top": 0, "right": 2, "left": 6}[side]
+                        fighter["rebound_sector"] = CONTACT_SECTORS[side]
                         fighter["follow_until"] = -1
                     e["clash"] = [now, *contact]
                     e["contact_kind"] = "clash"
@@ -918,7 +919,9 @@ def melee(p, enemies, now, nav=None, paths=None):
                     _, x, _, z = e["clash"]
                     timed_parry(e, now, x, z, defender)
                     start(p, "stagger", 7, now)
-                    p["rebound_pose"] = "blocked-" + contact_side(attacker, x, z)
+                    side = contact_side(attacker, x, z)
+                    p["rebound_pose"] = "blocked-" + side
+                    p["rebound_sector"] = CONTACT_SECTORS[side]
                     p["follow_until"] = -1
                     push(p, e, 0.20, nav)
                     return
@@ -947,7 +950,7 @@ def melee(p, enemies, now, nav=None, paths=None):
             # stops the cut and knocks the wrist back before the next input.
             glancing = incidence < 0.45
             start(p, "stagger", 3 if glancing else 5, now)
-            p["rebound_sector"] = {"top": 0, "right": 2, "left": 6}[side]
+            p["rebound_sector"] = CONTACT_SECTORS[side]
             if glancing:
                 p["rebound_pose"] = "recover-" + {"top": "overhead", "right": "cut-right", "left": "cut-left"}[side]
             else:
