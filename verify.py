@@ -645,12 +645,27 @@ def rules(kernel):
                             assert fighter["clip"] == RETURN_CUT[opening]
                             assert fighter.get("stride_swing") == "return"
                             if side < 0 and forward > 0:
-                                assert fighter.get("diagonal_right_return")
+                                assert fighter.get("low_redirect")
                                 probe = dict(fighter, age=2, x=0., z=0., yaw=0., pitch=0.)
                                 _, tip = blade(probe, 0.92)  # Start of the 0.24 phase window.
                                 assert 0.47 < tip[0] < 0.50 and tip[2] > 1.45
-                                start_action(probe, "stagger", 4, tick)
-                                assert "diagonal_right_return" not in probe
+                                legacy = probe.copy()
+                                legacy["diagonal_right_return"] = legacy.pop("low_redirect")
+                                assert blade(legacy, 0.92)[1] == tip
+                                start_action(legacy, "stagger", 4, tick)
+                                assert "diagonal_right_return" not in legacy
+                            if side > 0 and forward > 0:
+                                probe = dict(fighter, age=3, x=0., z=0., yaw=0., pitch=0.)
+                                hilt, tip = blade(probe, 0.28)
+                                assert math.isclose(tip[0], -1.05)
+                                direct = dict(probe, low_redirect=False)
+                                direct_hilt, direct_tip = blade(direct, 0.28)
+                                assert direct_hilt == hilt and direct_tip[0] < -1.4
+                                tilted = dict(probe, yaw=math.pi / 2, pitch=0.35)
+                                _, tilted_tip = blade(tilted, 0.28)
+                                assert math.isclose(tilted_tip[2], 1.05)
+                                probe["age"] = direct["age"] = 5
+                                assert blade(probe, 0.5) == blade(direct, 0.5)
                         else:
                             assert fighter["clip"] not in ("cut-left", "cut-right")
                             assert "stride_swing" not in fighter

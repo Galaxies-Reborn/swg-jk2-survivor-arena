@@ -86,7 +86,7 @@ def lateral_speed(p):
 
 def prepared_attack(p, clip, now):
     # A late reversal can briefly enter a preparation before turning back.
-    # Give that return the same volume as a reversal selected one tick earlier.
+    # Resolve the prepared guard only once the next strike commits.
     stride = None
     if (p.get("stride_swing") and clip in ("cut-left", "cut-right")
             and (p["side"] or abs(lateral_speed(p)) > 0.7)):
@@ -95,10 +95,10 @@ def prepared_attack(p, clip, now):
         elif clip == p.get("last_cut"):
             # Rewinding to the same side guard starts a new moving sweep.
             stride = "opening"
-    redirected = p.get("diagonal_right_return", False)
+    redirected = p.get("low_redirect", p.get("diagonal_right_return", False))
     attack(p, clip, 8, now, lead=1)
-    if redirected and stride == "return" and clip == "cut-right":
-        p["diagonal_right_return"] = True
+    if redirected and stride == "return":
+        p["low_redirect"] = True
     if stride:
         p["stride_swing"] = stride
 
@@ -111,10 +111,10 @@ def prepare_cut(p, origin, clip, now, steer_until=None):
         short_redirect = p["clip"].startswith("ready-") and distance <= 1
         ticks = math.ceil(distance / 2) + (0 if short_redirect else 1)
         stride = p.get("stride_swing")
-        redirected = p["clip"] == "ready-down-left" and clip == "cut-right"
+        redirected = (p["clip"], clip) in (("ready-down-left", "cut-right"), ("ready-down-right", "cut-left"))
         start(p, "ready-" + clip, ticks, now)
         if redirected:
-            p["diagonal_right_return"] = True
+            p["low_redirect"] = True
         # A diagonal preparation can still be steered back to a lateral cut.
         # Keep the outgoing stride until prepared_attack resolves the choice.
         if stride:
@@ -274,7 +274,8 @@ def actor(slot, x, z, style):
 def start(a, clip, ticks, now):
     a.pop("riposte_step", None)
     a.pop("stride_swing", None)
-    a.pop("diagonal_right_return", None)
+    a.pop("low_redirect", None)
+    a.pop("diagonal_right_return", None)  # Older worker checkpoints.
     a.pop("overlap_from_cut", None)
     a.pop("guard_press", None)
     if clip != "guard" or a.get("guard_lift_tick") != now - 1:
@@ -744,7 +745,7 @@ def blade(actor, frame_fraction):
         start_phase, end_phase, start_yaw, end_yaw = STRIDE_SWEEPS[stride][actor["clip"]]
         # Redirecting through the low diagonal brings the wrist forward
         # before the right return begins. The direct return starts wider.
-        if actor.get("diagonal_right_return"):
+        if actor["clip"] == "cut-right" and actor.get("low_redirect", actor.get("diagonal_right_return")):
             start_yaw, end_yaw = -0.32, 0.90
         top = bottom = 1.
     if not start_phase <= phase <= end_phase:
@@ -773,7 +774,14 @@ def blade(actor, frame_fraction):
         )
 
     if stride:
-        return point(0.48), point(1.55)
+        reach = 1.55
+        if actor["clip"] == "cut-left" and actor.get("low_redirect"):
+            # The retargeted backhand starts forward of the wide side guard.
+            # Bound only its outer reach, preserving the time it crosses center.
+            lateral = math.sin(actor["yaw"] - yaw) * math.cos(pitch)
+            if reach * lateral > 1.05:
+                reach = 1.05 / lateral
+        return point(0.48), point(reach)
     return point(0.18), point(1.65)
 
 
