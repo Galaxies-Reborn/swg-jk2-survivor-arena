@@ -73,6 +73,7 @@ QUADRANTS = dict(
     zip(CUTS, ((0, 4), (7, 3), (5, 1), (6, 2), (1, 5), (3, 7), (2, 6), (4, 4)))
 )
 CONTACT_SECTORS = {"top": 0, "right": 2, "left": 6}
+PARRY_RETURN = {"blocked-right": "cut-left", "blocked-left": "cut-right", "blocked-top": "overhead"}
 
 
 def sector_delta(origin, target):
@@ -554,11 +555,16 @@ def controls(s, p, seat, k):
             # returning. Use the published recovery clock, including on resume.
             follow_until = max(follow_until, recovery[1] + recovery[2] - 1)
         following = follow_until >= now and p.get("last_cut") in RETURN_CUT
-        if not (forward or side) and not following and release_axes is not None:
+        natural_return = RETURN_CUT[p["last_cut"]] if following else None
+        if current == "stagger":
+            # A timed block ends the previous swing. With attack held at
+            # neutral, start from the side on which the blade came to rest.
+            natural_return = PARRY_RETURN.get(p.get("rebound_pose"))
+        if not (forward or side) and natural_return is None and release_axes is not None:
             forward, side = release_axes
         requested = (
-            RETURN_CUT[p["last_cut"]]
-            if following and not (forward or side)
+            natural_return
+            if natural_return and not (forward or side)
             else directional_cut(k, p, s["enemies"], forward, side)
         )
     can_follow = current in CUTS and p["age"] >= math.ceil(p["duration"] * 0.72)

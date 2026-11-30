@@ -996,6 +996,11 @@ def rules(kernel):
                      dict(epoch=0, inputs=[dict(tap, side=held_side)]), k)
         assert recovering["clip"] == "ready-" + follow, (side, recovering["clip"])
         assert recovering["ready_origin"] == {"top": 0, "right": 2, "left": 6}[side]
+        recovering = json.loads(json.dumps(striker))
+        for age in range(8):
+            controls(dict(duel, clock=11 + age), recovering,
+                     dict(epoch=0, inputs=[dict(tap, side=held_side if age < 6 else 0)]), k)
+        assert recovering["clip"] == {"right": "cut-left", "left": "cut-right", "top": "overhead"}[side]
         assert blocked in pack["sounds"] and blocked not in pack["contact_clips"]
         assert guard["health"] == 100 and guard["riposte_until"] == 17
         for tick in (10, 11, 12):
