@@ -82,9 +82,10 @@ def staff_counters():
             assert turn <= math.radians(18) + 1e-8
             if tick <= 2:
                 assert turn == 0.
-            if 4 <= tick < 12:
-                assert raider["recovery_pose"] == ["staff-turn-left-180", 4, 8]
+            if 4 <= tick < 13:
+                assert raider["recovery_pose"] == ["staff-turn-left-180", 4, 9]
             if raider["clip"] == "overhead":
+                assert turn <= math.radians(6) + 1e-8
                 assert "recovery_pose" not in raider
                 assert math.isclose(abs(raider["yaw"]), math.pi)
                 break

@@ -1183,6 +1183,15 @@ def advance_duelist_cut(e, players, nav, paths):
 
 
 STAFF_RECOVERY_TURN = math.radians(18)  # per 50 ms simulation tick
+STAFF_LANDING_TURN = STAFF_RECOVERY_TURN / 3
+
+
+def recovery_turn_step(distance):
+    # When the foot lands, the final three 50 ms steps can cover up to
+    # 18, 12 and 6 degrees. Shorten each step for intermediate bearings.
+    return min(distance, STAFF_RECOVERY_TURN,
+               (distance + STAFF_RECOVERY_TURN) / 3,
+               (distance + STAFF_LANDING_TURN) / 2)
 
 
 def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
@@ -1211,13 +1220,14 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
         if e["clip"] != "stagger" or e["age"] >= 2:
             wanted = math.atan2(dx, dz)
             delta = math.remainder(wanted - e["yaw"], math.tau)
+            turn = recovery_turn_step(abs(delta))
+            aligned = abs(delta) <= turn + 1e-9
             pose = e.get("recovery_pose")
             if pose and pose[0].startswith("staff-turn-"):
-                if (delta > 0.) != ("-left-" in pose[0]) or abs(delta) <= STAFF_RECOVERY_TURN:
+                if (delta > 0.) != ("-left-" in pose[0]) or aligned:
                     del e["recovery_pose"]
-            turn = STAFF_RECOVERY_TURN
-            e["yaw"] = math.remainder(e["yaw"] + max(-turn, min(turn, delta)), math.tau)
-            if abs(delta) <= turn:
+            e["yaw"] = wanted if aligned else math.remainder(e["yaw"] + math.copysign(turn, delta), math.tau)
+            if aligned:
                 del e["recover_facing"]
     elif e["clip"] not in CUTS and e["clip"] not in ("staff-sweep", "aim", "fire"):
         e["yaw"] = math.atan2(dx, dz)
@@ -1268,10 +1278,11 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
         return
     if e.get("recover_facing"):
         remaining = math.remainder(math.atan2(dx, dz) - e["yaw"], math.tau)
-        if "recovery_pose" not in e and abs(remaining) >= math.radians(72):
+        if "recovery_pose" not in e and abs(remaining) >= math.radians(54) - 1e-9:
             side = "left" if remaining > 0. else "right"
             arc = 180 if abs(remaining) > math.radians(120) else 90
-            ticks = math.ceil(abs(remaining) / STAFF_RECOVERY_TURN)
+            # Above 36 degrees, braking adds one tick to constant-speed travel.
+            ticks = 1 + math.ceil(abs(remaining) / STAFF_RECOVERY_TURN - 1e-9)
             e["recovery_pose"] = [f"staff-turn-{side}-{arc}", now, ticks]
         return
     # Decide once the previous action has finished. On its final tick a

@@ -341,8 +341,8 @@
     "jump-run": [[0,0],[0.17,0.1111],[0.52,0.5278],[1,1]]
   },
   "clip_ranges": {
-    "staff-turn-left-90": [0.37, 0.80],
-    "staff-turn-right-90": [0.31, 0.74],
+    "staff-turn-left-90": [0.685714286, 1],
+    "staff-turn-right-90": [0.628571429, 1],
     "staff-turn-left-180": [0.35, 0.78],
     "staff-turn-right-180": [0.325, 0.825],
     "recover-cut-right": [0.82, 1],
