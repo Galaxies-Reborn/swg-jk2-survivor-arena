@@ -30,6 +30,8 @@ from engine.arena import (
     melee,
     projectiles,
     pursue,
+    push,
+    advance_saber_recoil,
     spawn_wave,
     start as start_action,
     step,
@@ -345,6 +347,23 @@ def simultaneous_cuts(k):
 def rules(kernel):
     crossfire()
     staff_counters()
+    # Two hits in one tick push toward a wall and along it. A checkpoint
+    # between the hit and the recovery steps must preserve both impulses.
+    class Wall:
+        def slide(self, fighter, dx, dz):
+            fighter["x"] = min(.05, fighter["x"] + dx)
+            fighter["z"] += dz
+    wall = Wall()
+    raider = actor(3, 0., 0., 2)
+    for attacker in (actor(1, -1., 0., 0), actor(2, .036, -1., 0)):
+        push(raider, attacker, .18, wall, raider_hit_tick=5)
+    for tick_number, displacement in ((5, .036), (6, .1224), (7, .18)):
+        raider = json.loads(json.dumps(raider))
+        advance_saber_recoil(raider, tick_number, wall)
+        assert math.isclose(raider["x"], min(.05, displacement))
+        assert math.isclose(raider["z"], displacement)
+    assert "saber_recoil" not in raider
+
     for clip, sign in (("cut-left", 1), ("cut-right", -1)):
         fighter = actor(1, 0, 0, 0)
         fighter.update(clip=clip, duration=8)
@@ -1471,7 +1490,7 @@ def verify_backhand_finish(worker, a, b, kernel):
     target = actor(3, 1.63 * math.sin(1.35), 1.63 * math.cos(1.35), 2)
     start_action(target, "stagger", 12, 0)
     state.update(players={"1": fighter}, enemies=[target], phase="fighting", wave=1)
-    for tick in range(1, 7):
+    for tick in range(1, 8):
         a.send("attack")
         b.send()
         job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
@@ -1481,12 +1500,15 @@ def verify_backhand_finish(worker, a, b, kernel):
         worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
         for observer in (a, b):
             rows = {r["slot"]: r for r in observer.rows()}
-            assert rows[1]["clip"] == ("cut-right" if tick == 6 else "cut-left")
+            assert rows[1]["clip"] == ("cut-right" if tick >= 6 else "cut-left")
             assert rows[3]["health"] == (68 if tick >= 5 else 100), (tick, rows[3])
+            displacement = math.hypot(rows[3]["x"] - 1.63 * math.sin(1.35), rows[3]["z"] - 1.63 * math.cos(1.35))
+            expected = {5: .036, 6: .1224, 7: .18}.get(tick, 0.)
+            assert math.isclose(displacement, expected, abs_tol=1e-5), (tick, displacement)
             if tick == 5:
                 x, _, z = rows[3]["contact_point"]
                 assert math.isclose(math.hypot(x - 1.63 * math.sin(1.35), z - 1.63 * math.cos(1.35)), 0.45, abs_tol=1e-5)
-    print("PASS both seats see the backhand hit at the outside edge before the next cut starts")
+    print("PASS both seats see the backhand hit at the outside edge and three successive recoil positions")
 
 
 def verify_pitched_return(worker, a, b, kernel):
@@ -1905,6 +1927,12 @@ def verify_staff_publication(worker, a, b, kernel):
 
 
 def verify_contact_publication(worker, a, b, kernel):
+    def next_job():
+        a.send()
+        b.send()
+        job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+        return job, [seat["seq"] for seat in sorted(job["seats"], key=lambda row: row["slot"])]
+
     # Resolve a real blade clash before stepping the normal scene publisher.
     state = fresh()
     state["clock"] = 9
@@ -1918,15 +1946,15 @@ def verify_contact_publication(worker, a, b, kernel):
     state.update(phase="fighting", bolts=[dict(pos=[3., 1.4, 0.], dir=[1., 0., 0.], damage=14, life=15)])
     for age in (1, 2, 5):
         state["clock"] = tick + age - 1
-        job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+        job, acks = next_job()
         state, frame = step(state, job["seats"], kernel)
         time.sleep(0.05)
         if age == 1:
             invalid = dict(frame, contacts=[dict(frame["contacts"][0], slot=32)])
             denied(lambda: worker.call("commit_frame", [
-                job["revision"], [0, 0], json.dumps(state), json.dumps(invalid)
+                job["revision"], acks, json.dumps(state), json.dumps(invalid)
             ]))
-        worker.call("commit_frame", [job["revision"], [0, 0], json.dumps(state), json.dumps(frame)])
+        worker.call("commit_frame", [job["revision"], acks, json.dumps(state), json.dumps(frame)])
         for seat in (a, b):
             rows = seat.rows()
             owner = next(r for r in rows if r["mine"])
@@ -1962,10 +1990,10 @@ def verify_contact_publication(worker, a, b, kernel):
         elif not source:
             target = state["enemies"][0]
             target.update(clash=[state["clock"], 0., 1., 1.], contact_kind="hit")
-        job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+        job, acks = next_job()
         state, frame = step(state, job["seats"], kernel)
         time.sleep(0.05)
-        worker.call("commit_frame", [job["revision"], [0, 0], json.dumps(state), json.dumps(frame)])
+        worker.call("commit_frame", [job["revision"], acks, json.dumps(state), json.dumps(frame)])
         for seat in (a, b):
             rows = seat.client.rows("action_contact_scene")
             assert next(r for r in rows if r["slot"] == 3)["saber_source"] == source
@@ -1980,10 +2008,10 @@ def verify_contact_publication(worker, a, b, kernel):
         assert target["health"] == 100 and target["contact_kind"] == "saber-guard"
         assert (striker["clip"] == "stagger") == (guard_age == 2)
         state["enemies"] = [target]
-        job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+        job, acks = next_job()
         state, frame = step(state, job["seats"], kernel)
         time.sleep(0.05)
-        worker.call("commit_frame", [job["revision"], [0, 0], json.dumps(state), json.dumps(frame)])
+        worker.call("commit_frame", [job["revision"], acks, json.dumps(state), json.dumps(frame)])
         for seat in (a, b):
             rows = seat.client.rows("action_contact_scene")
             assert next(r for r in rows if r["slot"] == 3)["saber_source"] == striker["slot"]
@@ -2002,10 +2030,10 @@ def verify_contact_publication(worker, a, b, kernel):
         for age in range(1, 9):
             if age == 3 and dodge:
                 state["players"]["2"]["x"] = 1.9
-            job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+            job, acks = next_job()
             state, frame = step(state, job["seats"], kernel)
             time.sleep(0.05)
-            worker.call("commit_frame", [job["revision"], [0, 0], json.dumps(state), json.dumps(frame)])
+            worker.call("commit_frame", [job["revision"], acks, json.dumps(state), json.dumps(frame)])
             if age == 3:
                 state = json.loads(json.loads(worker.rows("simulation_work")[0]["snapshot"])["state"])
             for seat in (a, b):
@@ -2016,10 +2044,10 @@ def verify_contact_publication(worker, a, b, kernel):
                     assert abs(actors[3]["z"] - 0.45) < 1e-5 and abs(actors[3]["x"]) < 1e-5
                     assert actors[1]["health"] == 100 and actors[2]["health"] == (100 if dodge else 88)
     print("PASS both seats see the committed riposte step, its original target and a lateral evade", flush=True)
-    job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+    job, acks = next_job()
     state, frame = step(fresh(), job["seats"], kernel)
     time.sleep(0.05)
-    worker.call("commit_frame", [job["revision"], [0, 0], json.dumps(state), json.dumps(frame)])
+    worker.call("commit_frame", [job["revision"], acks, json.dumps(state), json.dumps(frame)])
     print("PASS two players receive the resolved blade crossing and its expiry", flush=True)
 
 

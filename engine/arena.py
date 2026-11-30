@@ -716,14 +716,39 @@ def faces(actor, target):
     ) >= 0.3 * math.hypot(dx, dz)
 
 
-def push(actor, attacker, amount, nav):
+def move_recoil(actor, dx, dz, nav):
+    if nav:
+        nav.slide(actor, dx, dz)
+    else:
+        actor["x"] += dx
+        actor["z"] += dz
+
+
+def push(actor, attacker, amount, nav, *, raider_hit_tick=None):
     dx, dz = actor["x"] - attacker["x"], actor["z"] - attacker["z"]
     scale = amount / max(0.01, math.hypot(dx, dz))
-    if nav:
-        nav.slide(actor, dx * scale, dz * scale)
+    dx, dz = dx * scale, dz * scale
+    if raider_hit_tick is not None:
+        # Keep the raider near the cutting edge while the flinch begins.
+        # Store each impulse so simultaneous co-op blows keep their own direction.
+        actor.setdefault("saber_recoil", []).append([raider_hit_tick, dx, dz])
+        dx, dz = 0.20 * dx, 0.20 * dz
+    move_recoil(actor, dx, dz, nav)
+
+
+def advance_saber_recoil(actor, now, nav):
+    remaining = []
+    for tick, dx, dz in actor["saber_recoil"]:
+        age = now - tick
+        if age in (1, 2):
+            amount = 0.48 if age == 1 else 0.32
+            move_recoil(actor, dx * amount, dz * amount, nav)
+        if age < 2:
+            remaining.append([tick, dx, dz])
+    if remaining:
+        actor["saber_recoil"] = remaining
     else:
-        actor["x"] += dx * scale
-        actor["z"] += dz * scale
+        del actor["saber_recoil"]
 
 
 def blade(actor, frame_fraction):
@@ -999,7 +1024,8 @@ def melee(p, enemies, now, nav=None, paths=None):
             if e["health"]:
                 start(e, "stagger", 4, now)
                 e["follow_until"] = -1
-            push(e, p, 0.18, nav)
+            recoil_tick = now if e["style"] == 2 and e["health"] else None
+            push(e, p, 0.18, nav, raider_hit_tick=recoil_tick)
         if wall:
             point, incidence = wall
             side = contact_side(attacker, point[0], point[2])
@@ -1249,6 +1275,8 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
     if not e["health"] or not players:
         return
     now = s["clock"]
+    if e.get("saber_recoil"):
+        advance_saber_recoil(e, now, nav)
     p = min(players, key=lambda a: (distance(e, a), a["slot"]))
     parry = e.get("parry_pose")
     if (e["clip"] == "guard" and parry and e.get("riposte_until", -1) >= now
@@ -1488,7 +1516,8 @@ def step(state, seats, k):
     remaining = len(enemies) + len(s.get("arrivals", []))
     caption = f"Wave {wave}  |  Sector {sector + 1}: {ENCOUNTERS[encounter]}  |  Score {s['score']}"
     if s["phase"] == "fighting":
-        caption += f"  |  {remaining} hostiles left"
+        noun = "hostile" if remaining == 1 else "hostiles"
+        caption += f"  |  {remaining} {noun} left"
         if ENCOUNTERS[encounter] == "Hunter ambush" and any(e["style"] == 4 for e in enemies):
             caption += "  |  Dodge both sharpshooter bolts"
         if ENCOUNTERS[encounter] == "Pincer raid" and s.get("arrivals"):
