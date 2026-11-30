@@ -1155,7 +1155,17 @@ def staff_opening(enemies, target_slot, impact):
     return True
 
 
-def pursue(s, e, players, nav=None, paths=None):
+def advance_duelist_cut(e, players, nav, paths):
+    e["age"] += 1
+    stride = e.get("riposte_step", 0.)
+    if stride and 1 <= e["age"] <= 3:
+        before = movement_sample(e)
+        advance = stride * (0.25, 0.5, 0.25)[e["age"] - 1]
+        advance_melee(e, players, nav, advance, math.sin(e["yaw"]), math.cos(e["yaw"]))
+        paths[e["slot"]] = [before, movement_sample(e)]
+
+
+def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
     if not e["health"] or not players:
         return
     now = s["clock"]
@@ -1175,15 +1185,15 @@ def pursue(s, e, players, nav=None, paths=None):
     # Commit the facing at the beginning of a cut so its telegraph can be dodged.
     if e["clip"] not in CUTS and e["clip"] not in ("staff-sweep", "aim", "fire"):
         e["yaw"] = math.atan2(dx, dz)
-    e["age"] += 1
+    if e["style"] == 0 and e["clip"] in CUTS:
+        if advanced_cut != e["serial"]:
+            if paths is None:
+                paths = {}
+            advance_duelist_cut(e, players, nav, paths)
+    else:
+        e["age"] += 1
     if e["style"] == 0:
         if e["clip"] in CUTS:
-            stride = e.get("riposte_step", 0.)
-            if stride and 1 <= e["age"] <= 3:
-                before = movement_sample(e)
-                advance = stride * (0.25, 0.5, 0.25)[e["age"] - 1]
-                advance_melee(e, players, nav, advance, math.sin(e["yaw"]), math.cos(e["yaw"]))
-                paths = {**(paths or {}), e["slot"]: [before, movement_sample(e)]}
             melee(e, players, now, nav, paths)
         # Give the duelist two published ticks to show the knockaway before
         # starting its automatic counter. Player ripostes remain input-driven.
@@ -1328,6 +1338,16 @@ def step(state, seats, k):
             interval = {"Pincer raid": 24, "Imperial assault": 8}.get(encounter, 12)
             s["next_arrival"] = s["clock"] + interval
         before = sum(e["health"] > 0 for e in s["enemies"])
+        # Both weapons must cover the same tick when either fighter checks
+        # for a crossing. Include the duelist's committed step in that sweep.
+        live_players = [p for p in active if p["health"]]
+        advanced_cuts = {}
+        for e in s["enemies"]:
+            if live_players and e["health"] and e["style"] == 0 and e["clip"] in CUTS:
+                if k.navigation:
+                    k.navigation.recover_floor(e)
+                advance_duelist_cut(e, live_players, k.navigation, paths)
+                advanced_cuts[e["slot"]] = e["serial"]
         for p in active:
             if p["health"]:
                 melee(p, s["enemies"], s["clock"], k.navigation, paths)
@@ -1335,7 +1355,8 @@ def step(state, seats, k):
         for e in s["enemies"]:
             if k.navigation:
                 k.navigation.recover_floor(e)
-            pursue(s, e, [p for p in active if p["health"]], k.navigation, paths)
+            pursue(s, e, [p for p in active if p["health"]], k.navigation, paths,
+                   advanced_cuts.get(e["slot"]))
         remaining = sum(e["health"] > 0 for e in s["enemies"])
         s["score"] += 100 * (before - remaining)
         if not any(p["health"] for p in active):

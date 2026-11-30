@@ -270,6 +270,32 @@ def wall_reactions(kernel):
     print("PASS wall scrape, square stop, occlusion and buffered directional recovery")
 
 
+def simultaneous_cuts(k):
+    for enemy_age, should_clash in ((4, True), (5, False)):
+        player = actor(1, 0., 0., 0)
+        player.update(clip="cut-right", serial=10, age=2, duration=10)
+        enemy = actor(3, 0.2, 2.18, 0)
+        enemy.update(clip="cut-left", serial=11, age=enemy_age, duration=13, yaw=math.pi)
+        state = fresh()
+        state.update(clock=20, phase="fighting", wave=1, players={"1": player}, enemies=[enemy])
+        _, frame = step(state, [dict(slot=1, epoch=0, inputs=[])], k)
+        clips = {row["clip"] for row in frame["actors"]}
+        if should_clash:
+            assert enemy.get("contact_kind") == "clash" and enemy["clash_source"] == 1
+            assert any(clip.startswith("rebound-") for clip in clips)
+        else:
+            assert clips == {"cut-right", "cut-left"} and not frame["contacts"]
+            assert (player["age"], enemy["age"]) == (3, 6)
+
+    player = actor(1, 0., 0., 0)
+    enemy = actor(3, 0., 3., 0)
+    enemy.update(clip="down-left", serial=10, age=1, duration=9, yaw=math.pi, riposte_step=0.45)
+    state = fresh()
+    state.update(clock=11, phase="fighting", wave=1, players={"1": player}, enemies=[enemy])
+    step(state, [dict(slot=1, epoch=0, inputs=[])], k)
+    assert enemy["age"] == 2 and math.isclose(enemy["z"], 3. - 0.45 * 0.5)
+
+
 def rules(kernel):
     crossfire()
     staff_counters()
@@ -360,6 +386,7 @@ def rules(kernel):
         assert math.isclose(trace[5], 0.42)
         assert all(e["health"] == (86 if e["z"] == 0.80 else 100) for e in state["enemies"])
     k = Kernel(kernel)
+    simultaneous_cuts(k)
     wall_reactions(k)
     v = actor(1, 0, 0, 0)
     k.move(v, 1, 1)
