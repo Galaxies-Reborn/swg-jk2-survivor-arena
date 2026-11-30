@@ -621,6 +621,36 @@ def rules(kernel):
             )
     print("PASS guard lift carries its pose across confirmation and yields to a late hit")
 
+    # A diagonal input during a moving cut may be replaced by a reverse
+    # strafe before the prepared swing commits. Only the final cut deals damage.
+    for side in (-1, 1):
+        for forward in (-1, 1):
+            for redirect in (False, True):
+                state = fresh()
+                fighter = actor(1, 0., 0., 0)
+                opening = "cut-left" if side < 0 else "cut-right"
+                for tick in range(1, 19):
+                    state["clock"] = tick
+                    reverse = redirect and tick >= 12
+                    command = dict(tap, button="attack" if tick > 3 else "",
+                                   side=-side if reverse else side,
+                                   forward=forward if tick >= 10 and not reverse else 0)
+                    controls(state, fighter, dict(epoch=0, inputs=[command]), k)
+                    if tick == 11:
+                        assert fighter["clip"].startswith("ready-")
+                        assert blade(fighter, 1.) is None
+                        fighter = json.loads(json.dumps(fighter))
+                    if tick > 11 and fighter["clip"] in CUTS:
+                        if redirect:
+                            assert fighter["clip"] == RETURN_CUT[opening]
+                            assert fighter.get("stride_swing") == "return"
+                        else:
+                            assert fighter["clip"] not in ("cut-left", "cut-right")
+                            assert "stride_swing" not in fighter
+                        break
+                else:
+                    raise AssertionError("Prepared diagonal or return failed to commit")
+
     # Reverse during a committed preparation using movement alone. The current
     # strike stays immutable and the redirected preparation survives a reload.
     state = fresh()

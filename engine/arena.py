@@ -109,7 +109,9 @@ def prepare_cut(p, origin, clip, now, steer_until=None):
         ticks = math.ceil(distance / 2) + (0 if short_redirect else 1)
         stride = p.get("stride_swing")
         start(p, "ready-" + clip, ticks, now)
-        if stride and clip in ("cut-left", "cut-right"):
+        # A diagonal preparation can still be steered back to a lateral cut.
+        # Keep the outgoing stride until prepared_attack resolves the choice.
+        if stride:
             p["stride_swing"] = stride
         # Sample steering through the original preparation's closing tick.
         # Redirecting the wrist keeps that deadline, even on a longer arc.
