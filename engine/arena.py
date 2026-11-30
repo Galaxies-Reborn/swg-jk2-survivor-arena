@@ -866,12 +866,23 @@ def timed_parry(defender, now, x, z, contact_pose=None):
     defender["riposte_until"] = now + 7
 
 
+# Upright melee radius, crown height, and rifle aim height in metres.
+# Preset identity comes from the realm's selected costume for this seat.
+SHORT_HIT_VOLUMES = {"jawa": (0.30, 1.05, 0.66), "ewok": (0.40, 1.35, 0.83)}
+HUMANOID_HIT_VOLUME = (0.45, 1.88, 1.05)
+
+
+def hit_volume(target):
+    return SHORT_HIT_VOLUMES.get(target.get("short_preset"), HUMANOID_HIT_VOLUME)
+
+
 def saber_body_contact(hilt, tip, target):
     """Intersect the finite blade with the sides and caps of the melee cylinder."""
     dx, dy, dz = tip[0] - hilt[0], tip[1] - hilt[1], tip[2] - hilt[2]
     x, z = target["x"] - hilt[0], target["z"] - hilt[2]
     y = hilt[1] - target["y"] - target.get("ground", 0.)
-    radius_sq = 0.45**2
+    radius, crown, _ = hit_volume(target)
+    radius_sq = radius * radius
     horizontal = dx * dx + dz * dz
     entry, leave = -math.inf, math.inf
     if horizontal:
@@ -885,9 +896,9 @@ def saber_body_contact(hilt, tip, target):
     elif x * x + z * z > radius_sq:
         return None
     if dy:
-        low, high = sorted(((0.1 - y) / dy, (1.88 - y) / dy))
+        low, high = sorted(((0.1 - y) / dy, (crown - y) / dy))
         entry, leave = max(entry, low), min(leave, high)
-    elif not 0.1 <= y <= 1.88:
+    elif not 0.1 <= y <= crown:
         return None
     if max(0., entry) > min(1., leave):
         return None
@@ -1013,6 +1024,9 @@ def bolt_body_entry(origin, direction, length, actor):
     dx, dy, dz = direction
     radius = 0.38
     low, high = 0.32, 1.45
+    if profile := SHORT_HIT_VOLUMES.get(actor.get("short_preset")):
+        radius = min(radius, profile[0])
+        low, high = radius, profile[1] - radius
     # Reject distant bodies before solving the cylinder and rounded caps.
     if (abs(x) > radius + abs(dx) * length or abs(z) > radius + abs(dz) * length
             or y < low - radius - abs(dy) * length or y > high + radius + abs(dy) * length):
@@ -1186,7 +1200,8 @@ def staff_attack(s, e, players, nav):
         if intercept:
             # The closest exposed target still gets the ordinary damage tick.
             return
-        p["clash"] = [now, x, foot + (0.7 if sweeping else 1.1), z]
+        body_height = hit_volume(p)[1] / HUMANOID_HIT_VOLUME[1]
+        p["clash"] = [now, x, foot + body_height * (0.7 if sweeping else 1.1), z]
         p["contact_kind"] = "hit"
         hurt(p, min(36, (24 if e["style"] == 3 else 13 if sweeping else 16) + s["wave"]), now)
         if p["health"]:
@@ -1342,7 +1357,7 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
         e["guard_ready"] = now + 28
         return
     if ranged and dist <= (13. if e["style"] == 4 else 10.) and (not nav or nav.clear(e, p)):
-        height = p.get("ground", 0.) + p["y"] + 1.05 - e.get("ground", 0.) - 1.42
+        height = p.get("ground", 0.) + p["y"] + hit_volume(p)[2] - e.get("ground", 0.) - 1.42
         length = max(0.01, math.hypot(dist, height))
         e["aim"] = [dx / length, height / length, dz / length]
         start(e, "aim", 15 if e["style"] == 4 else 11, now)
@@ -1414,6 +1429,7 @@ def step(state, seats, k):
         if k.navigation:
             k.navigation.recover_floor(p)
         p["short_rig"] = seat.get("short_rig", False)
+        p["short_preset"] = seat.get("short_preset")
         active.append(p)
         if s["phase"] != "defeat":
             path = controls(s, p, seat, k)

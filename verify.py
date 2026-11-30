@@ -495,6 +495,23 @@ def rules(kernel):
     ):
         assert math.isclose(saber_body_contact(hilt, tip, body)[1], hit_y)
     assert saber_body_contact((0.46, 0., 0.), (0.46, 2., 0.), body) is None
+    for preset, radius, crown, aim in (("jawa", .30, 1.05, .66), ("ewok", .40, 1.35, .83)):
+        body = actor(1, 0., 3., 0)
+        body.update(short_preset=preset, ground=.4, y=.25)
+        base = body["ground"] + body["y"]
+        for height, intersects in ((aim, True), (crown + .02, False)):
+            hilt = (0., base + height, 2.5)
+            tip = (0., base + height, 3.4)
+            assert (saber_body_contact(hilt, tip, body) is not None) == intersects
+            assert (bolt_body_entry(hilt, (0., 0., 1.), .9, body) is not None) == intersects
+        contact = saber_body_contact((0., base + aim, 3.), (.5, base + aim, 3.), body)
+        assert math.isclose(contact[0], radius)
+        assert math.isclose(bolt_body_entry((0., base + crown + .2, 3.), (0., -1., 0.), .9, body), .2)
+        rifle = actor(3, 0., 0., 1)
+        pursue(fresh(), rifle, [body])
+        _, dy, dz = rifle["aim"]
+        assert math.isclose(1.42 + 3. * dy / dz, base + aim)
+    print("PASS elevated Jawa and Ewok saber boundaries, projectile caps and committed rifle aim")
     neutral_attack = dict(release, button="attack")
     hint = pack["windups"]["0"]["attack"]["recovery"]
     assert hint["neutral"] == {"recover-" + clip: RETURN_CUT[clip] for clip in RECOVERY_TICKS}
@@ -2069,7 +2086,7 @@ def four_player_party(endpoint, wasm, kernel):
         def profile(name):
             return json.loads((profiles / (name + ".json")).read_bytes())
         seats = []
-        choices = ("jedi-male", "jedi-female", "stormtrooper", "jawa")
+        choices = ("jedi-male", "jedi-female", "ewok", "jawa")
         for i, choice in enumerate(choices, 1):
             credential = profile(f"player-{i}")
             Client(credential).call("select_character", [choice])
@@ -2092,6 +2109,24 @@ def four_player_party(endpoint, wasm, kernel):
             spawn_z = 0. if i < 2 else -1.1
             direction = 1 if i%2 else -1
             assert (own["z"] - spawn_z)*direction > .05, own
+        state = fresh()
+        state.update(wave=1, phase="fighting")
+        for height, expected_damage in ((1.55, (14, 14, 0, 0)), (1.18, (14, 14, 14, 0)), (.66, (14, 14, 14, 14))):
+            for seat in seats:
+                seat.send()
+            job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+            ordered = sorted(job["seats"], key=lambda seat: seat["slot"])
+            assert [seat["short_preset"] for seat in ordered] == [None, None, "ewok", "jawa"]
+            state["players"] = {str(slot): actor(slot, 3. * i, 0., 0) for i, slot in enumerate(slots)}
+            state["bolts"] = [dict(pos=[3. * i, height, -.55], dir=[0., 0., 1.], damage=14, life=4, hostile=True) for i in range(4)]
+            state["enemies"] = [actor(3, 12., 12., 2)]
+            state, frame = step(state, ordered, k)
+            time.sleep(.052)
+            worker.call("commit_frame", [job["revision"], [seat["seq"] for seat in ordered], json.dumps(state), json.dumps(frame)])
+            for seat in seats:
+                health = {row["slot"]:row["health"] for row in seat.rows()}
+                assert [health[slot] for slot in slots] == [100 - damage for damage in expected_damage], health
+        print("PASS four identities see height-dependent bolt hits for human, Ewok and Jawa targets")
         seats[-1].leave()
         assert seats[-1].rows() == [] and all(r["slot"] != 32 for r in seats[0].rows())
         print("PASS four independently controlled identities with replicated costumes, motion and leave")
