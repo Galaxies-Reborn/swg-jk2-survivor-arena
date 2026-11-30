@@ -1024,7 +1024,7 @@ def melee(p, enemies, now, nav=None, paths=None):
             if e["health"]:
                 start(e, "stagger", 4, now)
                 e["follow_until"] = -1
-            recoil_tick = now if e["style"] == 2 and e["health"] else None
+            recoil_tick = now if e["style"] == 2 else None
             push(e, p, 0.18, nav, raider_hit_tick=recoil_tick)
         if wall:
             point, incidence = wall
@@ -1507,8 +1507,9 @@ def step(state, seats, k):
         elif not remaining and not s.get("arrivals"):
             s.update(phase="intermission", wait=50, bolts=[])
             for p in s["players"].values():
+                if not p["health"]:
+                    start(p, "idle", 0, s["clock"])
                 p["health"] = min(100, p["health"] + 35)
-                start(p, "idle", 0, s["clock"])
     enemies = [e for e in s["enemies"] if e["health"]]
     upcoming = s["phase"] == "intermission"
     wave = s["wave"] + int(upcoming)
@@ -1536,6 +1537,8 @@ def step(state, seats, k):
         and e["clip"] == "down"
     ]
     for e in falling:
+        if e.get("saber_recoil"):
+            advance_saber_recoil(e, s["clock"], k.navigation)
         e["age"] = s["clock"] - e["serial"]
     bolt_trail_count = len(trails)
     contacts = []

@@ -1482,7 +1482,7 @@ def verify_bolt_graze(worker, a, b, kernel):
     print("PASS both seats see a grazing bolt end at body contact and a near miss continue")
 
 
-def verify_backhand_finish(worker, a, b, kernel):
+def verify_backhand_finish(worker, a, b, kernel, *, final_enemy=False):
     state = fresh()
     fighter = actor(1, 0., 0., 0)
     fighter["epoch"] = a.epoch
@@ -1490,6 +1490,12 @@ def verify_backhand_finish(worker, a, b, kernel):
     target = actor(3, 1.63 * math.sin(1.35), 1.63 * math.cos(1.35), 2)
     start_action(target, "stagger", 12, 0)
     state.update(players={"1": fighter}, enemies=[target], phase="fighting", wave=1)
+    if final_enemy:
+        target["health"] = 32
+        ally = actor(2, 3., 0., 0)
+        ally["health"] = 0
+        start_action(ally, "down", 16, 0)
+        state["players"]["2"] = ally
     for tick in range(1, 8):
         a.send("attack")
         b.send()
@@ -1501,14 +1507,23 @@ def verify_backhand_finish(worker, a, b, kernel):
         for observer in (a, b):
             rows = {r["slot"]: r for r in observer.rows()}
             assert rows[1]["clip"] == ("cut-right" if tick >= 6 else "cut-left")
-            assert rows[3]["health"] == (68 if tick >= 5 else 100), (tick, rows[3])
+            initial_health = 32 if final_enemy else 100
+            assert rows[3]["health"] == initial_health - (32 if tick >= 5 else 0)
+            if final_enemy and tick >= 5:
+                assert rows[3]["clip"] == "down" and rows[3]["elapsed_ms"] == (tick - 5) * 50
+                assert rows[2]["health"] == 35 and rows[2]["clip"] == "idle"
+                caption = next(row["caption"] for row in rows.values() if row["mine"])
+                assert "Score 100" in caption and "Next wave" in caption
             displacement = math.hypot(rows[3]["x"] - 1.63 * math.sin(1.35), rows[3]["z"] - 1.63 * math.cos(1.35))
             expected = {5: .036, 6: .1224, 7: .18}.get(tick, 0.)
             assert math.isclose(displacement, expected, abs_tol=1e-5), (tick, displacement)
             if tick == 5:
                 x, _, z = rows[3]["contact_point"]
                 assert math.isclose(math.hypot(x - 1.63 * math.sin(1.35), z - 1.63 * math.cos(1.35)), 0.45, abs_tol=1e-5)
-    print("PASS both seats see the backhand hit at the outside edge and three successive recoil positions")
+    if final_enemy:
+        print("PASS lethal backhand carries into the held return during wave clear, with replicated fall, score and revive")
+    else:
+        print("PASS both seats see the backhand hit at the outside edge and three successive recoil positions")
 
 
 def verify_pitched_return(worker, a, b, kernel):
@@ -2218,6 +2233,7 @@ def live(endpoint, wasm, kernel):
         verify_bolt_cover(worker, a, b, Kernel(kernel.resolve()))
         verify_bolt_graze(worker, a, b, Kernel(kernel.resolve()))
         verify_backhand_finish(worker, a, b, Kernel(kernel.resolve()))
+        verify_backhand_finish(worker, a, b, Kernel(kernel.resolve()), final_enemy=True)
         verify_pitched_return(worker, a, b, Kernel(kernel.resolve()))
         verify_strafe_pivot(worker, a, b, Kernel(kernel.resolve()))
         verify_moving_sweep(worker, a, b, Kernel(kernel.resolve()))
