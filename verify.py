@@ -476,6 +476,9 @@ def rules(kernel):
     for inputs, expected in (
         ([strafe, release, neutral_attack], "cut-right"),
         ([neutral_attack, strafe], "overhead"),
+        ([tap, dict(tap, side=-1)], "cut-left"),
+        ([dict(tap, side=-1), tap], "cut-right"),
+        ([tap, release, dict(tap, side=-1)], "cut-right"),
     ):
         swing = actor(1, 0, 0, 0)
         controls(fresh(), swing, dict(epoch=0, inputs=inputs), k)
@@ -1463,6 +1466,25 @@ def verify_guard_exit(worker, a, b, kernel):
 
 
 def verify_closing_redirect(worker, a, b, kernel):
+    # Both seats reverse their held attack before the worker publishes the
+    # opening. Check the remote pose as well as each seat's own pose.
+    state = fresh()
+    for tick in range(1, 9):
+        for seat, side in ((a, 1), (b, -1)):
+            if tick == 1:
+                seat.send("attack", side=-side)
+            seat.send("attack", side=side if tick < 6 else 0)
+        job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+        state, frame = step(state, job["seats"], kernel)
+        seq = [s["seq"] for s in sorted(job["seats"], key=lambda s: s["slot"])]
+        time.sleep(0.05)
+        worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+        expected = {1: "cut-right", 2: "cut-left"} if tick < 8 else {1: "cut-left", 2: "cut-right"}
+        for observer in (a, b):
+            seen = {r["slot"]: r["clip"] for r in observer.rows() if r["slot"] in expected}
+            assert seen == expected, (tick, seen, expected)
+    print("PASS both seats see the latest held opening direction and its natural return")
+
     for side in (-1, 1):
         for forward, redirect_tick in ((-1, 10), (0, 10), (1, 10), (0, 11)):
             state = fresh()

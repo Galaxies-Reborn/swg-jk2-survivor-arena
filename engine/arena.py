@@ -396,6 +396,7 @@ def controls(s, p, seat, k):
     guard_attack = None
     taps = []
     cut_axes = None
+    opening_press_ended = False
     last_attack_axes = None
     release_axes = None
     follow_axes = None
@@ -403,6 +404,8 @@ def controls(s, p, seat, k):
     yaw_input = pitch_input = 0
     for i in seat["inputs"]:
         axes = (i["forward"], i["side"])
+        if cut_axes is not None and i["button"] != "attack":
+            opening_press_ended = True
         # Held attack at neutral requests the natural return. A plain
         # key-up still preserves the direction of a single buffered tap.
         if i["button"] == "attack" or (any(axes) and axes != (p["forward"], p["side"])):
@@ -429,10 +432,11 @@ def controls(s, p, seat, k):
             if i["button"] == "attack":
                 guard_attack = axes
                 last_attack_axes = axes
-                if cut_axes is None:
+                # Until the first press ends, steer the unpublished opening
+                # with its latest held sample. A second tap is a new command.
+                if not opening_press_ended:
                     cut_axes = axes
-                    if now - p.get("strafe_tick", -10) <= 2:
-                        release_axes = p["strafe_axes"]
+                    release_axes = p["strafe_axes"] if now - p.get("strafe_tick", -10) <= 2 else None
     yaw_delta = max(-1800, min(1800, yaw_input)) / 100
     pitch_delta = max(-1800, min(1800, pitch_input)) / 100
     p["yaw"] = math.remainder(p["yaw"] - math.radians(yaw_delta), math.tau)
