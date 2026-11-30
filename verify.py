@@ -718,6 +718,46 @@ def rules(kernel):
                 else:
                     raise AssertionError("Prepared diagonal or return failed to commit")
 
+    # A brief reverse attack arriving just after a diagonal commits belongs to
+    # the next link, including when primary is released before the buffer opens.
+    for side in (-1, 1):
+        for forward in (-1, 1):
+            state = fresh()
+            fighter = actor(1, 0., 0., 0)
+            diagonal = ("up-" if forward < 0 else "down-") + ("left" if side < 0 else "right")
+            returning = "cut-right" if side < 0 else "cut-left"
+            for tick in range(1, 21):
+                state["clock"] = tick
+                command = dict(tap, button="attack" if tick > 3 else "", side=side,
+                               forward=forward if tick >= 10 else 0)
+                controls(state, fighter, dict(epoch=0, inputs=[command]), k)
+                if fighter["clip"] == diagonal:
+                    break
+            assert fighter["clip"] == diagonal and fighter["age"] == 2
+            serial = fighter["serial"]
+            neutral = dict(tap, button="", side=0, forward=0)
+            for ignored in (dict(neutral, side=-side), dict(tap, side=side, forward=0)):
+                probe = json.loads(json.dumps(fighter))
+                controls(dict(state, clock=tick + 1), probe, dict(epoch=0, inputs=[ignored]), k)
+                assert probe["clip"] == diagonal and not probe.get("queued")
+            for offset in range(1, 17):
+                state["clock"] += 1
+                command = dict(tap, side=-side, forward=0) if offset == 1 else neutral
+                controls(state, fighter, dict(epoch=0, inputs=[command]), k)
+                if offset == 1:
+                    assert fighter["clip"] == diagonal and fighter["serial"] == serial
+                    assert fighter.get("queued") == "attack", (diagonal, fighter["age"])
+                    fighter = json.loads(json.dumps(fighter))
+                if fighter["clip"] == returning:
+                    break
+            assert fighter["clip"] == returning
+            serial = fighter["serial"]
+            for _ in range(14):
+                state["clock"] += 1
+                controls(state, fighter, dict(epoch=0, inputs=[neutral]), k)
+                assert fighter["serial"] == serial or fighter["clip"] in ("walk", "idle")
+    print("PASS brief post-commit strafe reversals link from all four diagonals after release and restore")
+
     # Reverse during a committed preparation using movement alone. The current
     # strike stays immutable and the redirected preparation survives a reload.
     state = fresh()

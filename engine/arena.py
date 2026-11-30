@@ -524,9 +524,16 @@ def controls(s, p, seat, k):
                 prepared_attack(p, dest, now)
             taps.clear()
         current = p["clip"]
+    # A prepared diagonal is already published when the last steering tick
+    # passes. Buffer a reverse-strike press for the next legal link even if
+    # primary comes up before the usual attack buffer opens.
+    early_reverse = p["duration"] == 8 and (
+        (current in ("up-left", "down-left") and last_attack_axes == (0, 1))
+        or (current in ("up-right", "down-right") and last_attack_axes == (0, -1))
+    )
     if (
         current in CUTS
-        and p["age"] >= math.ceil(p["duration"] * 0.35)
+        and (early_reverse or p["age"] >= math.ceil(p["duration"] * 0.35))
         and "attack" in taps
         and p.get("queued") in (None, "attack")
     ):
