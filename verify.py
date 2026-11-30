@@ -82,8 +82,8 @@ def staff_counters():
             assert turn <= math.radians(18) + 1e-8
             if tick <= 2:
                 assert turn == 0.
-            if 4 <= tick < 13:
-                assert raider["recovery_pose"] == ["staff-turn-left-180", 4, 9]
+            if 4 <= tick < 14:
+                assert raider["recovery_pose"] == ["staff-turn-left-180", 4, 10]
             if raider["clip"] == "overhead":
                 assert turn <= math.radians(6) + 1e-8
                 assert "recovery_pose" not in raider
@@ -103,7 +103,15 @@ def staff_counters():
     target.update(x=0., z=1.)
     state["clock"] += 1
     pursue(state, raider, [target])
-    assert "recovery_pose" not in raider
+    assert math.isclose(math.degrees(raider["recovery_turn_rate"]), -6.)
+    assert raider["recovery_pose"][0] == "staff-turn-right-90"
+    for expected_rate in (0., 6., 12., 6.):
+        state["clock"] += 1
+        before = raider["yaw"]
+        pursue(state, raider, [target])
+        actual = math.degrees(math.remainder(raider["yaw"] - before, math.tau))
+        assert math.isclose(actual, expected_rate, abs_tol=1e-7)
+    assert raider["clip"] == "overhead" and "recovery_pose" not in raider
     # Commit to the distant player, then have a second player enter the scene.
     for peer_x, peer_z, stop in (
         (0., -0.60, 1.15),

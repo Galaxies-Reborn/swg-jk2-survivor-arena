@@ -278,6 +278,7 @@ def start(a, clip, ticks, now):
     a.pop("ready_origin", None)
     a.pop("steer_until", None)
     if clip in ("stagger", "down"):
+        a.pop("recovery_turn_rate", None)
         if "lift_tick" in a or clip == "down":
             a.pop("takeoff", None)
             a.pop("jump_clip", None)
@@ -1220,15 +1221,19 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
         if e["clip"] != "stagger" or e["age"] >= 2:
             wanted = math.atan2(dx, dz)
             delta = math.remainder(wanted - e["yaw"], math.tau)
-            turn = recovery_turn_step(abs(delta))
-            aligned = abs(delta) <= turn + 1e-9
-            pose = e.get("recovery_pose")
-            if pose and pose[0].startswith("staff-turn-"):
-                if (delta > 0.) != ("-left-" in pose[0]) or aligned:
-                    del e["recovery_pose"]
-            e["yaw"] = wanted if aligned else math.remainder(e["yaw"] + math.copysign(turn, delta), math.tau)
+            desired = math.copysign(recovery_turn_step(abs(delta)), delta)
+            # Carry the planted turn through a co-op target switch before
+            # winding it back in the opposite direction.
+            previous = e.get("recovery_turn_rate", 0.)
+            turn = max(previous - STAFF_LANDING_TURN, min(previous + STAFF_LANDING_TURN, desired))
+            aligned = abs(delta - turn) < 1e-9 and abs(turn) <= STAFF_LANDING_TURN + 1e-9
+            e["yaw"] = wanted if aligned else math.remainder(e["yaw"] + turn, math.tau)
             if aligned:
                 del e["recover_facing"]
+                e.pop("recovery_pose", None)
+                e.pop("recovery_turn_rate", None)
+            else:
+                e["recovery_turn_rate"] = turn
     elif e["clip"] not in CUTS and e["clip"] not in ("staff-sweep", "aim", "fire"):
         e["yaw"] = math.atan2(dx, dz)
     if e["style"] == 0 and e["clip"] in CUTS:
@@ -1278,8 +1283,12 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
         return
     if e.get("recover_facing"):
         remaining = math.remainder(math.atan2(dx, dz) - e["yaw"], math.tau)
-        if "recovery_pose" not in e and abs(remaining) >= math.radians(54) - 1e-9:
-            side = "left" if remaining > 0. else "right"
+        rate = e.get("recovery_turn_rate", 0.)
+        side = "left" if remaining > 0. else "right"
+        pose = e.get("recovery_pose")
+        new_step = not pose or not pose[0].startswith(f"staff-turn-{side}-") or now >= pose[1] + pose[2]
+        if (new_step and rate * remaining > 0. and abs(rate) >= 2 * STAFF_LANDING_TURN - 1e-9
+                and abs(remaining) >= math.radians(54) - 1e-9):
             arc = 180 if abs(remaining) > math.radians(120) else 90
             # Above 36 degrees, braking adds one tick to constant-speed travel.
             ticks = 1 + math.ceil(abs(remaining) / STAFF_RECOVERY_TURN - 1e-9)
@@ -1500,9 +1509,12 @@ def step(state, seats, k):
         if a["clip"] in ("walk", "idle") and "recovery_pose" in a:
             clip, tick, duration = a["recovery_pose"]
             elapsed = s["clock"] - tick
-            if 0 <= elapsed < duration:
+            # Keep the landed foot pose while the raider brakes through a
+            # target change. The next step or attack takes over directly.
+            hold_landing = a.get("recover_facing") and clip.startswith("staff-turn-")
+            if elapsed >= 0 and (elapsed < duration or hold_landing):
                 view.update(
-                    clip=clip, serial=tick, elapsed_ms=elapsed * 50, duration_ms=duration * 50
+                    clip=clip, serial=tick, elapsed_ms=min(elapsed, duration) * 50, duration_ms=duration * 50
                 )
             else:
                 a.pop("recovery_pose")
