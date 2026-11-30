@@ -258,6 +258,7 @@ def actor(slot, x, z, style):
 
 
 def start(a, clip, ticks, now):
+    a.pop("riposte_step", None)
     a.pop("stride_swing", None)
     a.pop("overlap_from_cut", None)
     a.pop("guard_press", None)
@@ -1068,6 +1069,24 @@ def projectiles(s, nav=None, players=()):
     return trails
 
 
+def advance_melee(e, players, nav, advance, fx, fz):
+    for p in players:
+        dx, dz = p["x"] - e["x"], p["z"] - e["z"]
+        along = dx * fx + dz * fz
+        across = abs(dx * fz - dz * fx)
+        # The heavy axe reaches the defender before the two bodies meet.
+        # Keep the planted feet behind the descending head of the axe.
+        stop = 1.20 if e["style"] == 3 and e.get("staff_target") == p["slot"] and across <= 0.52 else 0.64
+        if along > 0 and across < stop:
+            clearance = along - math.sqrt(stop ** 2 - across ** 2)
+            advance = min(advance, max(0.0, clearance))
+    if nav:
+        nav.slide(e, fx * advance, fz * advance)
+    else:
+        e["x"] += fx * advance
+        e["z"] += fz * advance
+
+
 def staff_attack(s, e, players, nav):
     """Resolve a committed staff or axe attack in its original facing."""
     sweeping = e["clip"] == "staff-sweep"
@@ -1080,21 +1099,7 @@ def staff_attack(s, e, players, nav):
         advance = e.get("staff_stride", 0.22) * STAFF_LUNGE_TRAVEL[stride_frame]
         # Stop at the first capsule in the line of travel. Someone standing
         # beside or behind the raider should not freeze its forward footwork.
-        for p in players:
-            dx, dz = p["x"] - e["x"], p["z"] - e["z"]
-            along = dx * fx + dz * fz
-            across = abs(dx * fz - dz * fx)
-            # The heavy axe reaches the defender before the two bodies meet.
-            # Keep the planted feet behind the descending head of the axe.
-            stop = 1.20 if e["style"] == 3 and e.get("staff_target") == p["slot"] and across <= 0.52 else 0.64
-            if along > 0 and across < stop:
-                clearance = along - math.sqrt(stop ** 2 - across ** 2)
-                advance = min(advance, max(0.0, clearance))
-        if nav:
-            nav.slide(e, fx * advance, fz * advance)
-        else:
-            e["x"] += fx * advance
-            e["z"] += fz * advance
+        advance_melee(e, players, nav, advance, fx, fz)
     # The heavy overhead crosses an extended guard on its way down. Keep
     # testing the block until body contact so a late guard can still catch it.
     guard_lead = 1 if sweeping else 2 if e["style"] == 3 else 0
@@ -1154,6 +1159,16 @@ def pursue(s, e, players, nav=None, paths=None):
         return
     now = s["clock"]
     p = min(players, key=lambda a: (distance(e, a), a["slot"]))
+    parry = e.get("parry_pose")
+    if (e["clip"] == "guard" and parry and e.get("riposte_until", -1) >= now
+            and e.get("clash_source") and e.get("contact_kind") == "saber-guard"
+            and e.get("clash", [None])[0] == parry[0]):
+        # Another seat may have moved closer during the two-tick knockaway.
+        source = next((fighter for fighter in players if fighter["slot"] == e.get("clash_source")), None)
+        if source is None:
+            e["riposte_until"] = -1
+        else:
+            p = source
     dx, dz = p["x"] - e["x"], p["z"] - e["z"]
     dist = math.hypot(dx, dz)
     # Commit the facing at the beginning of a cut so its telegraph can be dodged.
@@ -1162,16 +1177,24 @@ def pursue(s, e, players, nav=None, paths=None):
     e["age"] += 1
     if e["style"] == 0:
         if e["clip"] in CUTS:
+            stride = e.get("riposte_step", 0.)
+            if stride and 1 <= e["age"] <= 3:
+                before = movement_sample(e)
+                advance = stride * (0.25, 0.5, 0.25)[e["age"] - 1]
+                advance_melee(e, players, nav, advance, math.sin(e["yaw"]), math.cos(e["yaw"]))
+                paths = {**(paths or {}), e["slot"]: [before, movement_sample(e)]}
             melee(e, players, now, nav, paths)
         # Give the duelist two published ticks to show the knockaway before
         # starting its automatic counter. Player ripostes remain input-driven.
-        parry = e.get("parry_pose")
         if (
             e.get("riposte_until", -1) >= now
             and e["clip"] == "guard"
             and (not parry or now - parry[0] >= 2)
         ):
             start(e, "cut-left", 9, now)
+            # Commit a short approaching step at windup. A later sidestep can
+            # evade the counter and a wall or another fighter can stop travel.
+            e["riposte_step"] = min(0.45, max(0., dist - 1.15))
             e["riposte_until"] = -1
     ranged = e["style"] in (1, 4)
     opening_shot = e["clip"] == "aim" and e["age"] >= e["duration"]

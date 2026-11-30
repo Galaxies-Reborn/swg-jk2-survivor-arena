@@ -249,6 +249,21 @@ def wall_reactions(kernel):
             controls(state, p, dict(epoch=0, inputs=[dict(forward=0, side=1, turn=0,
                      look=0, pitch=0, button="attack")]), kernel)
         assert p["clip"] == "ready-cut-right" and p["ready_origin"] == 0, p
+    # A committed counter-step cannot carry either the feet or the damage
+    # through the panel. The same swing can advance through the open side.
+    for x, blocked in ((0., True), (5.5, False)):
+        duelist = actor(3, x, 0., 0)
+        duelist.update(cell=1, clip="cut-left", duration=9, riposte_step=0.45)
+        target = actor(1, x, 2.15, 0)
+        target["cell"] = 1
+        for tick in range(1, 9):
+            pursue({"clock": tick, "enemies": [duelist]}, duelist, [target], nav)
+            if duelist["clip"] != "cut-left":
+                break
+        if blocked:
+            assert duelist["z"] < 0.45 and target["health"] == 100
+        else:
+            assert abs(duelist["z"] - 0.45) < 1e-5 and target["health"] == 88
     assert nav.blade_wall(1, (5.5,1,0), (5.5,1,1)) is None
     assert nav.blade_wall(1, (0,1,.8), (0,1,0)) is not None
     assert nav.blade_wall(1, (0,5,0), (0,5,1)) is None
@@ -1760,6 +1775,35 @@ def verify_contact_publication(worker, a, b, kernel):
         for seat in (a, b):
             rows = seat.client.rows("action_contact_scene")
             assert next(r for r in rows if r["slot"] == 3)["saber_source"] == striker["slot"]
+    # A closer bystander must not redirect the riposte during the knockaway.
+    # Commit the full counter through the realm, including a checkpoint reload.
+    for dodge in (False, True):
+        defender = actor(3, 0., 0., 0)
+        defender.update(clip="guard", age=2, duration=10)
+        striker = actor(2, 0., 1., 0)
+        striker.update(yaw=math.pi, clip="overhead", age=4, duration=10)
+        tick = state["clock"]
+        melee(striker, [defender], tick)
+        striker["z"] = 2.15
+        state["players"] = {"1": actor(1, 0., -0.8, 0), "2": striker}
+        state.update(enemies=[defender], phase="fighting", bolts=[], arrivals=[])
+        for age in range(1, 9):
+            if age == 3 and dodge:
+                state["players"]["2"]["x"] = 1.9
+            job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+            state, frame = step(state, job["seats"], kernel)
+            time.sleep(0.05)
+            worker.call("commit_frame", [job["revision"], [0, 0], json.dumps(state), json.dumps(frame)])
+            if age == 3:
+                state = json.loads(json.loads(worker.rows("simulation_work")[0]["snapshot"])["state"])
+            for seat in (a, b):
+                actors = {row["slot"]: row for row in seat.rows()}
+                if age == 2:
+                    assert actors[3]["clip"] == "cut-left" and abs(actors[3]["yaw"]) < 1e-5
+                if age == 8:
+                    assert abs(actors[3]["z"] - 0.45) < 1e-5 and abs(actors[3]["x"]) < 1e-5
+                    assert actors[1]["health"] == 100 and actors[2]["health"] == (100 if dodge else 88)
+    print("PASS both seats see the committed riposte step, its original target and a lateral evade", flush=True)
     job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
     state, frame = step(fresh(), job["seats"], kernel)
     time.sleep(0.05)
