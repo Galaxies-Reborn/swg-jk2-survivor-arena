@@ -27,6 +27,7 @@ from engine.arena import (
     actor,
     attack,
     fresh,
+    hurt,
     melee,
     projectiles,
     pursue,
@@ -344,6 +345,29 @@ def simultaneous_cuts(k):
     assert enemy["age"] == 2 and math.isclose(enemy["z"], 3. - 0.45 * 0.5)
 
 
+def damage_animation(k):
+    state = fresh()
+    seat = dict(slot=1, epoch=0, inputs=[])
+    state, _ = step(state, [seat], k)
+    p = state["players"]["1"]
+    hurt(p, 15, state["clock"], "staff-impact")
+    for age in range(1, 7):
+        state, frame = step(state, [seat], k)
+        row = frame["actors"][0]
+        assert p["clip"] == "idle" and p["health"] == 85
+        if age < 6:
+            assert (row["clip"], row["elapsed_ms"], row["duration_ms"]) == ("staff-impact", age * 50, 300)
+        else:
+            assert row["clip"] == "idle"
+    hurt(p, 85, state["clock"])
+    state["phase"] = "defeat"
+    for age in range(1, 36):
+        state, frame = step(state, [seat], k)
+        row = frame["actors"][0]
+        assert (row["clip"], row["elapsed_ms"], row["duration_ms"]) == ("down", min(age, 32) * 50, 1600)
+    print("PASS damage flinch releases independently of controls and defeat holds the completed fall")
+
+
 def rules(kernel):
     crossfire()
     staff_counters()
@@ -452,6 +476,7 @@ def rules(kernel):
         assert all(e["health"] == (86 if e["z"] == 0.80 else 100) for e in state["enemies"])
     k = Kernel(kernel)
     simultaneous_cuts(k)
+    damage_animation(k)
     wall_reactions(k)
     v = actor(1, 0, 0, 0)
     k.move(v, 1, 1)
@@ -1050,6 +1075,13 @@ def rules(kernel):
             if fighter["ground"] != top:
                 break
         assert abs(fighter["y"] + fighter["ground"] - top) < 1e-4
+        falling = fresh()
+        falling["players"]["1"] = fighter
+        _, snapshot = step(falling, [dict(slot=1, epoch=0, inputs=[])], k)
+        legs = snapshot["lower_poses"][0]
+        assert legs["clip"] == "jump" and legs["elapsed_ms"] >= JUMP_PREP * 50
+        assert snapshot["actors"][0]["elapsed_ms"] == legs["elapsed_ms"]
+        assert "takeoff" not in fighter
         shot = fresh()
         shot["bolts"] = [dict(pos=[cx, top + .32, cz], dir=[0., -1., 0.],
                               cell=cell, ground=ground, damage=10, life=10)]

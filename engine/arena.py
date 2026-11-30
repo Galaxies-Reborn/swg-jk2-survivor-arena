@@ -287,6 +287,8 @@ def start(a, clip, ticks, now):
     a.pop("guard_stance", None)
     a.pop("ready_origin", None)
     a.pop("steer_until", None)
+    if clip == "down":
+        a.pop("drop_pose", None)
     if clip in ("stagger", "down"):
         a.pop("recovery_turn_rate", None)
         if "lift_tick" in a or clip == "down":
@@ -369,10 +371,15 @@ def distance(a, b):
     return math.hypot(a["x"] - b["x"], a["z"] - b["z"])
 
 
-def hurt(target, amount, now):
+def hurt(target, amount, now, reaction="stagger"):
+    if amount <= 0 or not target["health"]:
+        return
     target["health"] = max(0, target["health"] - amount)
-    if not target["health"]:
-        start(target, "down", 32 if target["style"] in (2, 4) else 16, now)
+    if target["health"]:
+        target["damage_pose"] = (now, reaction)
+    else:
+        target.pop("damage_pose", None)
+        start(target, "down", 32, now)
 
 
 def shoot(s, p, k, charge):
@@ -470,6 +477,19 @@ def controls(s, p, seat, k):
         path = [movement_sample(p)] * 2
     p["y"] = max(0.0, p["y"] + DT * p["vy"])
     p["vy"] = p["vy"] - DT * 13.0 if p["y"] > 0 else 0.0
+    # Walking off a platform starts at the descending part of the jump.
+    # Keep this visual clock separate from takeoff, attacks and physics.
+    if "takeoff" in p or "lift_tick" in p:
+        p.pop("drop_pose", None)
+    elif p["y"] > 0.15 and p["vy"] < 0 and "drop_pose" not in p:
+        vy = p["vy"]
+        remaining = math.ceil((vy + math.sqrt(vy * vy + 26. * p["y"])) / (13. * DT))
+        contact = JUMP_PREP + JUMP_FLIGHT
+        p["drop_pose"] = (now, max(JUMP_PREP + JUMP_FLIGHT // 2, contact - remaining))
+    elif "drop_pose" in p:
+        tick, offset = p["drop_pose"]
+        if now - tick + offset >= JUMP_TICKS:
+            p.pop("drop_pose")
     if now >= p.get("lift_tick", math.inf):
         p.pop("lift_tick")
         p.update(vy=4.4, y=0.001)
@@ -1236,7 +1256,7 @@ def staff_attack(s, e, players, nav):
         body_height = hit_volume(p)[1] / HUMANOID_HIT_VOLUME[1]
         p["clash"] = [now, x, foot + body_height * (0.7 if sweeping else 1.1), z]
         p["contact_kind"] = "hit"
-        hurt(p, min(36, (24 if e["style"] == 3 else 13 if sweeping else 16) + s["wave"]), now)
+        hurt(p, min(36, (24 if e["style"] == 3 else 13 if sweeping else 16) + s["wave"]), now, "staff-impact")
         if p["health"]:
             start(p, "stagger", 3, now)
             p["rebound_pose"] = "staff-impact"
@@ -1616,6 +1636,13 @@ def step(state, seats, k):
                 elapsed_ms=min(s["clock"] - tick, duration) * 50,
                 duration_ms=duration * 50,
             )
+        if a["clip"] == "down":
+            view["elapsed_ms"] = min(max(0, s["clock"] - a["serial"]), a["duration"]) * 50
+        elif view["clip"] in ("idle", "walk", "stagger", "staff-impact") and "damage_pose" in a:
+            tick, reaction = a["damage_pose"]
+            age = s["clock"] - tick
+            if 0 <= age < 6 and (view["clip"] in ("idle", "walk") or view["serial"] == tick):
+                view.update(clip=reaction, serial=tick, elapsed_ms=age * 50, duration_ms=300)
         actors.append(view)
     lower_poses = [
         dict(slot=p["slot"], clip=p["jump_clip"], serial=p["takeoff"],
@@ -1623,5 +1650,15 @@ def step(state, seats, k):
         for p in active if p["health"] and "jump_clip" in p and "takeoff" in p
         and 0 <= s["clock"] - p["takeoff"] < JUMP_TICKS
     ]
+    for p in active:
+        if not p["health"] or "drop_pose" not in p or "takeoff" in p:
+            continue
+        tick, offset = p["drop_pose"]
+        age = min(JUMP_TICKS - 1, s["clock"] - tick + offset)
+        lower = dict(slot=p["slot"], clip="jump", serial=tick, elapsed_ms=age * 50, duration_ms=JUMP_TICKS * 50)
+        lower_poses.append(lower)
+        view = next(row for row in actors if row["slot"] == p["slot"])
+        if view["clip"] in ("walk", "idle"):
+            view.update(lower)
     return s, dict(actors=actors, caption=caption, trails=trails, lower_poses=lower_poses,
                    contacts=contacts, bolt_trail_count=bolt_trail_count)
