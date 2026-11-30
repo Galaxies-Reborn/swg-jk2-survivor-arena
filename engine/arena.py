@@ -1173,16 +1173,6 @@ def pursue(s, e, players, nav=None, paths=None):
         ):
             start(e, "cut-left", 9, now)
             e["riposte_until"] = -1
-        if (
-            not e["duration"]
-            and p["clip"] in CUTS
-            and dist < 1.9
-            and now >= e.get("guard_ready", 0)
-            and faces(e, p)
-        ):
-            start(e, "guard", 7, now)
-            e["guard_ready"] = now + 28
-            return
     ranged = e["style"] in (1, 4)
     opening_shot = e["clip"] == "aim" and e["age"] >= e["duration"]
     second_shot = e["style"] == 4 and e["clip"] == "fire" and e["age"] == 5 and "aim" in e
@@ -1201,6 +1191,12 @@ def pursue(s, e, players, nav=None, paths=None):
     if e["duration"]:
         if e["style"] in (2, 3) and e["clip"] in ("overhead", "staff-sweep"):
             staff_attack(s, e, players, nav)
+        return
+    # Decide once the previous action has finished. On its final tick a
+    # duelist can now see the next incoming cut before committing to an attack.
+    if e["style"] == 0 and p["clip"] in CUTS and dist < 1.9 and now >= e.get("guard_ready", 0) and faces(e, p):
+        start(e, "guard", 7, now)
+        e["guard_ready"] = now + 28
         return
     if ranged and dist <= (13. if e["style"] == 4 else 10.) and (not nav or nav.clear(e, p)):
         height = p.get("ground", 0.) + p["y"] + 1.05 - e.get("ground", 0.) - 1.42

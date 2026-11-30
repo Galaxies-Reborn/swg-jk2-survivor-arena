@@ -908,6 +908,19 @@ def rules(kernel):
     assert defender["contact_kind"] == "saber-guard" and defender["clash_source"] == attacker["slot"]
     assert len(contact_traces(defender, 10)) == 6
     assert defender["riposte_until"] == 17
+    # A duelist may guard on the first actionable tick out of a stagger.
+    # While staggered, and while guard is on cooldown, the opening stays punishable.
+    striker = actor(1, 0., 1., 0)
+    striker.update(clip="cut-left", age=2, duration=8)
+    duelist = actor(3, 0., 0., 0)
+    start_action(duelist, "stagger", 2, 10)
+    for tick, expected in ((11, "stagger"), (12, "guard")):
+        pursue({"clock": tick}, duelist, [striker])
+        assert duelist["clip"] == expected
+    assert duelist["guard_ready"] == 40
+    start_action(duelist, "stagger", 1, 14)
+    pursue({"clock": 15}, duelist, [striker])
+    assert duelist["clip"] in CUTS
     for cut, side in (("cut-left", "right"), ("cut-right", "left"), ("overhead", "top")):
         striker = actor(3, 0, 1, 0)
         striker.update(yaw=math.pi, clip=cut, age=4, duration=10)
