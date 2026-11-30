@@ -647,8 +647,17 @@ def rules(kernel):
                             if side < 0 and forward > 0:
                                 assert fighter.get("low_redirect")
                                 probe = dict(fighter, age=2, x=0., z=0., yaw=0., pitch=0.)
-                                _, tip = blade(probe, 0.92)  # Start of the 0.24 phase window.
-                                assert 0.47 < tip[0] < 0.50 and tip[2] > 1.45
+                                assert blade(probe, 0.90) is None
+                                hilt, tip = blade(probe, 0.92)  # Start of the 0.24 phase window.
+                                assert 0.43 < tip[0] < 0.47 and tip[2] > 1.33
+                                assert 0.50 < tip[1] - hilt[1] < 0.52
+                                assert math.isclose(math.dist(hilt, tip), 1.07)
+                                high_hilt, high_tip = blade(dict(probe, pitch=1.28, yaw=0.8), 0.92)
+                                assert math.isclose(high_tip[1] - high_hilt[1], 1.07)
+                                end_hilt, end_tip = blade(dict(probe, age=6), 0.76)
+                                assert math.isclose(end_hilt[1], end_tip[1])
+                                direct_hilt, direct_tip = blade(dict(probe, low_redirect=False), 0.92)
+                                assert direct_hilt[1] == direct_tip[1]
                                 legacy = probe.copy()
                                 legacy["diagonal_right_return"] = legacy.pop("low_redirect")
                                 assert blade(legacy, 0.92)[1] == tip

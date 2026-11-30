@@ -741,16 +741,22 @@ def blade(actor, frame_fraction):
         phase -= 0.075 - 0.045 * finish * finish * (3. - 2. * finish)
     start_yaw, end_yaw, top, bottom = SWEEPS[CUTS.index(actor["clip"])]
     start_phase, end_phase = 0.22, 0.72
+    raised_return = stride == "return" and actor["clip"] == "cut-right" and actor.get(
+        "low_redirect", actor.get("diagonal_right_return")
+    )
     if stride:
         start_phase, end_phase, start_yaw, end_yaw = STRIDE_SWEEPS[stride][actor["clip"]]
         # Redirecting through the low diagonal brings the wrist forward
         # before the right return begins. The direct return starts wider.
-        if actor["clip"] == "cut-right" and actor.get("low_redirect", actor.get("diagonal_right_return")):
+        if raised_return:
             start_yaw, end_yaw = -0.32, 0.90
         top = bottom = 1.
     if not start_phase <= phase <= end_phase:
         return None
     t = (phase - start_phase) / (end_phase - start_phase)
+    # The wrist comes out of the diagonal with the tip above the hand.
+    # Level the blade through the return while the hand stays on its aim line.
+    lift = 0.50 * (1. - t * t * (3. - 2. * t)) if raised_return else 0.
     if stride:
         # A moving opening spends longer at the side guard. Its direct return
         # is already in motion. Shift the mid-sweep timing while keeping both
@@ -775,6 +781,14 @@ def blade(actor, frame_fraction):
 
     if stride:
         reach = 1.55
+        if raised_return:
+            hilt = point(0.48)
+            blade_pitch = min(math.pi / 2, pitch + lift)
+            length = reach - 0.48
+            horizontal = length * math.cos(blade_pitch)
+            return hilt, (hilt[0] + horizontal * math.sin(yaw),
+                          hilt[1] + length * math.sin(blade_pitch),
+                          hilt[2] + horizontal * math.cos(yaw))
         if actor["clip"] == "cut-left" and actor.get("low_redirect"):
             # The retargeted backhand starts forward of the wide side guard.
             # Bound only its outer reach, preserving the time it crosses center.
