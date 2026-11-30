@@ -66,6 +66,27 @@ def staff_counters():
     assert exchange(gap=2.50)[1]["health"] == 83
     assert exchange(gap=2.50, dodge=0.8)[1]["health"] == 100
     assert exchange(gap=2.50, guard_at=7)[1]["health"] == 100
+    # The nearest co-op player crosses behind during a hit reaction. Keep
+    # the impact facing and carry the turn across the return to ready.
+    for style in (2, 3):
+        state = fresh()
+        raider = actor(4, 0., 0., style)
+        start_action(raider, "stagger", 4, 0)
+        front = actor(1, 0., 2., 0)
+        behind = actor(2, 0., -1., 0)
+        for tick in range(1, 15):
+            state["clock"] = tick
+            before = raider["yaw"]
+            pursue(state, raider, [front, behind])
+            turn = abs(math.remainder(raider["yaw"] - before, math.tau))
+            assert turn <= math.radians(18) + 1e-8
+            if tick <= 2:
+                assert turn == 0.
+            if raider["clip"] == "overhead":
+                assert math.isclose(abs(raider["yaw"]), math.pi)
+                break
+        else:
+            raise AssertionError("Staff wielder never resumed its attack after turning")
     # Commit to the distant player, then have a second player enter the scene.
     for peer_x, peer_z, stop in (
         (0., -0.60, 1.15),

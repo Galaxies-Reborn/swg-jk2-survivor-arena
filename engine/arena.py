@@ -1200,7 +1200,19 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
     dx, dz = p["x"] - e["x"], p["z"] - e["z"]
     dist = math.hypot(dx, dz)
     # Commit the facing at the beginning of a cut so its telegraph can be dodged.
-    if e["clip"] not in CUTS and e["clip"] not in ("staff-sweep", "aim", "fire"):
+    if e["style"] in (2, 3) and e["clip"] == "stagger":
+        e["recover_facing"] = True
+    if e.get("recover_facing"):
+        # Let the hit read on the struck shoulder before the staff wielder
+        # pivots to face a fighter who has strafed behind it.
+        if e["clip"] != "stagger" or e["age"] >= 2:
+            wanted = math.atan2(dx, dz)
+            delta = math.remainder(wanted - e["yaw"], math.tau)
+            turn = math.pi / 10  # 18 degrees per 50 ms authority step.
+            e["yaw"] = math.remainder(e["yaw"] + max(-turn, min(turn, delta)), math.tau)
+            if abs(delta) <= turn:
+                del e["recover_facing"]
+    elif e["clip"] not in CUTS and e["clip"] not in ("staff-sweep", "aim", "fire"):
         e["yaw"] = math.atan2(dx, dz)
     if e["style"] == 0 and e["clip"] in CUTS:
         if advanced_cut != e["serial"]:
@@ -1246,6 +1258,8 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
     if e["duration"]:
         if e["style"] in (2, 3) and e["clip"] in ("overhead", "staff-sweep"):
             staff_attack(s, e, players, nav)
+        return
+    if e.get("recover_facing"):
         return
     # Decide once the previous action has finished. On its final tick a
     # duelist can now see the next incoming cut before committing to an attack.
