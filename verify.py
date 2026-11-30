@@ -649,6 +649,18 @@ def rules(kernel):
                 assert deadline == closing_state["clock"] + 1
             else:
                 assert turn["clip"] == following
+                assert turn["stride_swing"] == "opening"
+                # At one quarter of the repeated cut the wrist is still
+                # preparing. At mid-cut it uses the moving blade's reach.
+                pose = dict(turn, age=2, landed=[])
+                assert blade(pose, 1.) is None
+                pose["age"] = 4
+                segment = blade(pose, 1.)
+                assert math.isclose(math.dist(*segment), 1.07)
+                tip = segment[1]
+                in_reach = actor(3, tip[0], tip[2], 2)
+                melee(pose, [in_reach], turn_state["clock"])
+                assert in_reach["health"] == 68 and in_reach["saber_source"] == pose["slot"]
                 committed = turn["serial"]
                 turn_state["clock"] += 1
                 controls(turn_state, turn, dict(epoch=0, inputs=[dict(tap, side=side)]), k)

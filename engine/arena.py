@@ -87,13 +87,17 @@ def lateral_speed(p):
 def prepared_attack(p, clip, now):
     # A late reversal can briefly enter a preparation before turning back.
     # Give that return the same volume as a reversal selected one tick earlier.
-    moving_return = (
-        p.get("stride_swing") and clip == RETURN_CUT.get(p.get("last_cut"))
-        and clip in ("cut-left", "cut-right") and (p["side"] or abs(lateral_speed(p)) > 0.7)
-    )
+    stride = None
+    if (p.get("stride_swing") and clip in ("cut-left", "cut-right")
+            and (p["side"] or abs(lateral_speed(p)) > 0.7)):
+        if clip == RETURN_CUT.get(p.get("last_cut")):
+            stride = "return"
+        elif clip == p.get("last_cut"):
+            # Rewinding to the same side guard starts a new moving sweep.
+            stride = "opening"
     attack(p, clip, 8, now, lead=1)
-    if moving_return:
-        p["stride_swing"] = "return"
+    if stride:
+        p["stride_swing"] = stride
 
 
 def prepare_cut(p, origin, clip, now, steer_until=None):
