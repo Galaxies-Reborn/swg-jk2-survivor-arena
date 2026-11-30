@@ -181,8 +181,8 @@
   },
   "clips": {
     "stride-front-left": "appearance/animation/all_b_cbt_pistol_run_ready_front_left.ans",
-    "stride-front-right": "appearance/animation/all_b_cbt_pistol_run_ready_front_right.ans",
-    "stride-back-left": "appearance/animation/all_b_cbt_pistol_run_ready_back_left.ans",
+    "stride-front-right": "appearance/animation/all_b_cbt_rifle_run_ready_front_right.ans",
+    "stride-back-left": "appearance/animation/all_b_cbt_rifle_run_ready_back_left.ans",
     "stride-back-right": "appearance/animation/all_b_cbt_pistol_run_ready_back_right.ans",
     "sidestep-left": "appearance/animation/all_b_cbt_pistol_sidestep_l_aimed.ans",
     "sidestep-right": "appearance/animation/all_b_cbt_pistol_sidestep_r_aimed.ans",
