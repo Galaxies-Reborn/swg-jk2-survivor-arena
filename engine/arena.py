@@ -1182,6 +1182,9 @@ def advance_duelist_cut(e, players, nav, paths):
         paths[e["slot"]] = [before, movement_sample(e)]
 
 
+STAFF_RECOVERY_TURN = math.radians(18)  # per 50 ms simulation tick
+
+
 def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
     if not e["health"] or not players:
         return
@@ -1208,7 +1211,11 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
         if e["clip"] != "stagger" or e["age"] >= 2:
             wanted = math.atan2(dx, dz)
             delta = math.remainder(wanted - e["yaw"], math.tau)
-            turn = math.pi / 10  # 18 degrees per 50 ms authority step.
+            pose = e.get("recovery_pose")
+            if pose and pose[0].startswith("staff-turn-"):
+                if (delta > 0.) != ("-left-" in pose[0]) or abs(delta) <= STAFF_RECOVERY_TURN:
+                    del e["recovery_pose"]
+            turn = STAFF_RECOVERY_TURN
             e["yaw"] = math.remainder(e["yaw"] + max(-turn, min(turn, delta)), math.tau)
             if abs(delta) <= turn:
                 del e["recover_facing"]
@@ -1260,6 +1267,12 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
             staff_attack(s, e, players, nav)
         return
     if e.get("recover_facing"):
+        remaining = math.remainder(math.atan2(dx, dz) - e["yaw"], math.tau)
+        if "recovery_pose" not in e and abs(remaining) >= math.radians(72):
+            side = "left" if remaining > 0. else "right"
+            arc = 180 if abs(remaining) > math.radians(120) else 90
+            ticks = math.ceil(abs(remaining) / STAFF_RECOVERY_TURN)
+            e["recovery_pose"] = [f"staff-turn-{side}-{arc}", now, ticks]
         return
     # Decide once the previous action has finished. On its final tick a
     # duelist can now see the next incoming cut before committing to an attack.

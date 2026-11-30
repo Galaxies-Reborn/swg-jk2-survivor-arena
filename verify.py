@@ -82,11 +82,27 @@ def staff_counters():
             assert turn <= math.radians(18) + 1e-8
             if tick <= 2:
                 assert turn == 0.
+            if 4 <= tick < 12:
+                assert raider["recovery_pose"] == ["staff-turn-left-180", 4, 8]
             if raider["clip"] == "overhead":
+                assert "recovery_pose" not in raider
                 assert math.isclose(abs(raider["yaw"]), math.pi)
                 break
         else:
             raise AssertionError("Staff wielder never resumed its attack after turning")
+    # During a quarter turn the player can cross back to the other side.
+    state = fresh()
+    raider = actor(4, 0., 0., 2)
+    start_action(raider, "stagger", 4, 0)
+    target = actor(1, math.sin(math.radians(-115)), math.cos(math.radians(-115)), 0)
+    for tick in range(1, 5):
+        state["clock"] = tick
+        pursue(state, raider, [target])
+    assert raider["recovery_pose"][0] == "staff-turn-right-90"
+    target.update(x=0., z=1.)
+    state["clock"] += 1
+    pursue(state, raider, [target])
+    assert "recovery_pose" not in raider
     # Commit to the distant player, then have a second player enter the scene.
     for peer_x, peer_z, stop in (
         (0., -0.60, 1.15),

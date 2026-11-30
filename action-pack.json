@@ -186,6 +186,10 @@
     "axe-strike": "appearance/animation/all_b_cbt_sword_2h_standing_ready_vrt_slash.ans",
     "axe-strike-low": "appearance/animation/all_b_cbt_sword_2h_standing_ready_vrt_slash.ans",
     "axe-sweep": "appearance/animation/all_b_cbt_sword_2h_standing_ready_hrz_slash_low_r.ans",
+    "staff-turn-left-90": "appearance/animation/all_b_cbt_hop_turn_left_90.ans",
+    "staff-turn-left-180": "appearance/animation/all_b_cbt_hop_turn_left_180.ans",
+    "staff-turn-right-90": "appearance/animation/all_b_cbt_hop_turn_right_90.ans",
+    "staff-turn-right-180": "appearance/animation/all_b_cbt_hop_turn_right_180.ans",
     "staff-ready": "appearance/animation/all_b_cbt_sword_2h_standing_ready_idle_1.ans",
     "staff-recoil": "appearance/animation/all_b_cbt_sword_2h_standing_ready_off_balance.ans",
     "staff-sweep": "appearance/animation/all_b_cbt_sword_2h_standing_ready_hrz_slash_middle_r.ans",
@@ -337,6 +341,10 @@
     "jump-run": [[0,0],[0.17,0.1111],[0.52,0.5278],[1,1]]
   },
   "clip_ranges": {
+    "staff-turn-left-90": [0.37, 0.80],
+    "staff-turn-right-90": [0.31, 0.74],
+    "staff-turn-left-180": [0.35, 0.78],
+    "staff-turn-right-180": [0.325, 0.825],
     "recover-cut-right": [0.82, 1],
     "recover-cut-left": [0.82, 1],
     "recover-up-right": [0.82, 1],
