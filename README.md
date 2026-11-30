@@ -121,3 +121,5 @@ The optional `motion/return-acceleration.json` sets initial first-person angular
 `motion/return-phase-ms.json` lets each cut in `return_pairs` override the shared phase offset when one lateral strike links directly into another. Values are milliseconds between -80 and 80. A negative value holds the wrist longer near the outgoing guard before it crosses center. The adjustment tapers to zero at both ends of the clip. Preparations and omitted cuts use the shared timing.
 
 The optional motion/preparation-turn-rad-s.json file sets the preferred peak first-person turn speed for a named lateral preparation, in radians per second. A wider redirect gets more time to turn the wrist, up to 200 ms. The next authorized strike can take over immediately.
+
+The optional `fx/beam-light-range-m.json` sets the range in metres for each blade light. The arena uses 1.7 m to keep opposing blade colors distinct on nearby surfaces.
