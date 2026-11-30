@@ -1191,7 +1191,11 @@ def pursue(s, e, players, nav=None, paths=None):
             and e["clip"] == "guard"
             and (not parry or now - parry[0] >= 2)
         ):
-            start(e, "cut-left", 9, now)
+            # Carry the blade down from the shoulder raised by the parry.
+            counter = "cut-left"
+            if parry:
+                counter = "down-left" if parry[1] == "parry-left" else "down-right"
+            start(e, counter, 9, now)
             # Commit a short approaching step at windup. A later sidestep can
             # evade the counter and a wall or another fighter can stop travel.
             e["riposte_step"] = min(0.45, max(0., dist - 1.15))

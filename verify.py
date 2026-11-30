@@ -936,7 +936,11 @@ def rules(kernel):
     start_action(duelist, "stagger", 1, 14)
     pursue({"clock": 15}, duelist, [striker])
     assert duelist["clip"] in CUTS
-    for cut, side in (("cut-left", "right"), ("cut-right", "left"), ("overhead", "top")):
+    for cut, side, counter_cut in (
+        ("cut-left", "right", "down-left"),
+        ("cut-right", "left", "down-right"),
+        ("overhead", "top", "down-right"),
+    ):
         striker = actor(3, 0, 1, 0)
         striker.update(yaw=math.pi, clip=cut, age=4, duration=10)
         guard = actor(1, 0, 0, 0)
@@ -949,7 +953,7 @@ def rules(kernel):
         for tick in (10, 11, 12):
             duel["clock"] = tick
             pursue(duel, guard, [striker])
-            assert guard["clip"] == ("guard" if tick < 12 else "cut-left")
+            assert guard["clip"] == ("guard" if tick < 12 else counter_cut)
     for offset, clip in ((-0.25, "parry-right"), (0, "parry-top"), (0.25, "parry-left")):
         foe = actor(3, offset, 1, 0)
         foe.update(yaw=math.pi, clip="overhead", age=4, duration=10)
@@ -1799,7 +1803,7 @@ def verify_contact_publication(worker, a, b, kernel):
             for seat in (a, b):
                 actors = {row["slot"]: row for row in seat.rows()}
                 if age == 2:
-                    assert actors[3]["clip"] == "cut-left" and abs(actors[3]["yaw"]) < 1e-5
+                    assert actors[3]["clip"] == "down-right" and abs(actors[3]["yaw"]) < 1e-5
                 if age == 8:
                     assert abs(actors[3]["z"] - 0.45) < 1e-5 and abs(actors[3]["x"]) < 1e-5
                     assert actors[1]["health"] == 100 and actors[2]["health"] == (100 if dodge else 88)
