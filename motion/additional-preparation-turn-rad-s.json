@@ -1,4 +1,6 @@
 {
   "ready-down-left": 12,
-  "ready-down-right": 12
+  "ready-down-right": 12,
+  "ready-up-left": 18,
+  "ready-up-right": 12
 }
