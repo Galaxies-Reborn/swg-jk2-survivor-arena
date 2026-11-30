@@ -372,7 +372,7 @@ def distance(a, b):
 def hurt(target, amount, now):
     target["health"] = max(0, target["health"] - amount)
     if not target["health"]:
-        start(target, "down", 16, now)
+        start(target, "down", 32 if target["style"] in (2, 4) else 16, now)
 
 
 def shoot(s, p, k, charge):
@@ -1533,7 +1533,7 @@ def step(state, seats, k):
         e
         for e in s["enemies"]
         if not e["health"]
-        and 0 <= s["clock"] - e["serial"] < 16
+        and 0 <= s["clock"] - e["serial"] < e["duration"]
         and e["clip"] == "down"
     ]
     for e in falling:

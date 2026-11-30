@@ -211,6 +211,7 @@
     "parry-left": "appearance/animation/all_b_cbt_sword_1h_standing_ready_parry_high_l.ans",
     "parry-right": "appearance/animation/all_b_cbt_sword_1h_standing_ready_parry_high_r.ans",
     "down": "appearance/animation/all_b_incapacitated_face_up.ans",
+    "raider-fall": "appearance/animation/all_b_mime_die.ans",
     "jump": "appearance/animation/all_b_loc_standing_jump_up.ans",
     "jump-forward": "appearance/animation/all_b_loc_standing_jump_forward.ans",
     "jump-back": "appearance/animation/all_b_loc_standing_jump_backward.ans",
@@ -299,9 +300,10 @@
   ],
   "walk_upper": {"2": "staff-ready", "3": "staff-ready"},
   "overrides": {
-    "4": {"idle": "aim", "walk": "run"},
+    "4": {"idle": "aim", "walk": "run", "down": "raider-fall"},
     "3": {"staff-strike": "axe-strike", "staff-sweep": "axe-sweep", "idle": "staff-ready", "stagger": "staff-recoil", "walk": "run"},
     "2": {
+      "down": "raider-fall",
       "stagger": "staff-recoil",
       "idle": "staff-ready",
       "walk": "run"
@@ -341,6 +343,7 @@
     "jump-run": [[0,0],[0.17,0.1111],[0.52,0.5278],[1,1]]
   },
   "clip_ranges": {
+    "raider-fall": [0.25, 0.58],
     "staff-turn-left-90": [0.685714286, 1],
     "staff-turn-right-90": [0.628571429, 1],
     "staff-turn-left-180": [0.35, 0.78],

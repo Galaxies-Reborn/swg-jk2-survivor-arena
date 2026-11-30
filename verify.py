@@ -1496,21 +1496,30 @@ def verify_backhand_finish(worker, a, b, kernel, *, final_enemy=False):
         ally["health"] = 0
         start_action(ally, "down", 16, 0)
         state["players"]["2"] = ally
-    for tick in range(1, 8):
+    for tick in range(1, 38 if final_enemy else 8):
         a.send("attack")
         b.send()
         job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+        if final_enemy and tick == 20:
+            state = json.loads(job["state"])
         state, frame = step(state, job["seats"], kernel)
         seq = [s["seq"] for s in sorted(job["seats"], key=lambda s: s["slot"])]
         time.sleep(0.05)
         worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
         for observer in (a, b):
             rows = {r["slot"]: r for r in observer.rows()}
+            if final_enemy and tick >= 5:
+                if tick == 37:
+                    assert 3 not in rows
+                    continue
+                assert (rows[3]["clip"], rows[3]["serial"], rows[3]["duration_ms"], rows[3]["elapsed_ms"]) == (
+                    "down", 5, 1600, (tick - 5) * 50)
+                if tick > 7:
+                    continue
             assert rows[1]["clip"] == ("cut-right" if tick >= 6 else "cut-left")
             initial_health = 32 if final_enemy else 100
             assert rows[3]["health"] == initial_health - (32 if tick >= 5 else 0)
             if final_enemy and tick >= 5:
-                assert rows[3]["clip"] == "down" and rows[3]["elapsed_ms"] == (tick - 5) * 50
                 assert rows[2]["health"] == 35 and rows[2]["clip"] == "idle"
                 caption = next(row["caption"] for row in rows.values() if row["mine"])
                 assert "Score 100" in caption and "Next wave" in caption
