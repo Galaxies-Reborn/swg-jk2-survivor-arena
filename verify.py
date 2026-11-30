@@ -644,6 +644,13 @@ def rules(kernel):
                         if redirect:
                             assert fighter["clip"] == RETURN_CUT[opening]
                             assert fighter.get("stride_swing") == "return"
+                            if side < 0 and forward > 0:
+                                assert fighter.get("diagonal_right_return")
+                                probe = dict(fighter, age=2, x=0., z=0., yaw=0., pitch=0.)
+                                _, tip = blade(probe, 0.92)  # Start of the 0.24 phase window.
+                                assert 0.47 < tip[0] < 0.50 and tip[2] > 1.45
+                                start_action(probe, "stagger", 4, tick)
+                                assert "diagonal_right_return" not in probe
                         else:
                             assert fighter["clip"] not in ("cut-left", "cut-right")
                             assert "stride_swing" not in fighter

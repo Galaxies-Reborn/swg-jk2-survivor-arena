@@ -95,7 +95,10 @@ def prepared_attack(p, clip, now):
         elif clip == p.get("last_cut"):
             # Rewinding to the same side guard starts a new moving sweep.
             stride = "opening"
+    redirected = p.get("diagonal_right_return", False)
     attack(p, clip, 8, now, lead=1)
+    if redirected and stride == "return" and clip == "cut-right":
+        p["diagonal_right_return"] = True
     if stride:
         p["stride_swing"] = stride
 
@@ -108,7 +111,10 @@ def prepare_cut(p, origin, clip, now, steer_until=None):
         short_redirect = p["clip"].startswith("ready-") and distance <= 1
         ticks = math.ceil(distance / 2) + (0 if short_redirect else 1)
         stride = p.get("stride_swing")
+        redirected = p["clip"] == "ready-down-left" and clip == "cut-right"
         start(p, "ready-" + clip, ticks, now)
+        if redirected:
+            p["diagonal_right_return"] = True
         # A diagonal preparation can still be steered back to a lateral cut.
         # Keep the outgoing stride until prepared_attack resolves the choice.
         if stride:
@@ -268,6 +274,7 @@ def actor(slot, x, z, style):
 def start(a, clip, ticks, now):
     a.pop("riposte_step", None)
     a.pop("stride_swing", None)
+    a.pop("diagonal_right_return", None)
     a.pop("overlap_from_cut", None)
     a.pop("guard_press", None)
     if clip != "guard" or a.get("guard_lift_tick") != now - 1:
@@ -735,6 +742,10 @@ def blade(actor, frame_fraction):
     start_phase, end_phase = 0.22, 0.72
     if stride:
         start_phase, end_phase, start_yaw, end_yaw = STRIDE_SWEEPS[stride][actor["clip"]]
+        # Redirecting through the low diagonal brings the wrist forward
+        # before the right return begins. The direct return starts wider.
+        if actor.get("diagonal_right_return"):
+            start_yaw, end_yaw = -0.32, 0.90
         top = bottom = 1.
     if not start_phase <= phase <= end_phase:
         return None
