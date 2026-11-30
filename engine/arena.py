@@ -268,6 +268,7 @@ def start(a, clip, ticks, now):
     a.pop("rebound_pose", None)
     a.pop("rebound_sector", None)
     a.pop("parry_pose", None)
+    a.pop("guard_stance", None)
     a.pop("ready_origin", None)
     a.pop("steer_until", None)
     if clip in ("stagger", "down"):
@@ -1223,6 +1224,8 @@ def pursue(s, e, players, nav=None, paths=None):
     # duelist can now see the next incoming cut before committing to an attack.
     if e["style"] == 0 and p["clip"] in CUTS and dist < 1.9 and now >= e.get("guard_ready", 0) and faces(e, p):
         start(e, "guard", 7, now)
+        if p["clip"] in ("cut-left", "cut-right"):
+            e["guard_stance"] = p["clip"].replace("cut-", "guard-low-", 1)
         e["guard_ready"] = now + 28
         return
     if ranged and dist <= (13. if e["style"] == 4 else 10.) and (not nav or nav.clear(e, p)):
@@ -1395,6 +1398,8 @@ def step(state, seats, k):
             )
         }
         view["y"] += a.get("ground", 0.0)
+        if a["clip"] == "guard" and "guard_stance" in a:
+            view["clip"] = a["guard_stance"]
         if a["style"] in (2, 3) and a["clip"] == "overhead":
             view["clip"] = "axe-strike-low" if a.get("low_overhead") else "staff-strike"
         if a["clip"] == "stagger" and "rebound_pose" in a:

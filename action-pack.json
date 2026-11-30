@@ -38,6 +38,8 @@
       "clips": {
         "idle": "appearance/animation/ewok_cbt_sword_1h_standing_ready.ans",
         "guard": "appearance/animation/ewok_cbt_sword_1h_standing_ready.ans",
+        "guard-low-left": "appearance/animation/ewok_cbt_sword_1h_standing_ready.ans",
+        "guard-low-right": "appearance/animation/ewok_cbt_sword_1h_standing_ready.ans",
         "guard-from-cut": "appearance/animation/ewok_cbt_sword_1h_standing_ready.ans",
         "parry-top-from-cut": "appearance/animation/ewok_cbt_sword_1h_standing_ready.ans",
         "parry-top": "appearance/animation/ewok_cbt_sword_1h_standing_ready.ans",
@@ -97,6 +99,8 @@
       "clips": {
         "idle": "appearance/animation/jawa_cbt_sword_1h_standing_ready.ans",
         "guard": "appearance/animation/jawa_cbt_sword_1h_standing_ready.ans",
+        "guard-low-left": "appearance/animation/jawa_cbt_sword_1h_standing_ready.ans",
+        "guard-low-right": "appearance/animation/jawa_cbt_sword_1h_standing_ready.ans",
         "guard-from-cut": "appearance/animation/jawa_cbt_sword_1h_standing_ready.ans",
         "parry-top-from-cut": "appearance/animation/jawa_cbt_sword_1h_standing_ready.ans",
         "parry-top": "appearance/animation/jawa_cbt_sword_1h_standing_ready.ans",
@@ -192,6 +196,8 @@
     "up-left": "appearance/animation/all_b_cbt_sword_1h_standing_ready_hrz_slash_low_l.ans",
     "back": "appearance/animation/all_b_cbt_sword_1h_standing_ready_spin_hrz_slash_r.ans",
     "guard": "appearance/animation/all_b_cbt_sword_1h_standing_ready_block_hrz_high.ans",
+    "guard-low-left": "appearance/animation/all_b_cbt_sword_1h_standing_ready_block_low_l.ans",
+    "guard-low-right": "appearance/animation/all_b_cbt_sword_1h_standing_ready_block_low_r.ans",
     "guard-from-cut": "appearance/animation/all_b_cbt_sword_1h_standing_ready_block_hrz_high.ans",
     "parry-top-from-cut": "appearance/animation/all_b_cbt_sword_1h_standing_ready_block_hrz_high.ans",
     "parry-top": "appearance/animation/all_b_cbt_sword_1h_standing_ready_block_hrz_high.ans",
@@ -375,7 +381,7 @@
     "ready_stance_clip": "parry-right",
     "incoming_swings": ["staff-sweep", "staff-strike", "axe-strike-low"],
     "side_grip_travel_m": [[0, 0, 0], [0.145, 0.11, -0.06]],
-    "clips": ["guard", "guard-from-cut", "parry-top", "parry-top-from-cut", "parry-left", "parry-right"],
+    "clips": ["guard", "guard-low-left", "guard-low-right", "guard-from-cut", "parry-top", "parry-top-from-cut", "parry-left", "parry-right"],
     "grip_offset_m": [0.02, 0.17, -0.28],
     "forward_fraction": 0.58,
     "recovery": {
@@ -502,6 +508,8 @@
     "parry-top": [[5, 16, -62], [8, 28, -72]],
     "parry-top-from-cut": [[5, 16, -62], [8, 28, -72]],
     "guard-from-cut": [[5, 16, -62], [8, 20, -65]],
+    "guard-low-left": [[-48, 106, 0], [-48, 106, 0]],
+    "guard-low-right": [[48, 106, 0], [48, 106, 0]],
     "parry-left": [[5, 16, -62], [12, 24, -88]],
     "parry-right": [[5, 16, -62], [-8, 24, -36]],
     "guard": [

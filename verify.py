@@ -933,9 +933,17 @@ def rules(kernel):
         pursue({"clock": tick}, duelist, [striker])
         assert duelist["clip"] == expected
     assert duelist["guard_ready"] == 40
+    assert duelist["guard_stance"] == "guard-low-left"
     start_action(duelist, "stagger", 1, 14)
+    assert "guard_stance" not in duelist
     pursue({"clock": 15}, duelist, [striker])
     assert duelist["clip"] in CUTS
+    for cut, stance in (("cut-right", "guard-low-right"), ("overhead", "guard")):
+        striker["clip"] = cut
+        duelist = actor(3, 0., 0., 0)
+        pursue({"clock": 10}, duelist, [striker])
+        assert duelist["clip"] == "guard" and duelist.get("guard_stance", "guard") == stance
+        assert stance in pack["view_guard"]["clips"] and stance not in pack["contact_clips"]
     for cut, side, counter_cut in (
         ("cut-left", "right", "down-left"),
         ("cut-right", "left", "down-right"),
