@@ -119,3 +119,5 @@ Cantina hosts running Start-Arena with a compatible client checkout generate tab
 The optional `motion/return-acceleration.json` sets initial first-person angular acceleration in radians per second squared for named linked lateral cuts. The renderer eases back to its full turn rate over 110 ms at the reference guard angle. A wider guard extends that interval in proportion to the blade tip's turning radius. The worker owns hit timing.
 
 `motion/return-phase-ms.json` lets each cut in `return_pairs` override the shared phase offset when one lateral strike links directly into another. Values are milliseconds between -80 and 80. A negative value holds the wrist longer near the outgoing guard before it crosses center. The adjustment tapers to zero at both ends of the clip. Preparations and omitted cuts use the shared timing.
+
+The optional motion/preparation-turn-rad-s.json file sets the preferred peak first-person turn speed for a named lateral preparation, in radians per second. A wider redirect gets more time to turn the wrist, up to 200 ms. The next authorized strike can take over immediately.
