@@ -1011,6 +1011,38 @@ def rules(kernel):
                 assert jumper["clip"] == clip, (tick, jumper)
         assert jumper["y"] == 0 and jumper["clip"] in ("walk", "idle")
     print("PASS standing, forward, running and backward jump clips through landing")
+    for height in (0.45, 2.0, 7.0):
+        state = fresh()
+        fighter = actor(1, 0., 0., 0)
+        fighter.update(y=height)
+        state["players"]["1"] = fighter
+        previous = 0.
+        landed = False
+        for _ in range(80):
+            state, frame = step(state, [dict(slot=1, epoch=0, inputs=[])], k)
+            if not frame["lower_poses"]:
+                assert landed
+                break
+            lower = frame["lower_poses"][0]
+            phase = lower["elapsed_ms"] / lower["duration_ms"]
+            touchdown = (JUMP_PREP + JUMP_FLIGHT) / JUMP_TICKS
+            assert phase >= previous - 0.001
+            if fighter["y"] > 0:
+                assert phase < touchdown
+            elif not landed:
+                assert abs(phase - touchdown) < 0.001
+                landed = True
+            previous = phase
+        assert landed and previous > 0.95
+    state = fresh()
+    restored = actor(1, 0., 0., 0)
+    restored.update(y=0.6, vy=-1.0, drop_pose=[0, JUMP_PREP + JUMP_FLIGHT // 2])
+    state["players"]["1"] = restored
+    _, frame = step(state, [dict(slot=1, epoch=0, inputs=[])], k)
+    lower = frame["lower_poses"][0]
+    assert lower["elapsed_ms"] == (1 + JUMP_PREP + JUMP_FLIGHT // 2) * 50
+    assert lower["duration_ms"] == JUMP_TICKS * 50
+    print("PASS short and high ledge drops reach the landing key on actual ground contact and legacy clocks resume")
     for cut, duration in RECOVERY_TICKS.items():
         match = fresh()
         match.update(wait=100)

@@ -482,14 +482,27 @@ def controls(s, p, seat, k):
     if "takeoff" in p or "lift_tick" in p:
         p.pop("drop_pose", None)
     elif p["y"] > 0.15 and p["vy"] < 0 and "drop_pose" not in p:
-        vy = p["vy"]
-        remaining = math.ceil((vy + math.sqrt(vy * vy + 26. * p["y"])) / (13. * DT))
+        # Match the airborne portion to this drop's height. Euler integration
+        # advances by the current velocity before applying gravity each tick.
+        vy = p["vy"] + 0.5 * 13.0 * DT
+        remaining = max(1, math.ceil((vy + math.sqrt(vy * vy + 26. * p["y"])) / (13. * DT)))
         contact = JUMP_PREP + JUMP_FLIGHT
-        p["drop_pose"] = (now, max(JUMP_PREP + JUMP_FLIGHT // 2, contact - remaining))
+        span = min(remaining, JUMP_FLIGHT // 2 + 1)
+        scale = remaining / span
+        p["drop_pose"] = (now, round((contact - span) * scale * 50), round(JUMP_TICKS * scale * 50))
     elif "drop_pose" in p:
-        tick, offset = p["drop_pose"]
-        if now - tick + offset >= JUMP_TICKS:
+        pose = p["drop_pose"]
+        if len(pose) == 2:  # A checkpoint from the original tick-based clock.
+            tick, offset = pose
+            pose = p["drop_pose"] = (tick, offset * 50, JUMP_TICKS * 50)
+        tick, offset, duration = pose
+        if p["y"] == 0 and not p.get("drop_landed"):
+            p["drop_pose"] = (now, (JUMP_PREP + JUMP_FLIGHT) * 50, JUMP_TICKS * 50)
+            p["drop_landed"] = True
+        elif p["y"] == 0 and (now - tick) * 50 + offset >= duration:
             p.pop("drop_pose")
+    if "drop_pose" not in p or p["y"] > 0:
+        p.pop("drop_landed", None)
     if now >= p.get("lift_tick", math.inf):
         p.pop("lift_tick")
         p.update(vy=4.4, y=0.001)
@@ -1653,9 +1666,9 @@ def step(state, seats, k):
     for p in active:
         if not p["health"] or "drop_pose" not in p or "takeoff" in p:
             continue
-        tick, offset = p["drop_pose"]
-        age = min(JUMP_TICKS - 1, s["clock"] - tick + offset)
-        lower = dict(slot=p["slot"], clip="jump", serial=tick, elapsed_ms=age * 50, duration_ms=JUMP_TICKS * 50)
+        tick, offset, duration = p["drop_pose"]
+        elapsed = min(duration - 1, (s["clock"] - tick) * 50 + offset)
+        lower = dict(slot=p["slot"], clip="jump", serial=tick, elapsed_ms=elapsed, duration_ms=duration)
         lower_poses.append(lower)
         view = next(row for row in actors if row["slot"] == p["slot"])
         if view["clip"] in ("walk", "idle"):
