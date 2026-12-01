@@ -14,19 +14,13 @@
   "default_character": "stormtrooper",
   "characters": {
     "jedi-male": {
-      "view_sleeve_fit": {
-        "setback_m": 0.12,
-        "radius_scale": 0.4
-      },
+      "view_sleeve_fit": {"setback_m": 0.12, "radius_scale": 0.40},
       "label": "Jedi (male)",
       "appearance": "appearance/hum_m.sat",
       "template": "object/mobile/shared_dressed_dark_jedi_human_male_01.iff"
     },
     "jedi-female": {
-      "view_sleeve_fit": {
-        "setback_m": 0.12,
-        "radius_scale": 0.4
-      },
+      "view_sleeve_fit": {"setback_m": 0.12, "radius_scale": 0.40},
       "label": "Jedi (female)",
       "appearance": "appearance/hum_f.sat",
       "template": "object/mobile/shared_dressed_dark_jedi_human_female_01.iff"
@@ -300,10 +294,7 @@
     {
       "joint": "hold_r",
       "mesh": "appearance/mesh/wp_pistol_d18_l0.msh",
-      "view_blaster": {
-        "muzzle": "muzzle",
-        "fire_clip": "fire"
-      },
+      "view_blaster": { "muzzle": "muzzle", "fire_clip": "fire" },
       "styles": [
         1
       ],
@@ -313,9 +304,7 @@
     {
       "joint": "hold_r",
       "mesh": "appearance/mesh/wp_rifle_dlt20a_l0.msh",
-      "styles": [
-        4
-      ],
+      "styles": [4],
       "beams": [],
       "travels": false
     },
@@ -332,36 +321,16 @@
     {
       "joint": "hold_r",
       "mesh": "appearance/mesh/wp_mle_axe_heavy_duty_l0.msh",
-      "styles": [
-        3
-      ],
+      "styles": [3],
       "block_recoil_clip": "staff-recoil",
       "beams": [],
       "travels": false
     }
   ],
-  "walk_upper": {
-    "0": "idle",
-    "1": "aim",
-    "2": "staff-ready",
-    "3": "staff-ready",
-    "4": "rifle-ready"
-  },
+  "walk_upper": {"0": "idle", "1": "aim", "2": "staff-ready", "3": "staff-ready", "4": "rifle-ready"},
   "overrides": {
-    "4": {
-      "idle": "rifle-ready",
-      "aim": "rifle-raise",
-      "fire": "rifle-fire",
-      "walk": "run",
-      "down": "raider-collapse"
-    },
-    "3": {
-      "staff-strike": "axe-strike",
-      "staff-sweep": "axe-sweep",
-      "idle": "staff-ready",
-      "down": "raider-collapse",
-      "walk": "run"
-    },
+    "4": {"idle": "rifle-ready", "aim": "rifle-raise", "fire": "rifle-fire", "walk": "run", "down": "raider-collapse"},
+    "3": {"staff-strike": "axe-strike", "staff-sweep": "axe-sweep", "idle": "staff-ready", "down": "raider-collapse", "walk": "run"},
     "2": {
       "down": "raider-collapse",
       "idle": "staff-ready",
@@ -380,12 +349,7 @@
   "first_person": true,
   "indoor_arena": true,
   "strafe_release_ms": 100,
-  "diagonal_clips": [
-    "stride-front-left",
-    "stride-front-right",
-    "stride-back-left",
-    "stride-back-right"
-  ],
+  "diagonal_clips": ["stride-front-left", "stride-front-right", "stride-back-left", "stride-back-right"],
   "strafe_clips": [
     "sidestep-left",
     "sidestep-right"
@@ -394,575 +358,95 @@
   "gait_full_speed_mps": 5.8,
   "damage_kick_degrees": 5.0,
   "body_hit_degrees": 20.0,
-  "moving_hit_clips": [
-    "stagger",
-    "staff-impact"
-  ],
+  "moving_hit_clips": ["stagger", "staff-impact"],
   "beam_shutdown_ms": 240,
-  "actor_templates": {
-    "2": "object/mobile/shared_tusken_raider.iff",
-    "3": "object/mobile/shared_gamorrean.iff",
-    "4": "object/mobile/shared_tusken_raider.iff"
-  },
+  "actor_templates": {"2": "object/mobile/shared_tusken_raider.iff", "3": "object/mobile/shared_gamorrean.iff", "4": "object/mobile/shared_tusken_raider.iff"},
   "appearances": {
     "2": "appearance/tusken_raider_m.sat",
     "3": "appearance/gamorrean_m.sat",
     "4": "appearance/tusken_raider_m.sat"
   },
   "clip_timing": {
-    "axe-strike": [
-      [
-        0,
-        0
-      ],
-      [
-        0.16,
-        0.22
-      ],
-      [
-        0.33,
-        0.414
-      ],
-      [
-        0.55,
-        0.51
-      ],
-      [
-        0.77,
-        0.68
-      ],
-      [
-        0.96,
-        0.9
-      ],
-      [
-        1,
-        1
-      ]
-    ],
-    "axe-strike-low": [
-      [
-        0,
-        0
-      ],
-      [
-        0.16,
-        0.22
-      ],
-      [
-        0.33,
-        0.36
-      ],
-      [
-        0.55,
-        0.47
-      ],
-      [
-        0.77,
-        0.68
-      ],
-      [
-        0.96,
-        0.9
-      ],
-      [
-        1,
-        1
-      ]
-    ],
-    "axe-sweep": [
-      [
-        0,
-        0
-      ],
-      [
-        0.375,
-        0.28
-      ],
-      [
-        0.75,
-        0.52
-      ],
-      [
-        0.834,
-        0.68
-      ],
-      [
-        0.96,
-        0.91
-      ],
-      [
-        1,
-        1
-      ]
-    ],
-    "staff-sweep": [
-      [
-        0,
-        0
-      ],
-      [
-        0.09,
-        0.12
-      ],
-      [
-        0.21,
-        0.41
-      ],
-      [
-        0.32,
-        0.52
-      ],
-      [
-        0.55,
-        0.71
-      ],
-      [
-        0.77,
-        0.85
-      ],
-      [
-        1,
-        1
-      ]
-    ],
-    "staff-strike": [
-      [
-        0,
-        0
-      ],
-      [
-        0.287778,
-        0.388889
-      ],
-      [
-        0.74,
-        0.78
-      ],
-      [
-        1,
-        1
-      ]
-    ],
-    "jump": [
-      [
-        0,
-        0
-      ],
-      [
-        0.2,
-        0.03
-      ],
-      [
-        0.36,
-        0.1111
-      ],
-      [
-        0.59,
-        0.5278
-      ],
-      [
-        0.76,
-        0.83
-      ],
-      [
-        1,
-        1
-      ]
-    ],
-    "jump-forward": [
-      [
-        0,
-        0
-      ],
-      [
-        0.16,
-        0.03
-      ],
-      [
-        0.225,
-        0.065
-      ],
-      [
-        0.27,
-        0.084
-      ],
-      [
-        0.297,
-        0.099
-      ],
-      [
-        0.31,
-        0.1111
-      ],
-      [
-        0.333,
-        0.14
-      ],
-      [
-        0.358,
-        0.2
-      ],
-      [
-        0.39,
-        0.3
-      ],
-      [
-        0.45,
-        0.5278
-      ],
-      [
-        0.65,
-        0.83
-      ],
-      [
-        1,
-        1
-      ]
-    ],
-    "jump-back": [
-      [
-        0,
-        0
-      ],
-      [
-        0.16,
-        0.03
-      ],
-      [
-        0.32,
-        0.1111
-      ],
-      [
-        0.48,
-        0.5278
-      ],
-      [
-        0.73,
-        0.83
-      ],
-      [
-        1,
-        1
-      ]
-    ],
-    "jump-run": [
-      [
-        0,
-        0
-      ],
-      [
-        0.17,
-        0.1111
-      ],
-      [
-        0.52,
-        0.5278
-      ],
-      [
-        1,
-        1
-      ]
-    ]
+    "axe-strike": [[0,0],[0.16,0.22],[0.33,0.414],[0.55,0.51],[0.77,0.68],[0.96,0.90],[1,1]],
+    "axe-strike-low": [[0,0],[0.16,0.22],[0.33,0.36],[0.55,0.47],[0.77,0.68],[0.96,0.90],[1,1]],
+    "axe-sweep": [[0,0],[0.375,0.28],[0.75,0.52],[0.834,0.68],[0.96,0.91],[1,1]],
+    "staff-sweep": [[0,0],[0.09,0.12],[0.21,0.41],[0.32,0.52],[0.55,0.71],[0.77,0.85],[1,1]],
+    "staff-strike": [[0,0],[0.287778,0.388889],[0.74,0.78],[1,1]],
+    "jump": [[0,0],[0.20,0.03],[0.36,0.1111],[0.59,0.5278],[0.76,0.83],[1,1]],
+    "jump-forward": [[0,0],[0.16,0.03],[0.225,0.065],[0.27,0.084],[0.297,0.099],[0.31,0.1111],[0.333,0.14],[0.358,0.20],[0.39,0.30],[0.45,0.5278],[0.65,0.83],[1,1]],
+    "jump-back": [[0,0],[0.16,0.03],[0.32,0.1111],[0.48,0.5278],[0.73,0.83],[1,1]],
+    "jump-run": [[0,0],[0.17,0.1111],[0.52,0.5278],[1,1]]
   },
   "clip_ranges": {
-    "raider-collapse": [
-      0.32,
-      0.78
-    ],
-    "raider-fall": [
-      0.31,
-      0.63
-    ],
-    "staff-turn-left-90": [
-      0.685714286,
-      1
-    ],
-    "staff-turn-right-90": [
-      0.628571429,
-      1
-    ],
-    "staff-turn-left-180": [
-      0.35,
-      0.78
-    ],
-    "staff-turn-right-180": [
-      0.325,
-      0.825
-    ],
-    "recover-cut-right": [
-      0.82,
-      1
-    ],
-    "recover-cut-left": [
-      0.82,
-      1
-    ],
-    "recover-up-right": [
-      0.82,
-      1
-    ],
-    "recover-up-left": [
-      0.82,
-      1
-    ],
-    "recover-down-right": [
-      0.82,
-      1
-    ],
-    "recover-down-left": [
-      0.82,
-      1
-    ],
-    "recover-overhead": [
-      0.82,
-      1
-    ],
-    "cut-left": [
-      0.09,
-      0.85
-    ],
-    "cut-right": [
-      0.09,
-      0.85
-    ],
-    "down-right": [
-      0.09,
-      0.85
-    ],
-    "down-left": [
-      0.09,
-      0.85
-    ],
-    "up-right": [
-      0.09,
-      0.85
-    ],
-    "up-left": [
-      0.09,
-      0.85
-    ],
-    "overhead": [
-      0.09,
-      0.85
-    ],
-    "back": [
-      0.09,
-      0.85
-    ],
-    "ready-cut-left": [
-      0.18,
-      0.78
-    ],
-    "ready-cut-right": [
-      0.18,
-      0.78
-    ],
-    "ready-down-right": [
-      0.04,
-      0.5
-    ],
-    "ready-down-left": [
-      0.04,
-      0.5
-    ],
-    "ready-up-right": [
-      0.04,
-      0.5
-    ],
-    "ready-up-left": [
-      0.04,
-      0.5
-    ],
-    "ready-overhead": [
-      0.04,
-      0.5
-    ],
-    "ready-back": [
-      0.04,
-      0.5
-    ]
+    "raider-collapse": [0.32, 0.78],
+    "raider-fall": [0.31, 0.63],
+    "staff-turn-left-90": [0.685714286, 1],
+    "staff-turn-right-90": [0.628571429, 1],
+    "staff-turn-left-180": [0.35, 0.78],
+    "staff-turn-right-180": [0.325, 0.825],
+    "recover-cut-right": [0.82, 1],
+    "recover-cut-left": [0.82, 1],
+    "recover-up-right": [0.82, 1],
+    "recover-up-left": [0.82, 1],
+    "recover-down-right": [0.82, 1],
+    "recover-down-left": [0.82, 1],
+    "recover-overhead": [0.82, 1],
+    "cut-left": [0.09, 0.85],
+    "cut-right": [0.09, 0.85],
+    "down-right": [0.09, 0.85],
+    "down-left": [0.09, 0.85],
+    "up-right": [0.09, 0.85],
+    "up-left": [0.09, 0.85],
+    "overhead": [0.09, 0.85],
+    "back": [0.09, 0.85],
+    "ready-cut-left": [0.18, 0.78],
+    "ready-cut-right": [0.18, 0.78],
+    "ready-down-right": [0.04, 0.5],
+    "ready-down-left": [0.04, 0.5],
+    "ready-up-right": [0.04, 0.5],
+    "ready-up-left": [0.04, 0.5],
+    "ready-overhead": [0.04, 0.5],
+    "ready-back": [0.04, 0.5]
   },
   "local_motion": true,
   "frame_rate": 60,
-  "cut_playback_ms": {
-    "300": 300,
-    "400": 350,
-    "500": 480
-  },
+  "cut_playback_ms": {"300": 300, "400": 350, "500": 480},
   "return_tip_speed_mps": 24,
   "preparation_tip_speed_mps": 18,
   "tip_speed_by_clip_mps": {
-    "up-left": 32,
-    "up-right": 32,
-    "down-left": 32,
-    "down-right": 32,
-    "wall-recoil-left": 13,
-    "wall-recoil-right": 13,
-    "wall-recoil-top": 13,
-    "blocked-left": 13,
-    "blocked-right": 13,
-    "blocked-top": 13,
-    "rebound-left": 16,
-    "rebound-right": 16,
-    "rebound-top": 16,
-    "clash-left": 16,
-    "clash-right": 16,
-    "clash-top": 16,
-    "recover-up-left": 14,
-    "recover-up-right": 14,
-    "recover-down-left": 14,
-    "recover-down-right": 14,
-    "recover-overhead": 14,
-    "recover-cut-left": 14,
-    "recover-cut-right": 14
+    "up-left": 32, "up-right": 32, "down-left": 32, "down-right": 32,
+    "wall-recoil-left": 13, "wall-recoil-right": 13, "wall-recoil-top": 13,
+    "blocked-left": 13, "blocked-right": 13, "blocked-top": 13,
+    "rebound-left": 16, "rebound-right": 16, "rebound-top": 16,
+    "clash-left": 16, "clash-right": 16, "clash-top": 16,
+    "recover-up-left": 14, "recover-up-right": 14,
+    "recover-down-left": 14, "recover-down-right": 14,
+    "recover-overhead": 14, "recover-cut-left": 14, "recover-cut-right": 14
   },
   "lateral_view_center_depth": 0.83,
-  "lateral_view_phase_lead_ms": [
-    70,
-    -25
-  ],
-  "lateral_view_grip_m": [
-    0.44,
-    -0.36,
-    -0.18
-  ],
-  "return_pairs": [
-    [
-      "cut-left",
-      "cut-right"
-    ]
-  ],
+  "lateral_view_phase_lead_ms": [70, -25],
+  "lateral_view_grip_m": [0.44, -0.36, -0.18],
+  "return_pairs": [["cut-left", "cut-right"]],
   "view_guard": {
     "ready_stance_clip": "parry-right",
-    "incoming_swings": [
-      "staff-sweep",
-      "staff-strike",
-      "axe-strike-low"
-    ],
-    "side_grip_travel_m": [
-      [
-        0,
-        0,
-        0
-      ],
-      [
-        0.145,
-        0.11,
-        -0.06
-      ]
-    ],
-    "clips": [
-      "guard",
-      "guard-low-left",
-      "guard-low-right",
-      "guard-high-right",
-      "guard-from-cut",
-      "parry-top",
-      "parry-top-from-cut",
-      "parry-left",
-      "parry-right"
-    ],
-    "grip_offset_m": [
-      0.02,
-      0.17,
-      -0.28
-    ],
+    "incoming_swings": ["staff-sweep", "staff-strike", "axe-strike-low"],
+    "side_grip_travel_m": [[0, 0, 0], [0.145, 0.11, -0.06]],
+    "clips": ["guard", "guard-low-left", "guard-low-right", "guard-high-right", "guard-from-cut", "parry-top", "parry-top-from-cut", "parry-left", "parry-right"],
+    "grip_offset_m": [0.02, 0.17, -0.28],
     "forward_fraction": 0.58,
     "recovery": {
-      "grip_offset_m": [
-        0.02,
-        -0.19,
-        0.1
-      ],
+      "grip_offset_m": [0.02, -0.19, 0.10],
       "forward_fraction": 0.86
     }
   },
   "view_swings": {
-    "recover-cut-right": [
-      [
-        33.82746,
-        19.18079,
-        63.88251
-      ],
-      [
-        0,
-        24,
-        14
-      ]
-    ],
-    "recover-cut-left": [
-      [
-        -33.82746,
-        19.18079,
-        -63.88251
-      ],
-      [
-        0,
-        24,
-        14
-      ]
-    ],
-    "recover-up-right": [
-      [
-        -45,
-        30,
-        0
-      ],
-      [
-        0,
-        24,
-        14
-      ]
-    ],
-    "recover-up-left": [
-      [
-        45,
-        30,
-        0
-      ],
-      [
-        0,
-        24,
-        14
-      ]
-    ],
-    "recover-down-right": [
-      [
-        -48,
-        110,
-        0
-      ],
-      [
-        0,
-        24,
-        14
-      ]
-    ],
-    "recover-down-left": [
-      [
-        48,
-        110,
-        0
-      ],
-      [
-        0,
-        24,
-        14
-      ]
-    ],
-    "recover-overhead": [
-      [
-        0,
-        109,
-        0
-      ],
-      [
-        0,
-        24,
-        14
-      ]
-    ],
+    "recover-cut-right": [[33.82746, 19.18079, 63.88251], [0, 24, 14]],
+    "recover-cut-left": [[-33.82746, 19.18079, -63.88251], [0, 24, 14]],
+    "recover-up-right": [[-45, 30, 0], [0, 24, 14]],
+    "recover-up-left": [[45, 30, 0], [0, 24, 14]],
+    "recover-down-right": [[-48, 110, 0], [0, 24, 14]],
+    "recover-down-left": [[48, 110, 0], [0, 24, 14]],
+    "recover-overhead": [[0, 109, 0], [0, 24, 14]],
     "overhead": [
       [
         0,
@@ -1059,246 +543,26 @@
         0
       ]
     ],
-    "wall-recoil-left": [
-      [
-        5,
-        24,
-        -40
-      ],
-      [
-        16,
-        30,
-        -75
-      ]
-    ],
-    "blocked-left": [
-      [
-        5,
-        24,
-        -40
-      ],
-      [
-        16,
-        30,
-        -75
-      ]
-    ],
-    "wall-recoil-right": [
-      [
-        -5,
-        24,
-        40
-      ],
-      [
-        -16,
-        30,
-        75
-      ]
-    ],
-    "blocked-right": [
-      [
-        -5,
-        24,
-        40
-      ],
-      [
-        -16,
-        30,
-        75
-      ]
-    ],
-    "wall-recoil-top": [
-      [
-        0,
-        45,
-        0
-      ],
-      [
-        0,
-        23,
-        0
-      ]
-    ],
-    "blocked-top": [
-      [
-        0,
-        45,
-        0
-      ],
-      [
-        0,
-        23,
-        0
-      ]
-    ],
-    "rebound-left": [
-      [
-        5,
-        24,
-        -40
-      ],
-      [
-        16,
-        30,
-        -75
-      ]
-    ],
-    "rebound-right": [
-      [
-        -5,
-        24,
-        40
-      ],
-      [
-        -16,
-        30,
-        75
-      ]
-    ],
-    "rebound-top": [
-      [
-        0,
-        45,
-        0
-      ],
-      [
-        0,
-        23,
-        0
-      ]
-    ],
-    "clash-left": [
-      [
-        5,
-        24,
-        -40
-      ],
-      [
-        16,
-        30,
-        -75
-      ]
-    ],
-    "clash-right": [
-      [
-        -5,
-        24,
-        40
-      ],
-      [
-        -16,
-        30,
-        75
-      ]
-    ],
-    "clash-top": [
-      [
-        5,
-        16,
-        -62
-      ],
-      [
-        8,
-        28,
-        -72
-      ]
-    ],
-    "parry-top": [
-      [
-        5,
-        16,
-        -62
-      ],
-      [
-        8,
-        28,
-        -72
-      ]
-    ],
-    "parry-top-from-cut": [
-      [
-        5,
-        16,
-        -62
-      ],
-      [
-        8,
-        28,
-        -72
-      ]
-    ],
-    "guard-from-cut": [
-      [
-        5,
-        16,
-        -62
-      ],
-      [
-        8,
-        20,
-        -65
-      ]
-    ],
-    "guard-low-left": [
-      [
-        -48,
-        106,
-        0
-      ],
-      [
-        -48,
-        106,
-        0
-      ]
-    ],
-    "guard-low-right": [
-      [
-        48,
-        106,
-        0
-      ],
-      [
-        48,
-        106,
-        0
-      ]
-    ],
-    "guard-high-right": [
-      [
-        32,
-        25,
-        -88
-      ],
-      [
-        32,
-        25,
-        -88
-      ]
-    ],
-    "parry-left": [
-      [
-        5,
-        16,
-        -62
-      ],
-      [
-        12,
-        24,
-        -88
-      ]
-    ],
-    "parry-right": [
-      [
-        5,
-        16,
-        -62
-      ],
-      [
-        -8,
-        24,
-        -36
-      ]
-    ],
+    "wall-recoil-left": [[5, 24, -40], [16, 30, -75]],
+    "blocked-left": [[5, 24, -40], [16, 30, -75]],
+    "wall-recoil-right": [[-5, 24, 40], [-16, 30, 75]],
+    "blocked-right": [[-5, 24, 40], [-16, 30, 75]],
+    "wall-recoil-top": [[0, 45, 0], [0, 23, 0]],
+    "blocked-top": [[0, 45, 0], [0, 23, 0]],
+    "rebound-left": [[5, 24, -40], [16, 30, -75]],
+    "rebound-right": [[-5, 24, 40], [-16, 30, 75]],
+    "rebound-top": [[0, 45, 0], [0, 23, 0]],
+    "clash-left": [[5, 24, -40], [16, 30, -75]],
+    "clash-right": [[-5, 24, 40], [-16, 30, 75]],
+    "clash-top": [[5, 16, -62], [8, 28, -72]],
+    "parry-top": [[5, 16, -62], [8, 28, -72]],
+    "parry-top-from-cut": [[5, 16, -62], [8, 28, -72]],
+    "guard-from-cut": [[5, 16, -62], [8, 20, -65]],
+    "guard-low-left": [[-48, 106, 0], [-48, 106, 0]],
+    "guard-low-right": [[48, 106, 0], [48, 106, 0]],
+    "guard-high-right": [[32, 25, -88], [32, 25, -88]],
+    "parry-left": [[5, 16, -62], [12, 24, -88]],
+    "parry-right": [[5, 16, -62], [-8, 24, -36]],
     "guard": [
       [
         5,
@@ -1421,18 +685,8 @@
     ]
   },
   "sounds_during_hit": [
-    "cut-left",
-    "cut-right",
-    "up-left",
-    "up-right",
-    "down-left",
-    "down-right",
-    "overhead",
-    "back",
-    "fire",
-    "staff-sweep",
-    "staff-strike",
-    "axe-strike-low"
+    "cut-left", "cut-right", "up-left", "up-right", "down-left", "down-right",
+    "overhead", "back", "fire", "staff-sweep", "staff-strike", "axe-strike-low"
   ],
   "sample_start_ms": {
     "sample/wep_lsaber_deflect_shot_03.wav": 16,
@@ -1442,64 +696,26 @@
     "sample/wep_lightsaber_miss_04.wav": 150
   },
   "sounds": {
-    "saber-guard": [
-      "sample/wep_ltsaber_vs_ltsaber_01.wav",
-      "sample/wep_ltsaber_vs_ltsaber_02.wav"
-    ],
+    "saber-guard": ["sample/wep_ltsaber_vs_ltsaber_01.wav", "sample/wep_ltsaber_vs_ltsaber_02.wav"],
     "bolt-deflect": [
       "sample/wep_lsaber_deflect_shot_01.wav",
       "sample/wep_lsaber_deflect_shot_02.wav",
       "sample/wep_lsaber_deflect_shot_03.wav",
       "sample/wep_lsaber_deflect_shot_04.wav"
     ],
-    "surface-bolt-metal": [
-      "sample/wep_lt_blaster_hit_metal.wav"
-    ],
-    "surface-bolt-wood": [
-      "sample/wep_lt_blaster_hit_wood.wav"
-    ],
-    "surface-saber-metal": [
-      "sample/wep_lsaber_hit_metal_01.wav",
-      "sample/wep_lsaber_hit_metal_02.wav",
-      "sample/wep_lsaber_hit_metal_03.wav"
-    ],
-    "surface-saber-wood": [
-      "sample/wep_lsaber_hit_wood_01.wav",
-      "sample/wep_lsaber_hit_wood_02.wav",
-      "sample/wep_lsaber_hit_wood_03.wav"
-    ],
-    "surface-bolt": [
-      "sample/wep_lt_blaster_hit_stone.wav"
-    ],
-    "surface-saber": [
-      "sample/wep_lsaber_hit_stone_01.wav",
-      "sample/wep_lsaber_hit_stone_02.wav",
-      "sample/wep_lsaber_hit_stone_03.wav"
-    ],
-    "engage-2": [
-      "voice/sample/npc_tusken_howl_01.wav",
-      "voice/sample/npc_tusken_howl_02.wav",
-      "voice/sample/npc_tusken_howl_03.wav"
-    ],
-    "engage-3": [
-      "voice/sample/npc_gamor_grunt_01.wav",
-      "voice/sample/npc_gamor_grunt_02.wav"
-    ],
-    "defeat-0": [
-      "sample/wep_lightsaber_off.wav"
-    ],
-    "impact-bolt": [
-      "sample/wep_lt_blaster_hit_flesh.wav"
-    ],
-    "impact-staff-impact": [
-      "sample/wep_blunt_vibro_hit_metal.wav"
-    ],
-    "staff-sweep": [
-      "sample/wep_lrg_blunt_miss.wav"
-    ],
-    "axe-strike-low": [
-      "sample/wep_lrg_blunt_miss.wav"
-    ],
+    "surface-bolt-metal": ["sample/wep_lt_blaster_hit_metal.wav"],
+    "surface-bolt-wood": ["sample/wep_lt_blaster_hit_wood.wav"],
+    "surface-saber-metal": ["sample/wep_lsaber_hit_metal_01.wav", "sample/wep_lsaber_hit_metal_02.wav", "sample/wep_lsaber_hit_metal_03.wav"],
+    "surface-saber-wood": ["sample/wep_lsaber_hit_wood_01.wav", "sample/wep_lsaber_hit_wood_02.wav", "sample/wep_lsaber_hit_wood_03.wav"],
+    "surface-bolt": ["sample/wep_lt_blaster_hit_stone.wav"],
+    "surface-saber": ["sample/wep_lsaber_hit_stone_01.wav", "sample/wep_lsaber_hit_stone_02.wav", "sample/wep_lsaber_hit_stone_03.wav"],
+    "engage-2": ["voice/sample/npc_tusken_howl_01.wav", "voice/sample/npc_tusken_howl_02.wav", "voice/sample/npc_tusken_howl_03.wav"],
+    "engage-3": ["voice/sample/npc_gamor_grunt_01.wav", "voice/sample/npc_gamor_grunt_02.wav"],
+    "defeat-0": ["sample/wep_lightsaber_off.wav"],
+    "impact-bolt": ["sample/wep_lt_blaster_hit_flesh.wav"],
+    "impact-staff-impact": ["sample/wep_blunt_vibro_hit_metal.wav"],
+    "staff-sweep": ["sample/wep_lrg_blunt_miss.wav"],
+    "axe-strike-low": ["sample/wep_lrg_blunt_miss.wav"],
     "staff-strike": [
       "sample/wep_lrg_blunt_miss.wav"
     ],
@@ -1555,30 +771,12 @@
       "sample/wep_lsaber_hit_flesh_01.wav",
       "sample/wep_lsaber_hit_flesh_02.wav"
     ],
-    "blocked-left": [
-      "sample/wep_ltsaber_vs_ltsaber_01.wav",
-      "sample/wep_ltsaber_vs_ltsaber_02.wav"
-    ],
-    "blocked-right": [
-      "sample/wep_ltsaber_vs_ltsaber_01.wav",
-      "sample/wep_ltsaber_vs_ltsaber_02.wav"
-    ],
-    "blocked-top": [
-      "sample/wep_ltsaber_vs_ltsaber_01.wav",
-      "sample/wep_ltsaber_vs_ltsaber_02.wav"
-    ],
-    "clash-left": [
-      "sample/wep_ltsaber_vs_ltsaber_01.wav",
-      "sample/wep_ltsaber_vs_ltsaber_02.wav"
-    ],
-    "clash-right": [
-      "sample/wep_ltsaber_vs_ltsaber_01.wav",
-      "sample/wep_ltsaber_vs_ltsaber_02.wav"
-    ],
-    "clash-top": [
-      "sample/wep_ltsaber_vs_ltsaber_01.wav",
-      "sample/wep_ltsaber_vs_ltsaber_02.wav"
-    ],
+    "blocked-left": ["sample/wep_ltsaber_vs_ltsaber_01.wav", "sample/wep_ltsaber_vs_ltsaber_02.wav"],
+    "blocked-right": ["sample/wep_ltsaber_vs_ltsaber_01.wav", "sample/wep_ltsaber_vs_ltsaber_02.wav"],
+    "blocked-top": ["sample/wep_ltsaber_vs_ltsaber_01.wav", "sample/wep_ltsaber_vs_ltsaber_02.wav"],
+    "clash-left": ["sample/wep_ltsaber_vs_ltsaber_01.wav", "sample/wep_ltsaber_vs_ltsaber_02.wav"],
+    "clash-right": ["sample/wep_ltsaber_vs_ltsaber_01.wav", "sample/wep_ltsaber_vs_ltsaber_02.wav"],
+    "clash-top": ["sample/wep_ltsaber_vs_ltsaber_01.wav", "sample/wep_ltsaber_vs_ltsaber_02.wav"],
     "stagger": [
       "sample/wep_ltsaber_vs_ltsaber_01.wav",
       "sample/wep_ltsaber_vs_ltsaber_02.wav"
@@ -1604,33 +802,13 @@
   },
   "scorch_heat_spread": 1.0,
   "scorch_soot_transparency": 1.0,
-  "contact_clips": [
-    "parry-top",
-    "parry-top-from-cut",
-    "parry-left",
-    "parry-right",
-    "clash-top",
-    "clash-left",
-    "clash-right"
-  ],
+  "contact_clips": ["parry-top", "parry-top-from-cut", "parry-left", "parry-right", "clash-top", "clash-left", "clash-right"],
   "chase_on_entry": true,
   "windups": {
     "0": {
       "attack": {
         "duration_ms": 500,
-        "interruptible_clips": [
-          "jump",
-          "jump-forward",
-          "jump-back",
-          "jump-run",
-          "recover-cut-right",
-          "recover-cut-left",
-          "recover-up-right",
-          "recover-up-left",
-          "recover-down-right",
-          "recover-down-left",
-          "recover-overhead"
-        ],
+        "interruptible_clips": ["jump", "jump-forward", "jump-back", "jump-run", "recover-cut-right", "recover-cut-left", "recover-up-right", "recover-up-left", "recover-down-right", "recover-down-left", "recover-overhead"],
         "recovery": {
           "duration_ms": 400,
           "neutral": {
@@ -1658,28 +836,11 @@
       "guard": {
         "min_energy": 8,
         "follow_through": {
-          "from": [
-            "overhead",
-            "down-right",
-            "up-right",
-            "cut-right",
-            "down-left",
-            "up-left",
-            "cut-left",
-            "back"
-          ],
+          "from": ["overhead", "down-right", "up-right", "cut-right", "down-left", "up-left", "cut-left", "back"],
           "clip": "guard-from-cut",
           "start_fraction": 0.72
         },
-        "interruptible_clips": [
-          "recover-cut-right",
-          "recover-cut-left",
-          "recover-up-right",
-          "recover-up-left",
-          "recover-down-right",
-          "recover-down-left",
-          "recover-overhead"
-        ],
+        "interruptible_clips": ["recover-cut-right", "recover-cut-left", "recover-up-right", "recover-up-left", "recover-down-right", "recover-down-left", "recover-overhead"],
         "duration_ms": 500,
         "clips": [
           "guard",
