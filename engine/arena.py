@@ -1315,7 +1315,7 @@ def projectiles(s, nav=None, players=()):
                 t = travel * j / 17
                 x, y, z = (a + d * t for a, d in zip(origin, direction))
                 surface = nav.locate(x, z, b.get("cell"), b.get("ground", 0.0))
-                if nav.platforms and surface:
+                if nav.platforms and not nav.furniture_bins and surface:
                     contact = nav.tabletop_crossing(origin, direction, travel*(j-1)/17, t, surface[0])
                     if contact is not None:
                         wall = contact

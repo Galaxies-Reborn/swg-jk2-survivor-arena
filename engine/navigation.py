@@ -39,6 +39,16 @@ class Navigation:
             for x in range(math.floor(min(a[0], b[0], c[0])/2), math.floor(max(a[0], b[0], c[0])/2)+1):
                 for z in range(math.floor(min(a[2], b[2], c[2])/2), math.floor(max(a[2], b[2], c[2])/2)+1):
                     self.wall_bins[cell, x, z].append(face)
+        # Small 3D bins exclude furniture below a high cut or above a
+        # low shot. Walking still uses the separate support footprints.
+        self.furniture_bins = defaultdict(list)
+        for cell, (a, b, c) in data.get("furniture_faces", ()):
+            face = (tuple(a), tuple(y-x for x, y in zip(a, b)), tuple(y-x for x, y in zip(a, c)))
+            xs, ys, zs = (range(math.floor(min(v)*2), math.floor(max(v)*2)+1) for v in zip(a,b,c))
+            for x in xs:
+                for y in ys:
+                    for z in zs:
+                        self.furniture_bins[cell, x, y, z].append(face)
         self.doors = defaultdict(list)
         self.deployment = data.get("deployment", (0., 0.))
         self.platforms = defaultdict(list)
@@ -133,9 +143,9 @@ class Navigation:
                 best = match
         return best[2:] if best is not None else None
 
-    def _wall_intersection(self, cell, hilt, tip):
-        """Fraction and unnormalized face normal of the nearest shell hit across open portals."""
-        if not self.wall_bins or not cell:
+    def _wall_intersection(self, cell, hilt, tip, *, furniture=False):
+        """Nearest segment hit in this cell and overlapping open portals."""
+        if not cell:
             return None
         dx, dy, dz = (b-a for a, b in zip(hilt, tip))
         cells = [cell]
@@ -148,26 +158,42 @@ class Navigation:
         for x in range(math.floor(x0/2), math.floor(x1/2)+1):
             for z in range(math.floor(z0/2), math.floor(z1/2)+1):
                 for owner in cells:
-                    for a, (bx, by, bz), (cx, cy, cz) in self.wall_bins.get((owner, x, z), ()):
-                        px, py, pz = dy*cz-dz*cy, dz*cx-dx*cz, dx*cy-dy*cx
-                        det = bx*px + by*py + bz*pz
-                        if abs(det) < 1e-8:
-                            continue
-                        sx, sy, sz = hilt[0]-a[0], hilt[1]-a[1], hilt[2]-a[2]
-                        u = (sx*px + sy*py + sz*pz) / det
-                        if not 0 <= u <= 1:
-                            continue
-                        qx, qy, qz = sy*bz-sz*by, sz*bx-sx*bz, sx*by-sy*bx
-                        v = (dx*qx + dy*qy + dz*qz) / det
-                        if v < 0 or u+v > 1:
-                            continue
-                        t = (cx*qx + cy*qy + cz*qz) / det
-                        if 0 <= t <= 1 and (nearest is None or t < nearest[0]):
-                            nearest = (t, (by*cz-bz*cy, bz*cx-bx*cz, bx*cy-by*cx))
+                    faces = self.wall_bins.get((owner, x, z))
+                    if faces:
+                        nearest = self._nearest_hit(faces, hilt, dx, dy, dz, nearest)
+        if furniture and self.furniture_bins:
+            y0, y1 = sorted((hilt[1], tip[1]))
+            for owner in cells:
+                for x in range(math.floor(x0*2), math.floor(x1*2)+1):
+                    for y in range(math.floor(y0*2), math.floor(y1*2)+1):
+                        for z in range(math.floor(z0*2), math.floor(z1*2)+1):
+                            faces = self.furniture_bins.get((owner, x, y, z))
+                            if faces:
+                                nearest = self._nearest_hit(faces, hilt, dx, dy, dz, nearest)
+        return nearest
+
+    @staticmethod
+    def _nearest_hit(faces, hilt, dx, dy, dz, nearest):
+        for a, (bx, by, bz), (cx, cy, cz) in faces:
+            px, py, pz = dy*cz-dz*cy, dz*cx-dx*cz, dx*cy-dy*cx
+            det = bx*px + by*py + bz*pz
+            if abs(det) < 1e-8:
+                continue
+            sx, sy, sz = hilt[0]-a[0], hilt[1]-a[1], hilt[2]-a[2]
+            u = (sx*px + sy*py + sz*pz) / det
+            if not 0 <= u <= 1:
+                continue
+            qx, qy, qz = sy*bz-sz*by, sz*bx-sx*bz, sx*by-sy*bx
+            v = (dx*qx + dy*qy + dz*qz) / det
+            if v < 0 or u+v > 1:
+                continue
+            t = (cx*qx + cy*qy + cz*qz) / det
+            if 0 <= t <= 1 and (nearest is None or t < nearest[0]):
+                nearest = (t, (by*cz-bz*cy, bz*cx-bx*cz, bx*cy-by*cx))
         return nearest
 
     def blade_wall(self, cell, hilt, tip, *, previous=None):
-        hit = self._wall_intersection(cell, hilt, tip)
+        hit = self._wall_intersection(cell, hilt, tip, furniture=True)
         if hit:
             fraction, normal = hit
             delta = tuple(b-a for a, b in zip(hilt, tip))
@@ -414,7 +440,7 @@ class Navigation:
         # Walkable floor sometimes continues underneath a thin wall mesh.
         # Check the torso path as well as the floor support under the feet.
         y = actor.get("ground", 0.) + 1.
-        return self.blade_wall(actor.get("cell"), (actor["x"], y, actor["z"]), (x, y, z)) is not None
+        return self._wall_intersection(actor.get("cell"), (actor["x"], y, actor["z"]), (x, y, z)) is not None
 
     def _wide_clear(self, actor, target, avoid_shell=False):
         dx, dz = target["x"] - actor["x"], target["z"] - actor["z"]

@@ -1739,7 +1739,27 @@ def rules(kernel):
                               cell=cell, ground=ground, damage=10, life=10)]
         trace = projectiles(shot, nav)[0]
         assert not shot["bolts"] and abs(trace[4] - top) < 1e-6
-        shot["bolts"] = [dict(pos=[cx, top - .12, cz], dir=[1., 0., 0.],
+        if nav.furniture_bins:
+            # The pedestal occupies the original center ray under the table.
+            # A parallel ray passes through the opening beside it.
+            shot["bolts"] = [dict(pos=[cx, top - .12, cz], dir=[1., 0., 0.],
+                                  cell=cell, ground=ground, damage=10, life=10)]
+            trace, = projectiles(shot, nav)
+            assert not shot["bolts"] and cx < trace[3] < cx + .4
+            hit = nav.blade_wall(3, (-25.6, .82, 12.), (-23.7, .82, 12.))
+            assert hit and -24.87 < hit[0][0] < -24.84 and hit[1] > .45
+            assert nav.blade_wall(3, (-25.6, 1.20, 12.), (-23.7, 1.20, 12.)) is None
+            for x, protected in [(-24.25, True), (-25.1, False)]:
+                victim = actor(3, x, 12., 2)
+                shot["enemies"] = [victim]
+                health = victim["health"]
+                shot["bolts"] = [dict(pos=[-25.45, .82, 12.], dir=[1., 0., 0.],
+                                      cell=3, ground=0., damage=10, life=10)]
+                projectiles(shot, nav)
+                assert victim["health"] == (health if protected else health - 10)
+            shot["enemies"] = []
+            print("PASS chair back intercepts a low sweep, high sweep clears, table pedestal stops a bolt")
+        shot["bolts"] = [dict(pos=[cx, top - .12, cz + .35], dir=[1., 0., 0.],
                               cell=cell, ground=ground, damage=10, life=10)]
         projectiles(shot, nav)
         assert shot["bolts"]
