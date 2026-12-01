@@ -122,6 +122,8 @@ The optional `motion/return-acceleration.json` sets initial first-person angular
 
 `motion/switch-lift.json` controls hand placement while switching into first person during a lateral cut. A weight of zero retains the forward reach of the grip. A weight of one uses the available vertical space to lift the hilt into frame. Each entry names a cut from `return_pairs`. Omitted cuts use one.
 
+The optional `motion/return-grip-m.json` maps a linked cut to a grip offset in metres in the first-person weapon pivot. Its components follow the pivot X, Y and Z axes. The offset peaks midway through the action and fades at both ends. Each vector is limited to 0.30 m.
+
 `motion/return-phase-ms.json` lets each cut in `return_pairs` override the shared phase offset when one lateral strike links directly into another. Values are milliseconds between -80 and 80. A negative value holds the wrist longer near the outgoing guard before it crosses center. The adjustment tapers to zero at both ends of the clip. Preparations and omitted cuts use the shared timing.
 
 The optional motion/preparation-turn-rad-s.json file sets the preferred peak first-person turn speed for a named lateral preparation, in radians per second. A wider redirect gets more time to turn the wrist, up to 200 ms. The next authorized strike can take over immediately.
