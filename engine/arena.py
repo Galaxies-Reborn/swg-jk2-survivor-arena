@@ -284,7 +284,7 @@ def actor(slot, x, z, style):
     )
 
 
-def start(a, clip, ticks, now):
+def start(a, clip, ticks, now, *, carry_turn=False):
     a.pop("riposte_step", None)
     a.pop("stride_swing", None)
     a.pop("low_redirect", None)
@@ -303,9 +303,10 @@ def start(a, clip, ticks, now):
     if clip == "down":
         a.pop("drop_pose", None)
     if clip in ("stagger", "down"):
-        a.pop("recovery_turn_rate", None)
-        if a["style"] == 0:
-            a.pop("recover_facing", None)
+        if not carry_turn:
+            a.pop("recovery_turn_rate", None)
+            if a["style"] == 0:
+                a.pop("recover_facing", None)
         if "lift_tick" in a or clip == "down":
             a.pop("takeoff", None)
             a.pop("jump_clip", None)
@@ -1088,7 +1089,7 @@ def melee(p, enemies, now, nav=None, paths=None):
             if planted and e["health"] and damage < RIPOSTE_DAMAGE:
                 continue
             if e["health"]:
-                start(e, "stagger", 4, now)
+                start(e, "stagger", 4, now, carry_turn=e["style"] == 0)
                 e["follow_until"] = -1
             recoil_tick = now if e["style"] == 2 else None
             push(e, p, 0.18, nav, raider_hit_tick=recoil_tick)
@@ -1218,6 +1219,11 @@ def projectiles(s, nav=None, players=()):
                 nearest["contact_kind"] = "bolt-hit"
                 nearest["bolt_direction"] = direction
                 hurt(nearest, b["damage"], s["clock"])
+                if (nearest["health"] and nearest["style"] == 0 and nearest.get("recover_facing")
+                        and nearest["clip"] in ("idle", "walk") and b["damage"] > 0):
+                    # The turning pose would otherwise mask the hit. Let the
+                    # duelist flinch and carry its planted step into recovery.
+                    start(nearest, "stagger", 3, s["clock"], carry_turn=True)
         elif (
             wall > length
             and b.get("ground", 0.0) < end[1] < b.get("ground", 0.0) + 3.8
@@ -1359,13 +1365,21 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
     dist = math.hypot(dx, dz)
     # Commit the facing at the beginning of a cut so its telegraph can be dodged.
     saber_rebound = e["style"] == 0 and e["clip"] == "stagger" and e.get("rebound_pose")
-    if e["clip"] == "stagger" and (e["style"] in (2, 3) or saber_rebound):
+    if e["clip"] == "stagger" and e["style"] in (0, 2, 3):
         e["recover_facing"] = True
     if e.get("recover_facing"):
         # Keep the committed saber bearing throughout the published clash.
         # The final tick can begin the pivot into the next action.
-        turn_age = e["duration"] - 1 if saber_rebound else 2
-        if e["clip"] != "stagger" or e["age"] >= turn_age:
+        turn_age = e["duration"] - 1 if saber_rebound else min(2, e["duration"] - 1)
+        if e["clip"] == "stagger" and e["age"] < turn_age:
+            # A body hit can interrupt a planted step. Brake its existing
+            # rotation while the struck shoulder reacts.
+            rate = e.get("recovery_turn_rate", 0.)
+            if rate:
+                rate = math.copysign(max(0., abs(rate) - LANDING_TURN), rate)
+                e["recovery_turn_rate"] = rate
+                e["yaw"] = math.remainder(e["yaw"] + rate, math.tau)
+        else:
             wanted = math.atan2(dx, dz)
             delta = math.remainder(wanted - e["yaw"], math.tau)
             desired = math.copysign(recovery_turn_step(abs(delta)), delta)
@@ -1423,7 +1437,12 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
         start(e, "fire", 18 if second_shot else 12, now)
         return
     if e["duration"] and e["age"] >= e["duration"]:
+        damage_pose = e.get("damage_pose") if e["style"] == 0 and e.get("recover_facing") else None
+        finishing_hit = e["clip"] == "stagger" and damage_pose and damage_pose[0] == e["serial"] and not e.get("rebound_pose")
         finish(e, now)
+        if finishing_hit:
+            tick, reaction = damage_pose
+            e["recovery_pose"] = [reaction, tick, 6]
     if e["duration"]:
         if e["style"] in (2, 3) and e["clip"] in ("overhead", "staff-sweep"):
             staff_attack(s, e, players, nav)
@@ -1672,7 +1691,7 @@ def step(state, seats, k):
             elapsed = s["clock"] - tick
             # Keep the landed foot pose while the raider brakes through a
             # target change. The next step or attack takes over directly.
-            hold_landing = a.get("recover_facing") and clip.startswith("staff-turn-")
+            hold_landing = a.get("recover_facing") and (clip.startswith("staff-turn-") or clip == "stagger")
             if elapsed >= 0 and (elapsed < duration or hold_landing) and (clip != "rise" or a["clip"] == "idle"):
                 view.update(
                     clip=clip, serial=tick, elapsed_ms=min(elapsed, duration) * 50, duration_ms=duration * 50

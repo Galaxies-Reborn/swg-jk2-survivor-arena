@@ -320,6 +320,36 @@ def wall_reactions(kernel):
     print("PASS wall scrape, square stop, occlusion and buffered directional recovery")
 
 
+def interrupted_duelist_turn(k):
+    for bolt in (False, True):
+        attacker = actor(1, 0., -1., 0)
+        peer = actor(2, 0.95, -0.1, 0)
+        enemy = actor(3, 0., 0., 0)
+        enemy.update(yaw=math.radians(162), recover_facing=True, recovery_turn_rate=math.radians(-12),
+                     recovery_pose=["staff-turn-right-90", 19, 6])
+        state = fresh()
+        state.update(clock=20, wave=1, phase="fighting", players={"1": attacker, "2": peer}, enemies=[enemy])
+        seats = [dict(slot=i, epoch=0, inputs=[]) for i in (1, 2)]
+        if bolt:
+            state["bolts"] = [dict(pos=[0., 1.2, -0.55], dir=[0., 0., 1.], damage=14, life=2)]
+        else:
+            attacker.update(clip="overhead", age=3, duration=10, serial=17)
+        turns = []
+        for _ in range(15):
+            previous = enemy["yaw"]
+            _, frame = step(state, seats, k)
+            row = next(a for a in frame["actors"] if a["slot"] == 3)
+            turns.append(math.degrees(math.remainder(row["yaw"] - previous, math.tau)))
+            assert row["health"] == (86 if bolt else 68)
+            if row["clip"] in CUTS:
+                break
+            assert row["clip"] == "stagger"
+        assert row["clip"] in CUTS
+        assert math.isclose(turns[0], -6.) and math.isclose(turns[1], 0., abs_tol=1e-7)
+        assert max(abs(t) for t in turns) <= 18.000001
+        assert all(abs(a - b) <= 6.000001 for a, b in zip(turns, turns[1:]))
+
+
 def simultaneous_cuts(k):
     for enemy_age, should_clash in ((4, True), (5, False)):
         player = actor(1, 0., 0., 0)
@@ -592,6 +622,7 @@ def rules(kernel):
         assert all(e["health"] == (86 if e["z"] == 0.80 else 100) for e in state["enemies"])
     k = Kernel(kernel)
     simultaneous_cuts(k)
+    interrupted_duelist_turn(k)
     damage_animation(k)
     wall_reactions(k)
     v = actor(1, 0, 0, 0)
