@@ -29,6 +29,7 @@ def tabletop_edges(vertices):
 class Navigation:
     def __init__(self, path):
         data = json.loads(path.read_bytes())
+        self.recipe_hash = data.get("recipe_sha256")
         self.bins = defaultdict(list)
         self.wall_bins = defaultdict(list)
         for cell, (a, b, c) in data.get("walls", ()):
@@ -215,12 +216,16 @@ class Navigation:
         return first
 
     def recover_floor(self, actor):
-        # Only legacy checkpoints lack the underlying floor at a furnished venue.
-        if not self.platforms or "floor_ground" in actor or "cell" not in actor:
+        # Recheck saved feet once when the host installs new furniture supports.
+        if not self.platforms or actor.get("cell") is None:
             return
-        x, z, cell, floor = actor["x"], actor["z"], actor["cell"], actor.get("ground", 0.)
+        if "floor_ground" in actor and actor.get("floor_recipe") == self.recipe_hash:
+            return
+        actor["floor_recipe"] = self.recipe_hash
+        x, z, cell = actor["x"], actor["z"], actor["cell"]
+        floor = actor.get("floor_ground", actor.get("ground", 0.))
         top = self.platform_top(x, z, cell, floor)
-        if top is not None and floor + actor["y"] < top:
+        if top is not None and actor.get("ground", floor) + actor["y"] < top - 0.012:
             for ring in range(1, 13):
                 for spoke in range(16):
                     angle = spoke * math.tau / 16

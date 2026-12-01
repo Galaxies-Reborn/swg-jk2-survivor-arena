@@ -4,5 +4,9 @@
     "object/tangible/furniture/tatooine/shared_frn_tatt_table_cantina_table_1.iff",
     "object/tangible/furniture/tatooine/shared_frn_tatt_table_cantina_table_2.iff",
     "object/tangible/furniture/tatooine/shared_frn_tatt_table_cantina_table_3.iff"
+  ],
+  "tiered_platform_templates": [
+    "object/tangible/furniture/tatooine/shared_frn_tatt_chair_cantina_seat.iff",
+    "object/tangible/furniture/tatooine/shared_frn_tatt_chair_cantina_seat_2.iff"
   ]
 }

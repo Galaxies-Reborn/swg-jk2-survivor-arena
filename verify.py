@@ -1500,7 +1500,7 @@ def rules(kernel):
         (1, 0, "jump-forward"),
         (1, 4, "jump-run"),
     ]:
-        jumper = actor(1, -0.55, 0, 0)
+        jumper = actor(1, nav.deployment[0] - 0.55, nav.deployment[1], 0)
         jumper["vz"] = speed
         seat = dict(
             slot=1,
@@ -1571,7 +1571,7 @@ def rules(kernel):
                 assert fighter["duration"] == 0 and blade(fighter, 0.5) is None
     print("PASS seven directional saber recoveries finish without extending the hit window")
     for action_tick in (0, JUMP_PREP + JUMP_FLIGHT - 3):
-        jumper = actor(1, -0.55, 0, 0)
+        jumper = actor(1, nav.deployment[0] - 0.55, nav.deployment[1], 0)
         state = fresh()
         saw_cut = saw_recovery = False
         for tick in range(JUMP_TICKS + 1):
@@ -1748,7 +1748,29 @@ def rules(kernel):
         nav.recover_floor(embedded)
         assert nav.platform_top(embedded["x"], embedded["z"], cell, embedded["ground"]) is None
         print("PASS tabletop edge, jump support, step-off height and checkpoint recovery")
-    v = actor(1, -0.55, 0.0, 0)
+    if nav.recipe_hash:
+        runner = actor(1, -25.4, 12., 0)
+        for _ in range(10):
+            k.move(runner, 0, -1)
+        stopped = runner["x"]
+        assert -25.4 < stopped < -25.0 and nav.platform_top(stopped, 12., 3, 0.) is None
+        for _ in range(8):
+            k.move(runner, 0, 1)
+        assert runner["x"] < stopped - 1.
+        seat = nav.platform_top(-24., 12., 3, 0.)
+        back = nav.platform_top(-24.8, 12., 3, 0.)
+        assert 0.3 < seat < 0.6 and back > seat + 0.4
+        embedded = actor(1, -25.03, 12., 0)
+        embedded.update(cell=3, floor_ground=0., ground=0.)
+        nav.recover_floor(embedded)
+        assert nav.platform_top(embedded["x"], embedded["z"], 3, 0.) is None
+        supported = actor(1, -24., 12., 0)
+        supported.update(cell=3, floor_ground=0., ground=seat)
+        nav.recover_floor(supported)
+        assert (supported["x"], supported["z"], supported["ground"]) == (-24., 12., seat)
+        print("PASS cantina chair seat, backrest, reverse strafe and checkpoint recovery")
+    # Cross the portal along the open aisle beside the seating.
+    v = actor(1, -4.0, 0.0, 0)
     for _ in range(30):
         k.move(v, 1, 0)
     assert v["cell"] == 3 and v["z"] > 4
