@@ -1103,8 +1103,12 @@ def rules(kernel):
             if fighter["clip"] == "cut-left":
                 break
         assert fighter["clip"] == "cut-left"
-        assert pack["cut_playback_ms"][str(ticks * 50)] == (first_age + elapsed) * 50
-    print("PASS authored swing playback meets the first linked return cut for every player attack duration")
+        # The long opener still has 30 ms of follow-through at the link.
+        # Shorter cuts hand off at their authored endpoint.
+        follow_through_ms = 30 if ticks == 10 else 0
+        link_ms = (first_age + elapsed) * 50
+        assert pack["cut_playback_ms"][str(ticks * 50)] == link_ms + follow_through_ms
+    print("PASS held cuts link on time and retain the long opener's follow-through")
     print(
         "PASS braking strafe into cut and buffered opposite/same-side links",
         returning,
