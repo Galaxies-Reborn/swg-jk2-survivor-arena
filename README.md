@@ -128,4 +128,4 @@ The optional `motion/return-grip-m.json` maps a linked cut to a grip offset in m
 
 The optional motion/preparation-turn-rad-s.json file sets the preferred peak first-person turn speed for a named lateral preparation, in radians per second. A wider redirect gets more time to turn the wrist, up to 200 ms. The next authorized strike can take over immediately.
 
-The optional `fx/beam-light-range-m.json` sets the range in metres for each blade light. The arena uses 1.7 m to keep opposing blade colors distinct on nearby surfaces.
+The optional `fx/beam-light-range-m.json` sets the range in metres for each blade light. The arena uses 1.7 m to keep opposing blade colors distinct on nearby surfaces. The optional `fx/beam-core-light-fraction.json` blends white core light into the colored spill in linear RGB. The arena uses 0.08. Omitting the file gives the spill the blade tint alone.
