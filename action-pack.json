@@ -786,7 +786,9 @@
   "particle_contact_trails": true,
   "surface_scars": true,
   "contact_materials": {
-    "shader/frn_all_chep_bookcase_s01_as8.sht": "wood"
+    "shader/frn_all_chep_bookcase_s01_as8.sht": "wood",
+    "shader/tatt_door1_as8.sht": "metal",
+    "shader/tatt_door1_cs8.sht": "metal"
   },
   "scorch_heat_spread": 1.0,
   "scorch_soot_transparency": 1.0,
