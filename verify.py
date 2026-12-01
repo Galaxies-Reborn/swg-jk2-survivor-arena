@@ -764,6 +764,20 @@ def rules(kernel):
         body["age"] = 8
         hilt, tip = blade(body, .1)
         assert math.isclose(math.dist(hilt, tip), .99) and tip[1] < hilt[1]
+        # A held reversal crosses a grounded Jawa at waist height on both
+        # passes. Moving the target above the edge clears the whole sweep.
+        for direction in ("cut-left", "cut-right"):
+            body.update(clip=direction, duration=8)
+            contacts = []
+            for age in range(1, 9):
+                body["age"] = age
+                for substep in (.25, .5, .75, 1.):
+                    if segment := blade(body, substep):
+                        assert math.isclose(math.dist(*segment), .99)
+                        assert saber_body_contact(*segment, dict(target, ground=base + .85)) is None
+                        if contact := saber_body_contact(*segment, target):
+                            contacts.append(contact)
+            assert contacts and all(.45 < point[1] - base < .70 for point in contacts)
     print("PASS elevated Jawa and Ewok saber boundaries, projectile caps and committed rifle aim")
     neutral_attack = dict(release, button="attack")
     hint = pack["windups"]["0"]["attack"]["recovery"]

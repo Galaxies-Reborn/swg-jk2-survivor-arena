@@ -854,6 +854,17 @@ def advance_saber_recoil(actor, now, nav):
         del actor["saber_recoil"]
 
 
+def compact_blade(actor, yaw, height, reach, tilt):
+    pitch = actor["pitch"]
+    forward = reach * math.cos(pitch)
+    hilt = (actor["x"] + forward * math.sin(yaw),
+            actor["y"] + actor.get("ground", 0.) + height + reach * math.sin(pitch),
+            actor["z"] + forward * math.cos(yaw))
+    span = 0.99 * math.cos(pitch + tilt)
+    return hilt, (hilt[0] + span * math.sin(yaw), hilt[1] + 0.99 * math.sin(pitch + tilt),
+                  hilt[2] + span * math.cos(yaw))
+
+
 def blade(actor, frame_fraction):
     """Return a hilt and tip at the same sub-frame time for both combatants."""
     if actor["clip"] not in CUTS:
@@ -897,21 +908,22 @@ def blade(actor, frame_fraction):
         t *= 0.15 + 0.85 * t
     yaw = actor["yaw"] - start_yaw - (end_yaw - start_yaw) * t
     pitch = actor["pitch"]
+    if linked_side and not stride and (reach := SHORT_RETURN_REACH.get(actor.get("short_preset"))):
+        # The compact wrists dip through center and lift at the outer guard.
+        # Both directions visit the same two guards in reverse order.
+        side_phase = t if actor["clip"] == "cut-right" else 1. - t
+        bearing = 0.94 - 2.22 * side_phase
+        yaw = actor["yaw"] + bearing
+        outer = math.sin(bearing) ** 2
+        height, extension = reach
+        return compact_blade(actor, yaw, height + 0.05 * outer, extension, -0.07 + 0.28 * outer)
     if actor["clip"] == "overhead" and (profile := SHORT_OVERHEAD.get(actor.get("short_preset"))):
         # The compact rigs extend their wrists while rolling the blade down.
         # Apply aim pitch at hand height, including when the fighter jumps.
         high, low, near, extended, angle = profile
         reach = near + (extended - near) * t
         height = high + (low - high) * t
-        base = actor["y"] + actor.get("ground", 0.)
-        forward = reach * math.cos(pitch)
-        hilt = (actor["x"] + forward * math.sin(yaw),
-                base + height + reach * math.sin(pitch),
-                actor["z"] + forward * math.cos(yaw))
-        tilt = pitch + angle + (-0.44 - angle) * t
-        span = 0.99 * math.cos(tilt)
-        return hilt, (hilt[0] + span * math.sin(yaw), hilt[1] + 0.99 * math.sin(tilt),
-                      hilt[2] + span * math.cos(yaw))
+        return compact_blade(actor, yaw, height, reach, angle + (-0.44 - angle) * t)
     y = actor["y"] + actor.get("ground", 0.0) + top + (bottom - top) * t
 
     def point(distance):
@@ -1016,6 +1028,8 @@ SHORT_HIT_VOLUMES = {"jawa": (0.30, 1.05, 0.66), "ewok": (0.40, 1.35, 0.83)}
 # forward reach (metres), and initial blade pitch (radians).
 SHORT_OVERHEAD = {"ewok": (0.60, 0.43, 0.38, 0.48, 0.55),
                   "jawa": (0.71, 0.44, 0.28, 0.45, 0.76)}
+# Wrist height and extension at the center of an alternating held cut.
+SHORT_RETURN_REACH = {"ewok": (0.56, 0.54), "jawa": (0.58, 0.43)}
 # Local retail incapacitation clips span 15 and 22 frames at 30 Hz.
 SHORT_FALL_MS = {"ewok": 500, "jawa": 733}
 HUMANOID_HIT_VOLUME = (0.45, 1.88, 1.05)
