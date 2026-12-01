@@ -1269,12 +1269,22 @@ def projectiles(s, nav=None, players=()):
         best = length + 1.0
         wall = length + 1.0
         if nav:
+            cell = b.get("cell")
+            if cell is None:
+                spot = nav.locate(origin[0], origin[2], cell, b.get("ground", 0.))
+                cell = spot[0] if spot else None
+            shell = nav.blade_wall(cell, origin, end)
+            if shell:
+                end = list(shell[0])
+                wall = min(length, math.dist(origin, end))
+            # Search for closer floor and tabletop hits only along exposed flight.
+            travel = min(length, wall)
             for j in range(1, 18):
-                t = length * j / 17
+                t = travel * j / 17
                 x, y, z = (a + d * t for a, d in zip(origin, direction))
                 surface = nav.locate(x, z, b.get("cell"), b.get("ground", 0.0))
                 if nav.platforms and surface:
-                    contact = nav.tabletop_crossing(origin, direction, length*(j-1)/17, t, surface[0])
+                    contact = nav.tabletop_crossing(origin, direction, travel*(j-1)/17, t, surface[0])
                     if contact is not None:
                         wall = contact
                         end = [a + d*wall for a, d in zip(origin, direction)]
@@ -1282,7 +1292,7 @@ def projectiles(s, nav=None, players=()):
                 if not surface or y < surface[1]:
                     # The first blocked sample can be over 5 cm past a jamb.
                     # Resolve the last clear point before comparing body hits.
-                    clear, blocked = length * (j - 1) / 17, t
+                    clear, blocked = travel * (j - 1) / 17, t
                     cell, ground = b.get("cell"), b.get("ground", 0.0)
                     for _ in range(10):
                         mid = (clear + blocked) * 0.5

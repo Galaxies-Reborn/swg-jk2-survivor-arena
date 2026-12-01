@@ -357,6 +357,20 @@ def wall_reactions(kernel):
     assert nav.blade_wall(1, *blade(defender, 0.))
     melee(attacker, [defender], 10, nav)
     assert defender.get("contact_kind") == "clash" and defender["clash"][3] < .45
+    # A bolt crosses this thin shell on continuous walkable floor. Resolve
+    # the first surface or body in flight order on either side of the panel.
+    for x, start_z, sign, target_z, blocked in (
+        (0., 0., 1., .88, True), (0., .9, -1., .02, True),
+        (5.5, 0., 1., .88, False), (0., 0., 1., .54, False),
+    ):
+        victim = actor(3, x, target_z, 2)
+        state = fresh()
+        state.update(enemies=[victim], bolts=[dict(pos=[x, 1., start_z], dir=[0., 0., sign],
+                                                   cell=1, ground=0., damage=14, life=8)])
+        ray, = projectiles(state, nav)
+        assert not state["bolts"] and victim["health"] == (100 if blocked else 86)
+        if blocked:
+            assert math.isclose(ray[5], .45) and "damage_pose" not in victim
     assert nav.blade_wall(1, (5.5,1,0), (5.5,1,1)) is None
     assert nav.blade_wall(1, (0,1,.8), (0,1,0)) is not None
     assert nav.blade_wall(1, (0,5,0), (0,5,1)) is None
