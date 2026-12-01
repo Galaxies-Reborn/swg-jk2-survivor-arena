@@ -99,6 +99,7 @@
       }
     },
     "jawa": {
+      "view_sleeve_fit": {"setback_m": 0.075, "radius_scale": 0.58},
       "jump_source_rig": "appearance/skeleton/all_b.skt",
       "label": "Jawa",
       "appearance": "appearance/jawa_m.sat",
