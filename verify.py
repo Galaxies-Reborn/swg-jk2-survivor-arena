@@ -743,6 +743,17 @@ def rules(kernel):
         pursue(fresh(), rifle, [body])
         _, dy, dz = rifle["aim"]
         assert math.isclose(1.42 + 3. * dy / dz, base + aim)
+        # At the opening of the damaging arc, a compact rig can cut a
+        # grounded Jawa. The humanoid's descending blade is still above it.
+        body.update(clip="overhead", age=3, duration=10)
+        target = actor(3, 0., 4., 0)
+        target.update(ground=base, short_preset="jawa")
+        hilt, tip = blade(body, .25)
+        contact = saber_body_contact(hilt, tip, target)
+        assert contact and base + .6 < contact[1] < base + 1.0
+        human = dict(body, short_preset=None)
+        assert saber_body_contact(*blade(human, .25), target) is None
+        assert math.dist(hilt, tip) == math.dist(*blade(human, .25))
     print("PASS elevated Jawa and Ewok saber boundaries, projectile caps and committed rifle aim")
     neutral_attack = dict(release, button="attack")
     hint = pack["windups"]["0"]["attack"]["recovery"]

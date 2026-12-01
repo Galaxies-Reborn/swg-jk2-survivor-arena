@@ -897,6 +897,8 @@ def blade(actor, frame_fraction):
         t *= 0.15 + 0.85 * t
     yaw = actor["yaw"] - start_yaw - (end_yaw - start_yaw) * t
     pitch = actor["pitch"]
+    if actor["clip"] == "overhead":
+        top, bottom = SHORT_OVERHEAD_HEIGHTS.get(actor.get("short_preset"), (top, bottom))
     y = actor["y"] + actor.get("ground", 0.0) + top + (bottom - top) * t
 
     def point(distance):
@@ -997,6 +999,9 @@ def timed_parry(defender, now, x, z, contact_pose=None):
 # Upright melee radius, crown height, and rifle aim height in metres.
 # Preset identity comes from the realm's selected costume for this seat.
 SHORT_HIT_VOLUMES = {"jawa": (0.30, 1.05, 0.66), "ewok": (0.40, 1.35, 0.83)}
+# Height of the overhead edge at close body contact, measured in the
+# equipped third-person poses. The two rigs carry their wrists differently.
+SHORT_OVERHEAD_HEIGHTS = {"ewok": (0.68, 0.34), "jawa": (0.99, 0.34)}
 # Local retail incapacitation clips span 15 and 22 frames at 30 Hz.
 SHORT_FALL_MS = {"ewok": 500, "jawa": 733}
 HUMANOID_HIT_VOLUME = (0.45, 1.88, 1.05)
