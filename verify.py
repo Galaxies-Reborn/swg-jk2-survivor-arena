@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from engine.arena import (
     CUTS,
+    DT,
     JUMP_TICKS,
     JUMP_PREP,
     JUMP_FLIGHT,
@@ -1608,6 +1609,40 @@ def verify_bolt_cover(worker, a, b, kernel):
     print("PASS both seats see the bolt stop on the cantina jamb and hit through the open doorway")
 
 
+def verify_airborne_defeat(worker, a, b, kernel):
+    state = fresh()
+    state.update(phase="fighting", wave=1, enemies=[actor(3, 0., 28., 2)])
+    hit = None
+    for tick in range(43):
+        if tick == 8:
+            p = state["players"]["1"]
+            assert p["y"] > 0.4 and p["clip"] in CUTS
+            state["bolts"] = [dict(pos=[p["x"] - 0.65, p["y"] + 1., p["z"] + DT * p["vz"]],
+                                   dir=[1., 0., 0.], hostile=True, damage=100, life=3)]
+        a.send("jump" if tick == 0 else "attack" if tick == 6 else "",
+               forward=int(tick <= 8), side=int(tick > 8), look=900 if tick > 8 else 0)
+        b.send()
+        job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+        state, frame = step(state, job["seats"], kernel)
+        seq = [s["seq"] for s in sorted(job["seats"], key=lambda s: s["slot"])]
+        time.sleep(0.05)
+        worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+        if tick < 8:
+            continue
+        poses = [next(row for row in seat.rows() if row["slot"] == 1) for seat in (a, b)]
+        parameters = ("x", "y", "z", "yaw", "clip", "health", "serial", "elapsed_ms")
+        assert all(poses[0][key] == poses[1][key] for key in parameters)
+        row = poses[0]
+        assert row["clip"] == "down" and row["health"] == 0
+        if hit is None:
+            hit = row
+        assert row["x"] == hit["x"] and row["yaw"] == hit["yaw"] and row["serial"] == hit["serial"]
+        if tick == 39:
+            settled = row["z"]
+    assert hit["y"] > 0.4 and row["y"] == 0 and row["z"] == settled and row["z"] - hit["z"] > 0.5
+    print("PASS both seats see a running jump cut interrupted by a lethal bolt, shared landing and settled fall")
+
+
 def verify_bolt_graze(worker, a, b, kernel):
     for offset, hits in ((0.3798, True), (0.3802, False)):
         state = fresh()
@@ -2441,6 +2476,7 @@ def live(endpoint, wasm, kernel):
         verify_strafing_doorway(worker, a, b, Kernel(kernel.resolve()))
         verify_weapon_draw(worker, a, b, Kernel(kernel.resolve()))
         verify_bolt_cover(worker, a, b, Kernel(kernel.resolve()))
+        verify_airborne_defeat(worker, a, b, Kernel(kernel.resolve()))
         verify_bolt_graze(worker, a, b, Kernel(kernel.resolve()))
         verify_backhand_finish(worker, a, b, Kernel(kernel.resolve()))
         verify_backhand_finish(worker, a, b, Kernel(kernel.resolve()), final_enemy=True)
