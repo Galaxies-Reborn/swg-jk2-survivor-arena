@@ -337,6 +337,24 @@ def simultaneous_cuts(k):
             assert clips == {"cut-right", "cut-left"} and not frame["contacts"]
             assert (player["age"], enemy["age"]) == (3, 6)
 
+    # A second seat stands closer than the attacker. Keep the duelist on
+    # its committed bearing until the clash ends, then reacquire that seat.
+    player = actor(1, 0., 0., 0)
+    player.update(clip="cut-right", serial=10, age=2, duration=10)
+    peer = actor(2, 1., 2., 0)
+    enemy = actor(3, 0.2, 2.18, 0)
+    enemy.update(clip="cut-left", serial=11, age=4, duration=13, yaw=math.pi)
+    state = fresh()
+    state.update(clock=20, phase="fighting", wave=1, players={"1": player, "2": peer}, enemies=[enemy])
+    seats = [dict(slot=i, epoch=0, inputs=[]) for i in (1, 2)]
+    for _ in range(3):
+        _, frame = step(state, seats, k)
+        row = next(row for row in frame["actors"] if row["slot"] == 3)
+        assert row["clip"].startswith("clash-") and math.isclose(row["yaw"], math.pi)
+    step(state, seats, k)
+    assert enemy["clip"] != "stagger"
+    assert math.isclose(enemy["yaw"], math.atan2(peer["x"] - enemy["x"], peer["z"] - enemy["z"]))
+
     player = actor(1, 0., 0., 0)
     enemy = actor(3, 0., 3., 0)
     enemy.update(clip="down-left", serial=10, age=1, duration=9, yaw=math.pi, riposte_step=0.45)

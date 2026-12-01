@@ -1378,7 +1378,11 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
             else:
                 e["recovery_turn_rate"] = turn
     elif e["clip"] not in CUTS and e["clip"] not in ("staff-sweep", "aim", "fire"):
-        e["yaw"] = math.atan2(dx, dz)
+        # A saber rebound carries the facing committed by the cut. The last
+        # tick finishes the reaction and may immediately choose a new attack.
+        holding_rebound = e["clip"] == "stagger" and e.get("rebound_pose") and e["age"] + 1 < e["duration"]
+        if not holding_rebound:
+            e["yaw"] = math.atan2(dx, dz)
     if e["style"] == 0 and e["clip"] in CUTS:
         if advanced_cut != e["serial"]:
             if paths is None:
