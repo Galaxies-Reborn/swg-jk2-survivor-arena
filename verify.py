@@ -1360,6 +1360,19 @@ def rules(kernel):
             if fighter["ground"] != top:
                 break
         assert abs(fighter["y"] + fighter["ground"] - top) < 1e-4
+        # Reverse strafe while momentum carries the fighter over the lip.
+        # Air acceleration starts on the substep immediately after departure.
+        for reverse in (0, 1):
+            runner = dict(last_supported, vx=5.8, vz=0., yaw=0.)
+            path = k.move(runner, 0, reverse)
+            departure = next(i for i, sample in enumerate(path) if sample[5] > .15)
+            assert 1 <= departure < len(path) - 1
+            substep = DT / (len(path) - 1)
+            edge_speed = (path[departure][0] - path[departure - 1][0]) / substep
+            air_time = (len(path) - 1 - departure) * substep
+            expected = edge_speed - reverse * 5.8 * air_time
+            assert abs(runner["vx"] - expected) < 1e-5, (runner["vx"], expected)
+        print("PASS airborne reverse strafe preserves takeoff momentum after the tabletop lip")
         falling = fresh()
         falling["players"]["1"] = fighter
         _, snapshot = step(falling, [dict(slot=1, epoch=0, inputs=[])], k)

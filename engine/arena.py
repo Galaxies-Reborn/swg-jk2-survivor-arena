@@ -190,10 +190,11 @@ class Kernel:
         v = VEC(p["vx"], 0, p["vz"])
         # JK2 PM_Friction uses a minimum control speed, so releasing a key
         # brakes to a stop. Subdivide the realm tick for stable turns/contacts.
-        grounded = p["y"] <= 0
         step = DT / 5
         wish = VEC(dx / norm, 0, dz / norm)
         for _ in range(5):
+            # The previous slide may have crossed a platform edge.
+            grounded = p["y"] <= 0
             speed = math.hypot(v[0], v[2])
             if grounded and speed:
                 stop_speed = 5.8 * (100 / 250)
