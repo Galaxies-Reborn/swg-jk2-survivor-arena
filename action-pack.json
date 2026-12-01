@@ -398,7 +398,7 @@
   },
   "local_motion": true,
   "frame_rate": 60,
-  "cut_playback_ms": {"300": 300, "400": 350, "500": 450},
+  "cut_playback_ms": {"300": 300, "400": 350, "500": 480},
   "return_tip_speed_mps": 24,
   "preparation_tip_speed_mps": 18,
   "tip_speed_by_clip_mps": {
