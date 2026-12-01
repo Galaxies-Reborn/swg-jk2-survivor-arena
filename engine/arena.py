@@ -1230,7 +1230,7 @@ def melee(p, enemies, now, nav=None, paths=None):
             if planted and e["health"] and damage < RIPOSTE_DAMAGE:
                 continue
             if e["health"]:
-                start(e, "stagger", 4, now, carry_turn=e["style"] == 0)
+                start(e, "stagger", 4, now, carry_turn=e["style"] in (0, 2, 3))
                 e["follow_until"] = -1
             recoil_tick = now if e["slot"] not in (1, 2, 31, 32) else None
             push(e, p, 0.18, nav, saber_hit_tick=recoil_tick)
@@ -1383,10 +1383,10 @@ def projectiles(s, nav=None, players=()):
                     # pursue advances once later this tick. The first six
                     # snapshots show the existing hit pose before ready.
                     start(nearest, "idle", max(7, end_age - nearest["age"]), s["clock"])
-                if (nearest["health"] and nearest["style"] == 0 and nearest.get("recover_facing")
+                if (nearest["health"] and nearest["style"] in (0, 2, 3) and nearest.get("recover_facing")
                         and nearest["clip"] in ("idle", "walk") and b["damage"] > 0):
                     # The turning pose would otherwise mask the hit. Let the
-                    # duelist flinch and carry its planted step into recovery.
+                    # fighter flinch and carry its planted step into recovery.
                     start(nearest, "stagger", 3, s["clock"], carry_turn=True)
         elif (
             wall > length
@@ -1630,8 +1630,8 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
         start(e, "fire", VOLLEY_RECOVERY_TICKS if second_shot else 12, now)
         return
     if e["duration"] and e["age"] >= e["duration"]:
-        damage_pose = e.get("damage_pose") if e["style"] == 0 and e.get("recover_facing") else None
-        finishing_hit = e["clip"] == "stagger" and damage_pose and damage_pose[0] == e["serial"] and not e.get("rebound_pose")
+        damage_pose = e.get("damage_pose") if e.get("recover_facing") else None
+        finishing_hit = e["clip"] == "stagger" and damage_pose and damage_pose[0] >= e["serial"] and not e.get("rebound_pose")
         finish(e, now)
         if finishing_hit:
             tick, reaction = damage_pose
