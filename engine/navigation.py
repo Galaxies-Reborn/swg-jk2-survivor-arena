@@ -165,12 +165,19 @@ class Navigation:
                             nearest = (t, (by*cz-bz*cy, bz*cx-bx*cz, bx*cy-by*cx))
         return nearest
 
-    def blade_wall(self, cell, hilt, tip):
+    def blade_wall(self, cell, hilt, tip, *, previous=None):
         hit = self._wall_intersection(cell, hilt, tip)
         if hit:
             fraction, normal = hit
             delta = tuple(b-a for a, b in zip(hilt, tip))
             point = tuple(a + fraction*d for a, d in zip(hilt, delta))
+            # At first contact, follow the same point on the moving blade.
+            # A blade parallel to a wall can still swing squarely into it.
+            if previous is not None:
+                old_hilt, old_tip = previous
+                travel = tuple(p - (a + fraction*(b-a)) for p, a, b in zip(point, old_hilt, old_tip))
+                if math.hypot(*travel) > 1e-5:
+                    delta = travel
             incidence = abs(sum(n*d for n, d in zip(normal, delta))) / (math.hypot(*normal) * math.hypot(*delta))
             return point, incidence
 

@@ -1127,6 +1127,7 @@ def melee(p, enemies, now, nav=None, paths=None):
            for e in enemies):
         intervals = 16
     overlap = p.get("overlap_from_cut", [])
+    previous_grip = previous_blade = None
     for sample in range(intervals + 1):
         fraction = sample / intervals
         attacker = sweep_pose(p, paths, fraction)
@@ -1137,10 +1138,11 @@ def melee(p, enemies, now, nav=None, paths=None):
         # Trace from the fighter too: at touching distance even the hilt may
         # have crossed the plane during a single simulation tick.
         root = (attacker["x"], hilt[1], attacker["z"])
-        wall = nav.blade_wall(attacker.get("cell"), root, hilt) if nav else None
+        wall = nav.blade_wall(attacker.get("cell"), root, hilt, previous=previous_grip) if nav else None
         targets = () if wall else enemies
         if nav and not wall:
-            wall = nav.blade_wall(attacker.get("cell"), hilt, tip)
+            wall = nav.blade_wall(attacker.get("cell"), hilt, tip, previous=previous_blade)
+        previous_grip, previous_blade = (root, hilt), segment
         if wall:
             tip = wall[0]
             segment = hilt, tip

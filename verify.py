@@ -323,6 +323,19 @@ def wall_reactions(kernel):
             controls(state, p, dict(epoch=0, inputs=[dict(forward=0, side=1, turn=0,
                      look=0, pitch=0, button="attack")]), kernel)
         assert p["clip"] == "ready-cut-right" and p["ready_origin"] == 0, p
+    # The blade's bearing and its direction of travel disagree on these
+    # backhands. Both reach the panel on tick six of the returning cut.
+    for yaw, gap, expected, ticks in ((-120, .30, "wall-recoil-left", 5),
+                                      (-70, 1.40, "recover-cut-left", 3)):
+        fighter = actor(1, 0., .45-gap, 0)
+        fighter.update(cell=1, clip="cut-left", duration=8, stride_swing="return", yaw=math.radians(yaw))
+        for age in range(1, 7):
+            fighter["age"] = age
+            melee(fighter, [], age, nav)
+            if age < 6:
+                assert "rebound_pose" not in fighter
+        assert (fighter["rebound_pose"], fighter["duration"]) == (expected, ticks)
+    print("PASS the returning saber knocks back on a square sweep and recovers early on a grazing sweep")
     # A committed counter-step cannot carry either the feet or the damage
     # through the panel. The same swing can advance through the open side.
     for x, blocked in ((0., True), (5.5, False)):
