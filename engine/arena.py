@@ -827,14 +827,14 @@ def move_recoil(actor, dx, dz, nav):
         actor["z"] += dz
 
 
-def push(actor, attacker, amount, nav, *, raider_hit_tick=None):
+def push(actor, attacker, amount, nav, *, saber_hit_tick=None):
     dx, dz = actor["x"] - attacker["x"], actor["z"] - attacker["z"]
     scale = amount / max(0.01, math.hypot(dx, dz))
     dx, dz = dx * scale, dz * scale
-    if raider_hit_tick is not None:
-        # Keep the raider near the cutting edge while the flinch begins.
+    if saber_hit_tick is not None:
+        # Keep the target near the cutting edge while the flinch begins.
         # Store each impulse so simultaneous co-op blows keep their own direction.
-        actor.setdefault("saber_recoil", []).append([raider_hit_tick, dx, dz])
+        actor.setdefault("saber_recoil", []).append([saber_hit_tick, dx, dz])
         dx, dz = 0.20 * dx, 0.20 * dz
     move_recoil(actor, dx, dz, nav)
 
@@ -1129,8 +1129,8 @@ def melee(p, enemies, now, nav=None, paths=None):
             if e["health"]:
                 start(e, "stagger", 4, now, carry_turn=e["style"] == 0)
                 e["follow_until"] = -1
-            recoil_tick = now if e["style"] == 2 else None
-            push(e, p, 0.18, nav, raider_hit_tick=recoil_tick)
+            recoil_tick = now if e["slot"] not in (1, 2, 31, 32) else None
+            push(e, p, 0.18, nav, saber_hit_tick=recoil_tick)
         if wall:
             point, incidence = wall
             side = contact_side(attacker, point[0], point[2])

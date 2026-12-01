@@ -553,13 +553,27 @@ def rules(kernel):
     wall = Wall()
     raider = actor(3, 0., 0., 2)
     for attacker in (actor(1, -1., 0., 0), actor(2, .036, -1., 0)):
-        push(raider, attacker, .18, wall, raider_hit_tick=5)
+        push(raider, attacker, .18, wall, saber_hit_tick=5)
     for tick_number, displacement in ((5, .036), (6, .1224), (7, .18)):
         raider = json.loads(json.dumps(raider))
         advance_saber_recoil(raider, tick_number, wall)
         assert math.isclose(raider["x"], min(.05, displacement))
         assert math.isclose(raider["z"], displacement)
     assert "saber_recoil" not in raider
+
+    for style in range(5):
+        for health in (20, 100):
+            attacker = actor(1, 0., -1., 0)
+            attacker.update(clip="overhead", age=4, duration=10)
+            target = actor(3, 0., 0., style)
+            target["health"] = health
+            melee(attacker, [target], 5, None)
+            assert target["health"] == max(0, health - 32)
+            assert math.isclose(target["z"], .036)
+            for tick, distance in ((6, .1224), (7, .18)):
+                target = json.loads(json.dumps(target))
+                advance_saber_recoil(target, tick, None)
+                assert math.isclose(target["z"], distance)
 
     for clip, sign in (("cut-left", 1), ("cut-right", -1)):
         fighter = actor(1, 0, 0, 0)
