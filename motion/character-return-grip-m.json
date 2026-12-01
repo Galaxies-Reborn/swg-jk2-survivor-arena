@@ -1,5 +1,8 @@
 {
-  "jedi-female": {"cut-left": [0.23, 0.12, 0.10]},
+  "jedi-female": {
+    "cut-right": [-0.285, -0.05, 0.00],
+    "cut-left": [0.23, 0.12, 0.10]
+  },
   "jedi-male": {
     "cut-right": [-0.18, -0.12, 0.20],
     "cut-left": [0.23, 0.12, 0.10]
