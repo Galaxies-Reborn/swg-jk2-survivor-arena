@@ -227,6 +227,18 @@ class Navigation:
             return spot
         return None
 
+    @staticmethod
+    def _set_support(actor, floor, support, on_platform=False):
+        previous = actor.get("ground", floor)
+        height = actor.get("y", 0.)
+        # Grounded feet track ramps. Airborne feet keep their world height
+        # as clearance changes beneath them. A newly placed actor has no
+        # previous floor sample, so its first sample establishes the baseline.
+        airborne = height > 0. and "ground" in actor
+        if previous != support and (airborne or previous != floor or on_platform):
+            actor["y"] = max(0., height + (previous - support))
+        actor["ground"] = support
+
     def _slide_jamb(self, actor, axis, delta, tangent, cell, ground):
         # A capsule grazing the reveal can slide toward the clear part of
         # the opening. Require walkable floor on both sides of the jamb.
@@ -258,7 +270,8 @@ class Navigation:
             if spot and self.platform_top(nx, nz, *spot) is None:
                 if self.platforms:
                     actor["floor_ground"] = spot[1]
-                actor.update(x=nx, z=nz, cell=spot[0], ground=spot[1])
+                self._set_support(actor, ground, spot[1])
+                actor.update(x=nx, z=nz, cell=spot[0])
                 return True
         return False
 
@@ -280,11 +293,10 @@ class Navigation:
                     moved.append(False)
                     continue
                 support = spot[1] if top is None else top
-                if previous != ground or top is not None:
-                    actor["y"] = max(0., feet - support)
+                self._set_support(actor, ground, support, top is not None)
                 actor[axis] += delta
                 cell, ground = spot
-                actor.update(cell=cell, ground=support)
+                actor["cell"] = cell
                 if self.platforms:
                     actor["floor_ground"] = ground
                 moved.append(True)

@@ -1219,6 +1219,22 @@ def rules(kernel):
         door = nav.entrances[i % 2]
         assert all(foe[field] == door[field] for field in ("cell", "x", "z", "ground"))
     k.navigation = nav
+    # Cross the cantina ramp in both directions at running speed. Horizontal
+    # travel must not move an airborne actor or its swept hitbox vertically.
+    for direction in (-1, 1):
+        for height in (0., .4):
+            x, z = -35.15, 18.
+            cell, ground = nav.locate(x, z, height=.6)
+            runner = actor(1, x, z, 0)
+            runner.update(cell=cell, ground=ground, floor_ground=ground,
+                          y=height, yaw=direction * math.pi / 2, vx=direction * 5.8)
+            path = k.move(runner, 1, 0)
+            assert abs(runner["ground"] - ground) > .15
+            if height:
+                assert all(abs(sample[3] + sample[5] - (ground + height)) < 1e-6 for sample in path)
+            else:
+                assert all(sample[5] == 0. for sample in path)
+    print("PASS running follows the cantina ramp and an airborne saber sweep retains its world height")
     for forward, speed, clip in [
         (0, 0, "jump"),
         (-1, 0, "jump-back"),
