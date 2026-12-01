@@ -304,6 +304,8 @@ def start(a, clip, ticks, now):
         a.pop("drop_pose", None)
     if clip in ("stagger", "down"):
         a.pop("recovery_turn_rate", None)
+        if a["style"] == 0:
+            a.pop("recover_facing", None)
         if "lift_tick" in a or clip == "down":
             a.pop("takeoff", None)
             a.pop("jump_clip", None)
@@ -1324,16 +1326,16 @@ def advance_duelist_cut(e, players, nav, paths):
         paths[e["slot"]] = [before, movement_sample(e)]
 
 
-STAFF_RECOVERY_TURN = math.radians(18)  # per 50 ms simulation tick
-STAFF_LANDING_TURN = STAFF_RECOVERY_TURN / 3
+RECOVERY_TURN = math.radians(18)  # per 50 ms simulation tick
+LANDING_TURN = RECOVERY_TURN / 3
 
 
 def recovery_turn_step(distance):
     # When the foot lands, the final three 50 ms steps can cover up to
     # 18, 12 and 6 degrees. Shorten each step for intermediate bearings.
-    return min(distance, STAFF_RECOVERY_TURN,
-               (distance + STAFF_RECOVERY_TURN) / 3,
-               (distance + STAFF_LANDING_TURN) / 2)
+    return min(distance, RECOVERY_TURN,
+               (distance + RECOVERY_TURN) / 3,
+               (distance + LANDING_TURN) / 2)
 
 
 def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
@@ -1356,20 +1358,22 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
     dx, dz = p["x"] - e["x"], p["z"] - e["z"]
     dist = math.hypot(dx, dz)
     # Commit the facing at the beginning of a cut so its telegraph can be dodged.
-    if e["style"] in (2, 3) and e["clip"] == "stagger":
+    saber_rebound = e["style"] == 0 and e["clip"] == "stagger" and e.get("rebound_pose")
+    if e["clip"] == "stagger" and (e["style"] in (2, 3) or saber_rebound):
         e["recover_facing"] = True
     if e.get("recover_facing"):
-        # Let the hit read on the struck shoulder before the staff wielder
-        # pivots to face a fighter who has strafed behind it.
-        if e["clip"] != "stagger" or e["age"] >= 2:
+        # Keep the committed saber bearing throughout the published clash.
+        # The final tick can begin the pivot into the next action.
+        turn_age = e["duration"] - 1 if saber_rebound else 2
+        if e["clip"] != "stagger" or e["age"] >= turn_age:
             wanted = math.atan2(dx, dz)
             delta = math.remainder(wanted - e["yaw"], math.tau)
             desired = math.copysign(recovery_turn_step(abs(delta)), delta)
             # Carry the planted turn through a co-op target switch before
             # winding it back in the opposite direction.
             previous = e.get("recovery_turn_rate", 0.)
-            turn = max(previous - STAFF_LANDING_TURN, min(previous + STAFF_LANDING_TURN, desired))
-            aligned = abs(delta - turn) < 1e-9 and abs(turn) <= STAFF_LANDING_TURN + 1e-9
+            turn = max(previous - LANDING_TURN, min(previous + LANDING_TURN, desired))
+            aligned = abs(delta - turn) < 1e-9 and abs(turn) <= LANDING_TURN + 1e-9
             e["yaw"] = wanted if aligned else math.remainder(e["yaw"] + turn, math.tau)
             if aligned:
                 del e["recover_facing"]
@@ -1378,11 +1382,7 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
             else:
                 e["recovery_turn_rate"] = turn
     elif e["clip"] not in CUTS and e["clip"] not in ("staff-sweep", "aim", "fire"):
-        # A saber rebound carries the facing committed by the cut. The last
-        # tick finishes the reaction and may immediately choose a new attack.
-        holding_rebound = e["clip"] == "stagger" and e.get("rebound_pose") and e["age"] + 1 < e["duration"]
-        if not holding_rebound:
-            e["yaw"] = math.atan2(dx, dz)
+        e["yaw"] = math.atan2(dx, dz)
     if e["style"] == 0 and e["clip"] in CUTS:
         if advanced_cut != e["serial"]:
             if paths is None:
@@ -1434,11 +1434,11 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
         side = "left" if remaining > 0. else "right"
         pose = e.get("recovery_pose")
         new_step = not pose or not pose[0].startswith(f"staff-turn-{side}-") or now >= pose[1] + pose[2]
-        if (new_step and rate * remaining > 0. and abs(rate) >= 2 * STAFF_LANDING_TURN - 1e-9
+        if (new_step and rate * remaining > 0. and (e["style"] == 0 or abs(rate) >= 2 * LANDING_TURN) - 1e-9
                 and abs(remaining) >= math.radians(54) - 1e-9):
             arc = 180 if abs(remaining) > math.radians(120) else 90
             # Above 36 degrees, braking adds one tick to constant-speed travel.
-            ticks = 1 + math.ceil(abs(remaining) / STAFF_RECOVERY_TURN - 1e-9)
+            ticks = 1 + math.ceil(abs(remaining) / RECOVERY_TURN - 1e-9)
             e["recovery_pose"] = [f"staff-turn-{side}-{arc}", now, ticks]
         return
     # Decide once the previous action has finished. On its final tick a

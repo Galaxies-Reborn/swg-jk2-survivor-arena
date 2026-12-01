@@ -351,9 +351,43 @@ def simultaneous_cuts(k):
         _, frame = step(state, seats, k)
         row = next(row for row in frame["actors"] if row["slot"] == 3)
         assert row["clip"].startswith("clash-") and math.isclose(row["yaw"], math.pi)
-    step(state, seats, k)
-    assert enemy["clip"] != "stagger"
+    path = []
+    previous = enemy["yaw"]
+    for _ in range(12):
+        _, frame = step(state, seats, k)
+        row = next(row for row in frame["actors"] if row["slot"] == 3)
+        turn = math.degrees(math.remainder(row["yaw"] - previous, math.tau))
+        assert -18.000001 <= turn <= 0.
+        path.append(row["clip"])
+        previous = row["yaw"]
+        if row["clip"] in CUTS:
+            assert abs(turn) <= 6.000001
+            break
+    assert path[0] == "staff-turn-right-90" and path[-1] in CUTS
     assert math.isclose(enemy["yaw"], math.atan2(peer["x"] - enemy["x"], peer["z"] - enemy["z"]))
+
+    # Change the nearest player mid-pivot, then restore the worker checkpoint.
+    # The first step after the switch must keep the momentum of the planted foot.
+    state = fresh()
+    enemy = actor(3, 0., 0., 0)
+    start_action(enemy, "stagger", 4, 0)
+    enemy["rebound_pose"] = "clash-right"
+    left = actor(1, -1., 0., 0)
+    right = actor(2, 1.2, 0., 0)
+    steps = []
+    for tick in range(1, 30):
+        if tick == 7:
+            right["x"] = 0.8
+            enemy = json.loads(json.dumps(enemy))
+        state["clock"] = tick
+        previous = enemy["yaw"]
+        pursue(state, enemy, [left, right])
+        steps.append(math.degrees(math.remainder(enemy["yaw"] - previous, math.tau)))
+        if enemy["clip"] in CUTS:
+            break
+    assert all(abs(b - a) <= 6.000001 for a, b in zip(steps, steps[1:]))
+    assert steps[5] < steps[6] < 0. and math.isclose(enemy["yaw"], math.pi / 2)
+    assert enemy["clip"] in CUTS and "recover_facing" not in enemy
 
     player = actor(1, 0., 0., 0)
     enemy = actor(3, 0., 3., 0)
