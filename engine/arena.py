@@ -6,6 +6,8 @@ from pathlib import Path
 
 DT = 0.05
 PLAYER_GUARD_TICKS = 10
+VOLLEY_GAP_TICKS = 5
+VOLLEY_RECOVERY_TICKS = 18
 RIPOSTE_DAMAGE = 44
 # Integrated root travel per 50 ms interval from anticipation through impact.
 # The six weights preserve the distance of the original three full strides.
@@ -1242,7 +1244,7 @@ def projectiles(s, nav=None, players=()):
                     # A fresh guard sends the shot back along its incoming path.
                     # The return is an ordinary friendly bolt and can miss a moving shooter.
                     timed_parry(nearest, s["clock"], end[0], end[2])
-                    returned = dict(b, pos=end, dir=[-d for d in direction], hostile=False, life=15)
+                    returned = dict(b, pos=end, dir=[-d for d in direction], hostile=False, reflected=True, life=15)
                     if nav:
                         surface = nav.locate(end[0], end[2], nearest.get("cell"), nearest.get("floor_ground", nearest.get("ground", 0.)))
                         if surface:
@@ -1255,6 +1257,17 @@ def projectiles(s, nav=None, players=()):
                 nearest["contact_kind"] = "bolt-hit"
                 nearest["bolt_direction"] = direction
                 hurt(nearest, b["damage"], s["clock"])
+                if (b.get("reflected") and b["damage"] > 0 and nearest["health"]
+                        and nearest["style"] == 4 and nearest["clip"] in ("aim", "fire")):
+                    # Break the rifle stance on impact. Keep the original
+                    # recovery deadline even if the second round is still loaded.
+                    end_age = nearest["duration"]
+                    if nearest["clip"] == "fire" and "aim" in nearest:
+                        end_age = VOLLEY_GAP_TICKS + VOLLEY_RECOVERY_TICKS
+                    nearest.pop("aim", None)
+                    # pursue advances once later this tick. The first six
+                    # snapshots show the existing hit pose before ready.
+                    start(nearest, "idle", max(7, end_age - nearest["age"]), s["clock"])
                 if (nearest["health"] and nearest["style"] == 0 and nearest.get("recover_facing")
                         and nearest["clip"] in ("idle", "walk") and b["damage"] > 0):
                     # The turning pose would otherwise mask the hit. Let the
@@ -1461,7 +1474,7 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
             e["riposte_until"] = -1
     ranged = e["style"] in (1, 4)
     opening_shot = e["clip"] == "aim" and e["age"] >= e["duration"]
-    second_shot = e["style"] == 4 and e["clip"] == "fire" and e["age"] == 5 and "aim" in e
+    second_shot = e["style"] == 4 and e["clip"] == "fire" and e["age"] == VOLLEY_GAP_TICKS and "aim" in e
     if ranged and (opening_shot or second_shot):
         # Both shots follow the sightline committed during the windup.
         direction = e["aim"]
@@ -1470,7 +1483,7 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
                                damage=min(18, 8 + s["wave"]), life=15, hostile=True))
         if second_shot or e["style"] == 1:
             del e["aim"]
-        start(e, "fire", 18 if second_shot else 12, now)
+        start(e, "fire", VOLLEY_RECOVERY_TICKS if second_shot else 12, now)
         return
     if e["duration"] and e["age"] >= e["duration"]:
         damage_pose = e.get("damage_pose") if e["style"] == 0 and e.get("recover_facing") else None

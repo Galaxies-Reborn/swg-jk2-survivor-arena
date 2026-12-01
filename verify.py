@@ -276,6 +276,23 @@ def crossfire():
     for _ in range(8):
         projectiles(s, players=[defender, ally])
     assert shooter["health"] == 100 and blocker["health"] == 89 and ally["health"] == 100
+    # A reflected round can arrive on the very tick of the follow-up.
+    # Restore the in-flight shot between the guard and the rifle hit.
+    defender = actor(1, 0., 0., 0)
+    defender.update(clip="guard", age=2, duration=10)
+    for pending, expected_cooldown in ((True, 19), (False, 14)):
+        shooter = actor(3, 0., 1., 4)
+        shooter.update(clip="fire", duration=12 if pending else 18, age=4)
+        if pending:
+            shooter["aim"] = [0., 0., -1.]
+        s.update(enemies=[shooter], bolts=[dict(pos=[0., 1.2, .7], dir=[0., 0., -1.],
+                                                hostile=True, life=1, damage=11)])
+        projectiles(s, players=[defender])
+        s["bolts"] = json.loads(json.dumps(s["bolts"]))
+        projectiles(s, players=[defender])
+        assert shooter["health"] == 89 and shooter["damage_pose"] == (s["clock"], "stagger")
+        assert shooter["clip"] == "idle" and shooter["duration"] == expected_cooldown
+        assert "aim" not in shooter and not s["bolts"]
     print("PASS three encounter rosters and committed trooper shots, sidestep and frontal saber guard")
 
 
