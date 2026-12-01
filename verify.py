@@ -31,6 +31,7 @@ from engine.arena import (
     hurt,
     melee,
     projectiles,
+    shoot,
     pursue,
     push,
     advance_saber_recoil,
@@ -664,6 +665,14 @@ def rules(kernel):
     k = Kernel(kernel)
     simultaneous_cuts(k)
     interrupted_duelist_turn(k)
+    for preset, eye in ((None, 1.42), ("ewok", 1.08), ("jawa", .88)):
+        state = fresh()
+        shooter = actor(1, 0., 0., 1)
+        shooter.update(short_preset=preset, y=.25, ground=1.5)
+        shoot(state, shooter, k, 0)
+        bolt = state["bolts"][0]
+        assert math.isclose(bolt["pos"][1], 1.75 + eye)
+        assert bolt["dir"] == [0., 0., 1.]
     damage_animation(k)
     wall_reactions(k)
     v = actor(1, 0, 0, 0)

@@ -1,10 +1,12 @@
 """GPL-2.0-only. Deterministic 20 Hz survivor simulation. All state is JSON checkpointable."""
 
 import ctypes
+import json
 import math
 from pathlib import Path
 
 DT = 0.05
+EYE_HEIGHTS = json.loads((Path(__file__).resolve().parents[1] / "camera/character-eye-height-m.json").read_bytes())
 PLAYER_GUARD_TICKS = 10
 VOLLEY_GAP_TICKS = 5
 VOLLEY_RECOVERY_TICKS = 18
@@ -425,7 +427,7 @@ def shoot(s, p, k, charge):
     direction = [math.sin(p["yaw"]) * cp, math.sin(p["pitch"]), math.cos(p["yaw"]) * cp]
     s["bolts"].append(
         dict(
-            pos=[p["x"], p["y"] + p.get("ground", 0.0) + 1.42, p["z"]],
+            pos=[p["x"], p["y"] + p.get("ground", 0.0) + EYE_HEIGHTS.get(p.get("short_preset"), 1.42), p["z"]],
             dir=direction,
             cell=p.get("cell"),
             ground=p.get("floor_ground", p.get("ground", 0.0)),
