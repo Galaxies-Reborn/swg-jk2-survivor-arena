@@ -1167,6 +1167,7 @@ def rules(kernel):
         assert abs(fighter["ground"] - top) < 1e-6 and abs(fighter["y"] - .1) < 1e-4
         fighter["y"] = 0.
         for _ in range(40):
+            last_supported = fighter.copy()
             nav.slide(fighter, .04, 0.)
             if fighter["ground"] != top:
                 break
@@ -1178,6 +1179,36 @@ def rules(kernel):
         assert legs["clip"] == "jump" and legs["elapsed_ms"] >= JUMP_PREP * 50
         assert snapshot["actors"][0]["elapsed_ms"] == legs["elapsed_ms"]
         assert "takeoff" not in fighter
+        # Leave the support during either kind of landing, including under a cut.
+        for recovery in ("jump", "drop", "cut"):
+            state = fresh()
+            state["clock"] = 100
+            p = dict(last_supported, vx=5.8, yaw=math.pi/2, forward=1, last_input=100)
+            if recovery == "drop":
+                p.update(drop_pose=(98, 950, 1800), drop_landed=True)
+            else:
+                p.update(takeoff=80, jump_clip="jump-run", clip="jump-run",
+                         serial=80, duration=JUMP_TICKS, age=20)
+                if recovery == "cut":
+                    p.update(clip="cut-right", serial=100, duration=9, age=0)
+            state["players"]["1"] = p
+            for _ in range(16):
+                state, frame = step(state, [dict(slot=1, epoch=0, inputs=[])], k)
+                lower, = frame["lower_poses"]
+                pose = frame["actors"][0]
+                contact = (JUMP_PREP + JUMP_FLIGHT) / JUMP_TICKS
+                phase = lower["elapsed_ms"] / lower["duration_ms"]
+                if p["y"] == 0:
+                    assert abs(phase - contact) < 0.001
+                    break
+                assert lower["serial"] == 101 and phase < contact
+                if p["clip"] in CUTS:
+                    assert pose["clip"] == p["clip"]
+                else:
+                    assert pose["serial"] == lower["serial"] and pose["elapsed_ms"] == lower["elapsed_ms"]
+            else:
+                raise AssertionError("Second drop did not land")
+        print("PASS stepping off during jump or drop recovery resets the fall pose through touchdown")
         shot = fresh()
         shot["bolts"] = [dict(pos=[cx, top + .32, cz], dir=[0., -1., 0.],
                               cell=cell, ground=ground, damage=10, life=10)]
