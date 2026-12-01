@@ -754,6 +754,21 @@ def rules(kernel):
         assert math.isclose(raider["z"], displacement)
     assert "saber_recoil" not in raider
 
+    # A fighter can pass through the target's center later in the hit tick.
+    # Direction comes from the sampled contact, even for a finishing cut.
+    for before, after in ((-.18, .12), (0., 0.)):
+        attacker = actor(1, 0., after, 0)
+        attacker.update(clip="cut-right", age=5, duration=8)
+        target = actor(3, 0., 0., 2)
+        target["health"] = 20
+        path = {1: [(0., z, None, 0., 0., 0.) for z in (before, after)]}
+        melee(attacker, [target], 5, paths=path)
+        assert target["clip"] == "down"
+        for tick in (6, 7):
+            advance_saber_recoil(target, tick, None)
+        assert target["z"] > .10 and target["x"] < -.10
+        assert math.isclose(math.hypot(target["x"], target["z"]), .18)
+
     # Both cuts hit the same raider. The return carries it the other way
     # across the attacker's sightline, including at a rotated world heading.
     for yaw in (0., 1.2):

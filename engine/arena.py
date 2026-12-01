@@ -877,10 +877,15 @@ def move_recoil(actor, dx, dz, nav):
         actor["z"] += dz
 
 
-def push(actor, attacker, amount, nav, *, saber_hit_tick=None, blade_velocity=None):
-    dx, dz = actor["x"] - attacker["x"], actor["z"] - attacker["z"]
-    length = max(0.01, math.hypot(dx, dz))
-    dx, dz = dx / length, dz / length
+def push(actor, attacker, amount, nav, *, struck_pose=None, saber_hit_tick=None, blade_velocity=None):
+    # Determine direction at contact, then displace the actor from its current position.
+    struck = struck_pose if struck_pose is not None else actor
+    dx, dz = struck["x"] - attacker["x"], struck["z"] - attacker["z"]
+    length = math.hypot(dx, dz)
+    if length < 1e-6:
+        dx, dz = math.sin(attacker["yaw"]), math.cos(attacker["yaw"])
+    else:
+        dx, dz = dx / length, dz / length
     if blade_velocity:
         # Carry the body along the cut while keeping the step away from the attacker.
         side = max(-1., min(1., (blade_velocity[0] * dz - blade_velocity[1] * dx) / 8.))
@@ -1220,7 +1225,7 @@ def melee(p, enemies, now, nav=None, paths=None):
                     p["rebound_pose"] = "blocked-" + side
                     p["rebound_sector"] = CONTACT_SECTORS[side]
                     p["follow_until"] = -1
-                    push(p, e, 0.20, nav)
+                    push(p, defender, 0.20, nav, struck_pose=attacker)
                     return
                 continue
             e["clash"] = [now, *contact]
@@ -1256,7 +1261,8 @@ def melee(p, enemies, now, nav=None, paths=None):
                     u = min(1., math.dist(grip, contact) / span) if span else 0.
                     velocity = tuple(((1. - u) * (neighbor[0][i] - grip[i])
                                       + u * (neighbor[1][i] - end[i])) / dt for i in (0, 2))
-            push(e, p, 0.18, nav, saber_hit_tick=recoil_tick, blade_velocity=velocity)
+            push(e, attacker, 0.18, nav, struck_pose=defender,
+                 saber_hit_tick=recoil_tick, blade_velocity=velocity)
         if wall:
             point, incidence = wall
             side = contact_side(attacker, point[0], point[2])
