@@ -894,7 +894,7 @@ def contact_traces(actor, now):
         return []
     tick, x, y, z = event
     age = now - tick
-    hit = actor.get("contact_kind") in ("hit", "saber-hit")
+    hit = actor.get("contact_kind") in ("hit", "saber-hit", "bolt-hit")
     if age < 0 or age >= (3 if hit else 5):
         return []
     # Reconstruct short ballistic streaks from the resolved world-space point.
@@ -1189,7 +1189,8 @@ def projectiles(s, nav=None, players=()):
                     surviving.append(returned)
             else:
                 nearest["clash"] = [s["clock"], *end]
-                nearest["contact_kind"] = "hit"
+                nearest["contact_kind"] = "bolt-hit"
+                nearest["bolt_direction"] = direction
                 hurt(nearest, b["damage"], s["clock"])
         elif (
             wall > length
@@ -1591,7 +1592,10 @@ def step(state, seats, k):
                 source = a["saber_source"]
             elif a.get("contact_kind") in ("clash", "saber-guard"):
                 source = a.get("clash_source", 0)
-            contacts.append(dict(slot=a["slot"], tick=tick, x=x, y=y, z=z, saber_source=source))
+            contact = dict(slot=a["slot"], tick=tick, x=x, y=y, z=z, saber_source=source)
+            if a.get("contact_kind") == "bolt-hit" and tick == s["clock"]:
+                contact["bolt_direction"] = a["bolt_direction"]
+            contacts.append(contact)
         trails.extend(streaks[: max(0, 32 - len(trails))])
         view = {
             name: a[name]

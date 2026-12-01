@@ -228,6 +228,7 @@ pub fn enter(ctx: &ReducerContext, pack: String) -> Result<(), String> {
     ctx.db.lower_pose().slot().delete(p.slot);
     ctx.db.contact().slot().delete(p.slot);
     ctx.db.saber_source().slot().delete(p.slot);
+    ctx.db.last_bolt_hit().slot().delete(p.slot);
     p.inputs.clear();
     p.online = true;
     if ctx.db.lease_clock().count() == 0 {
@@ -354,6 +355,8 @@ struct FrameContact {
     contact: Contact,
     #[serde(default)]
     saber_source: u8,
+    #[serde(default)]
+    bolt_direction: Option<[f32; 3]>,
 }
 #[spacetimedb::table(accessor=saber_source,private)]
 pub struct SaberSource {
@@ -361,6 +364,13 @@ pub struct SaberSource {
     slot: u8,
     source: u8,
 }
+#[spacetimedb::table(accessor=last_bolt_hit,private)]
+pub struct LastBoltHit {
+    #[primary_key]
+    slot: u8,
+    segment: Vec<f32>,
+}
+
 #[derive(Deserialize)]
 #[spacetimedb::table(accessor=lower_pose,private)]
 pub struct LowerPose {
@@ -428,12 +438,46 @@ pub fn commit_frame(
         s.inputs.retain(|i| i.seq > ack);
         ctx.db.seat().slot().update(s);
     }
+    // Retain the damaging segment across missed presentations. A heal, a new
+    // wound, a seat re-entry or disappearance invalidates the previous cause.
+    for hit in ctx.db.last_bolt_hit().iter().collect::<Vec<_>>() {
+        let health = |actors: &[Actor]| actors.iter().find(|p| p.slot == hit.slot).map(|p| p.health);
+        if !ids.contains(&hit.slot) || health(&a.actors) != health(&frame.actors) {
+            ctx.db.last_bolt_hit().slot().delete(hit.slot);
+        }
+    }
     let mut contact_slots = std::collections::BTreeSet::new();
-    for FrameContact { contact, saber_source } in frame.contacts {
+    for FrameContact { contact, saber_source, bolt_direction } in frame.contacts {
         if !ids.contains(&contact.slot) || !contact_slots.insert(contact.slot)
             || saber_source > 32 || saber_source == contact.slot
             || [contact.x, contact.y, contact.z].iter().any(|v| !v.is_finite() || v.abs() > 128.) {
             return Err("invalid contact".into());
+        }
+        if let Some(direction) = bolt_direction {
+            let length_sq = direction.iter().map(|n| n * n).sum::<f32>();
+            if saber_source != 0 || !(0.99..=1.01).contains(&length_sq) {
+                return Err("invalid bolt direction".into());
+            }
+            if let Some(old) = a.actors.iter().find(|p| p.slot == contact.slot)
+                && frame.actors.iter().any(|p| p.slot == contact.slot && p.health < old.health)
+            {
+                let end = [contact.x, contact.y, contact.z];
+                let segment = frame.trails[..usize::from(frame.bolt_trail_count)].iter()
+                    .find(|ray| {
+                        if ray[3..] != end { return false; }
+                        let delta = [end[0] - ray[0], end[1] - ray[1], end[2] - ray[2]];
+                        let along = delta.iter().zip(direction).map(|(v, d)| v * d).sum::<f32>();
+                        along > 0. && along * along >= 0.999 * length_sq * delta.iter().map(|v| v * v).sum::<f32>()
+                    }).cloned()
+                    .unwrap_or_else(|| {
+                        // A shot starting inside the capsule has no visible flight.
+                        // Preserve its heading over a short segment at the contact.
+                        let mut segment = end.iter().zip(direction).map(|(p, d)| (p - 0.05 * d).clamp(-128., 128.)).collect::<Vec<_>>();
+                        segment.extend(end);
+                        segment
+                    });
+                ctx.db.last_bolt_hit().insert(LastBoltHit { slot: contact.slot, segment });
+            }
         }
         let prior = ctx.db.saber_source().slot().find(contact.slot);
         if saber_source == 0 {
@@ -505,6 +549,22 @@ pub fn contact_scene(ctx: &ViewContext) -> Vec<ContactSceneRow> {
             ctx.db.saber_source().slot().find(slot).map_or(0, |s| s.source)
         };
         ContactSceneRow { slot, actor, saber_source }
+    }).collect()
+}
+
+#[derive(SpacetimeType)]
+pub struct ImpactSceneRow {
+    slot: u8,
+    actor: Avatar,
+    saber_source: u8,
+    bolt: Vec<f32>,
+}
+
+#[spacetimedb::view(accessor=action_impact_scene,public,primary_key=slot)]
+pub fn impact_scene(ctx: &ViewContext) -> Vec<ImpactSceneRow> {
+    contact_scene(ctx).into_iter().map(|ContactSceneRow { slot, actor, saber_source }| {
+        let bolt = ctx.db.last_bolt_hit().slot().find(slot).map_or_else(Vec::new, |hit| hit.segment);
+        ImpactSceneRow { slot, actor, saber_source, bolt }
     }).collect()
 }
 

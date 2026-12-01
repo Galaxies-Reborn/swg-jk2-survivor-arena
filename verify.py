@@ -1182,7 +1182,7 @@ def rules(kernel):
     s["bolts"] = [dict(pos=[0, 1.4, 0.5], dir=[0, 0, 1], damage=14, life=3)]
     s["clock"] = 6
     trace = projectiles(s)[0]
-    assert e["health"] == 54 and e["clash"] == [6, *trace[3:]] and e["contact_kind"] == "hit"
+    assert e["health"] == 54 and e["clash"] == [6, *trace[3:]] and e["contact_kind"] == "bolt-hit"
     duel = fresh()
     spawn_wave(duel)
     assert duel["enemies"][0]["style"] == 0
@@ -1584,6 +1584,52 @@ def verify_bolt_graze(worker, a, b, kernel):
             else:
                 assert not victim["contact_point"]
     print("PASS both seats see a grazing bolt end at body contact and a near miss continue")
+    # Start from the surviving near-miss target. Retain the cause after the
+    # original bolt and all short-lived contact streaks have left the scene.
+    state["bolts"] = [dict(pos=[target["x"], 1., 0.], dir=[0., 0., 1.], life=3, damage=14)]
+    retained = None
+    for tick in range(6):
+        if tick == 5:
+            hurt(target, 4, state["clock"] + 1, "staff-impact")
+        a.send()
+        b.send()
+        job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+        state, frame = step(state, job["seats"], kernel)
+        seq = [s["seq"] for s in sorted(job["seats"], key=lambda s: s["slot"])]
+        time.sleep(0.05)
+        worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+        if tick == 0:
+            retained = frame["trails"][0]
+        if tick == 4:
+            assert not frame["contacts"] and not frame["bolt_trail_count"]
+        for seat in (a, b):
+            hit = next(r["bolt"] for r in seat.client.rows("action_impact_scene") if r["slot"] == 3)
+            if tick < 5:
+                assert len(hit) == 6 and math.dist(hit, retained) < 1e-5
+            else:
+                assert hit == []
+    for point_blank in (True, False):
+        if point_blank:
+            state["bolts"] = [dict(pos=[target["x"], target["y"] + 1., target["z"]],
+                                   dir=[1., 0., 0.], life=3, damage=5)]
+        else:
+            target["health"] = 100
+        a.send()
+        b.send()
+        job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+        state, frame = step(state, job["seats"], kernel)
+        seq = [s["seq"] for s in sorted(job["seats"], key=lambda s: s["slot"])]
+        time.sleep(0.05)
+        worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+        for seat in (a, b):
+            hit = next(r["bolt"] for r in seat.client.rows("action_impact_scene") if r["slot"] == 3)
+            if point_blank:
+                assert frame["trails"][0][:3] == frame["trails"][0][3:]
+                assert len(hit) == 6 and abs(hit[3] - hit[0] - 0.05) < 1e-5 and hit[1:3] == hit[4:6]
+            else:
+                assert hit == []
+    print("PASS both observers retain the confirmed bolt path, including point-blank shots, until the next wound or heal")
+
 
 
 def verify_backhand_finish(worker, a, b, kernel, *, final_enemy=False):
@@ -2321,6 +2367,8 @@ def live(endpoint, wasm, kernel):
         denied(lambda: outsider.call("enter", ["jk2-survivor-v1"]))
         denied(lambda: a.client.call("commit_frame", [0, [0, 0], "{}", "{}"]))
         denied(lambda: outsider.rows("arena"))
+        assert outsider.rows("action_impact_scene") == []
+        denied(lambda: outsider.rows("last_bolt_hit"))
         denied(lambda: outsider.rows("contact"))
         denied(lambda: a.client.rows("contact"))
         old = b.epoch
