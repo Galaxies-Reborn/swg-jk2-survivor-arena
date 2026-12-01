@@ -1128,6 +1128,22 @@ def melee(p, enemies, now, nav=None, paths=None):
             other = blade(defender, fraction) if e["style"] == 0 and hilt != tip else None
             if other:
                 contact = blade_contact(segment, other)
+                if contact and nav:
+                    # The floor route may be open beneath a panel. Clip the
+                    # opposing blade before accepting its side of the crossing.
+                    grip, end = other
+                    cell = defender.get("cell")
+                    if nav.blade_wall(cell, (defender["x"], grip[1], defender["z"]), grip):
+                        contact = None
+                    else:
+                        stop = nav.blade_wall(cell, grip, end)
+                        if stop:
+                            contact = blade_contact(segment, (grip, stop[0])) if grip != stop[0] else None
+                        # Even two exposed tips within the clash radius can be
+                        # on opposite faces of thin scenery.
+                        if contact and (nav.blade_wall(cell, grip, contact)
+                                        or nav.blade_wall(attacker.get("cell"), hilt, contact)):
+                            contact = None
                 if contact and (not nav or nav.clear(attacker, defender)):
                     for fighter, pose, role in ((p, attacker, "rebound"), (e, defender, "clash")):
                         side = contact_side(pose, contact[0], contact[2])

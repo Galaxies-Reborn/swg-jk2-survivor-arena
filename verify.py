@@ -337,6 +337,26 @@ def wall_reactions(kernel):
             assert duelist["z"] < 0.45 and target["health"] == 100
         else:
             assert abs(duelist["z"] - 0.45) < 1e-5 and target["health"] == 88
+    # Both roots stand on continuous floor. A saber from behind the panel
+    # must not parry a cut on this side, including when only its tip emerges.
+    for x, blocked in ((0., True), (5.5, False)):
+        attacker = actor(1, x, -1.15, 0)
+        attacker.update(cell=1, clip="overhead", age=4, duration=10)
+        defender = actor(3, x, .95, 0)
+        defender.update(cell=1, clip="overhead", age=4, duration=10, yaw=math.pi)
+        assert nav.clear(attacker, defender)
+        melee(attacker, [defender], 10, nav)
+        assert (defender.get("contact_kind") == "clash") != blocked
+        assert attacker["health"] == defender["health"] == 100
+    # The far end of the defender's blade touches the panel, while the
+    # exposed part still crosses the attacker's blade in front of it.
+    attacker = actor(1, -.3, -1.2, 0)
+    defender = actor(3, .3, -.7, 0)
+    for fighter, yaw in ((attacker, .6), (defender, -.6)):
+        fighter.update(cell=1, clip="overhead", age=4, duration=10, yaw=yaw)
+    assert nav.blade_wall(1, *blade(defender, 0.))
+    melee(attacker, [defender], 10, nav)
+    assert defender.get("contact_kind") == "clash" and defender["clash"][3] < .45
     assert nav.blade_wall(1, (5.5,1,0), (5.5,1,1)) is None
     assert nav.blade_wall(1, (0,1,.8), (0,1,0)) is not None
     assert nav.blade_wall(1, (0,5,0), (0,5,1)) is None
