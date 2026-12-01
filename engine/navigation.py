@@ -275,7 +275,7 @@ class Navigation:
                 return True
         return False
 
-    def slide(self, actor, dx, dz):
+    def slide(self, actor, dx, dz, *, avoid_shell=False):
         cell, ground = actor.get("cell"), actor.get("floor_ground", actor.get("ground", 0.0))
         moved = []
         for axis, delta, tangent in (("x", dx, dz), ("z", dz, dx)):
@@ -284,6 +284,9 @@ class Navigation:
                 continue
             x = actor["x"] + (delta if axis == "x" else 0)
             z = actor["z"] + (delta if axis == "z" else 0)
+            if avoid_shell and self.shell_blocks_step(actor, x, z):
+                moved.append(False)
+                continue
             spot = self._footing(x, z, cell, ground)
             if spot:
                 previous = actor.get("ground", ground)
@@ -329,7 +332,7 @@ class Navigation:
                 return False
         return True
 
-    def waypoint(self, actor, target):
+    def waypoint(self, actor, target, *, avoid_shell=False):
         wx, wz = self._portal_target(actor, target)
         # A grounded pursuer can reach the near edge of a raised target's table.
         if target.get("floor_ground", target.get("ground")) != target.get("ground") and actor.get("cell") == target.get("cell"):
@@ -346,17 +349,19 @@ class Navigation:
         route = actor.get("detour")
         if (
             not route
+            or route.get("avoid_shell", False) != avoid_shell
             or route["cell"] != actor.get("cell")
             or math.hypot(route["x"] - wx, route["z"] - wz) > 1.5
         ):
-            if self._wide_clear(actor, goal):
+            if self._wide_clear(actor, goal, avoid_shell):
                 actor.pop("detour", None)
                 return wx, wz
             route = dict(
                 cell=actor.get("cell"),
                 x=wx,
                 z=wz,
-                points=self._floor_route(actor, goal),
+                avoid_shell=avoid_shell,
+                points=self._floor_route(actor, goal, avoid_shell),
             )
             actor["detour"] = route
         points = route["points"]
@@ -367,26 +372,35 @@ class Navigation:
             points.pop(0)
         return points[0] if points else (wx, wz)
 
-    def _wide_clear(self, actor, target):
+    def shell_blocks_step(self, actor, x, z):
+        # Walkable floor sometimes continues underneath a thin wall mesh.
+        # Check the torso path as well as the floor support under the feet.
+        y = actor.get("ground", 0.) + 1.
+        return self.blade_wall(actor.get("cell"), (actor["x"], y, actor["z"]), (x, y, z)) is not None
+
+    def _wide_clear(self, actor, target, avoid_shell=False):
         dx, dz = target["x"] - actor["x"], target["z"] - actor["z"]
         length = math.hypot(dx, dz)
         if length < 0.01:
             return True
         for radius in (0, 0.22, -0.22):
             ox, oz = radius * dz / length, -radius * dx / length
+            offset = dict(actor, x=actor["x"] + ox, z=actor["z"] + oz)
+            if avoid_shell and self.shell_blocks_step(offset, target["x"] + ox, target["z"] + oz):
+                return False
             if not self.clear(
-                dict(actor, x=actor["x"] + ox, z=actor["z"] + oz),
+                offset,
                 dict(x=target["x"] + ox, z=target["z"] + oz), walking=True,
             ):
                 return False
         return True
 
-    def _floor_route(self, actor, goal):
+    def _floor_route(self, actor, goal, avoid_shell=False):
         # Search only the current room, on its native floor. Save the turning
         # points in the authoritative checkpoint so reconnects keep the route.
         sx, sz = actor["x"], actor["z"]
         cell = actor["cell"]
-        todo = [(0.0, 0.0, 0, 0, actor["ground"])]
+        todo = [(0.0, 0.0, 0, 0, actor.get("ground", 0.))]
         previous = {(0, 0): None}
         costs = {(0, 0): 0.0}
         samples = {}
@@ -416,7 +430,7 @@ class Navigation:
             x, z = sx + i * 0.6, sz + j * 0.6
             here = dict(x=x, z=z, cell=cell, ground=height)
             if math.hypot(x - goal["x"], z - goal["z"]) < 1.6 and self._wide_clear(
-                here, goal
+                here, goal, avoid_shell
             ):
                 path = []
                 node = (i, j)
@@ -441,6 +455,8 @@ class Navigation:
                     continue
                 at = floor(*node, height)
                 if not at or not floor(i + di / 2, j + dj / 2, height):
+                    continue
+                if avoid_shell and self.shell_blocks_step(here, nx, nz):
                     continue
                 costs[node] = dist
                 previous[node] = (i, j)

@@ -1644,7 +1644,8 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
     else:
         speed = (2.6 if e["style"] == 0 else min(3.6, 2.85 + s["wave"] * 0.12)) * DT
         if nav:
-            wx, wz = nav.waypoint(e, p)
+            avoid_shell = ranged and bool(nav.wall_bins)
+            wx, wz = nav.waypoint(e, p, avoid_shell=avoid_shell)
             dx, dz = wx - e["x"], wz - e["z"]
             length = max(speed, math.hypot(dx, dz))
             dx, dz = dx / length, dz / length
@@ -1658,7 +1659,13 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
                     dx += sx * weight
                     dz += sz * weight
             length = max(1.0, math.hypot(dx, dz))
-            nav.slide(e, dx / length * speed, dz / length * speed)
+            step_x, step_z = dx / length * speed, dz / length * speed
+            before = (e["x"], e["z"])
+            if not avoid_shell or not nav.shell_blocks_step(e, e["x"] + step_x, e["z"] + step_z):
+                nav.slide(e, step_x, step_z, avoid_shell=avoid_shell)
+            if avoid_shell and before == (e["x"], e["z"]):
+                e["clip"] = "idle"
+                return
             e["yaw"] = math.atan2(dx, dz)
         else:
             e["x"] += dx / max(0.001, dist) * speed

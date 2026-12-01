@@ -388,6 +388,18 @@ def wall_reactions(kernel):
         searching["cell"] = 1
         pursue(dict(state, enemies=[searching]), searching, [covered], nav)
         assert searching["clip"] == "walk" and "aim" not in searching
+        # Follow a single covered seat around the end of the panel. A
+        # restored detour must not cut across it or acquire aim through it.
+        for tick in range(11, 131):
+            previous = (searching["x"], 1., searching["z"])
+            pursue(dict(state, clock=tick, enemies=[searching]), searching, [covered], nav)
+            current = (searching["x"], 1., searching["z"])
+            assert nav.blade_wall(1, previous, current) is None
+            if tick == 18:
+                searching = json.loads(json.dumps(searching))
+            if searching["clip"] == "aim":
+                break
+        assert searching["clip"] == "aim" and abs(searching["x"]) > 3.
         committed = list(shooter["aim"])
         exposed["z"] = 1.1
         for tick in range(11, 11 + shooter["duration"] + VOLLEY_GAP_TICKS):
