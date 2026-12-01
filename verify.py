@@ -748,12 +748,22 @@ def rules(kernel):
         body.update(clip="overhead", age=3, duration=10)
         target = actor(3, 0., 4., 0)
         target.update(ground=base, short_preset="jawa")
-        hilt, tip = blade(body, .25)
+        hilt, tip = blade(body, .75)
         contact = saber_body_contact(hilt, tip, target)
         assert contact and base + .6 < contact[1] < base + 1.0
         human = dict(body, short_preset=None)
-        assert saber_body_contact(*blade(human, .25), target) is None
-        assert math.dist(hilt, tip) == math.dist(*blade(human, .25))
+        assert saber_body_contact(*blade(human, .75), target) is None
+        assert math.isclose(math.dist(hilt, tip), .99) and tip[1] > hilt[1]
+        far = dict(target, z=4.98, short_preset=None)
+        assert saber_body_contact(*blade(human, .75), far) is not None
+        for age in range(3, 9):
+            body["age"] = age
+            for substep in (.0, .25, .5, .75, 1.):
+                if segment := blade(body, substep):
+                    assert saber_body_contact(*segment, far) is None
+        body["age"] = 8
+        hilt, tip = blade(body, .1)
+        assert math.isclose(math.dist(hilt, tip), .99) and tip[1] < hilt[1]
     print("PASS elevated Jawa and Ewok saber boundaries, projectile caps and committed rifle aim")
     neutral_attack = dict(release, button="attack")
     hint = pack["windups"]["0"]["attack"]["recovery"]
