@@ -426,7 +426,7 @@
   },
   "lateral_view_center_depth": 0.83,
   "lateral_view_phase_lead_ms": [70, -25],
-  "lateral_view_grip_m": [0.44, -0.36, -0.18],
+  "lateral_view_grip_m": [0.38, -0.27, -0.12],
   "return_pairs": [["cut-left", "cut-right"]],
   "view_guard": {
     "ready_stance_clip": "parry-right",
