@@ -854,6 +854,14 @@ def rules(kernel):
         assert math.isclose(trace[5], 0.42)
         assert all(e["health"] == (86 if e["z"] == 0.80 else 100) for e in state["enemies"])
     k = Kernel(kernel)
+    for packets, degrees in [([1125, 1125, 1125], 33.75), ([1500, -1000], 5.),
+                             ([1800] * 64, 54.), ([-1800] * 64, -54.)]:
+        fighter = actor(1, 0., 0., 0)
+        inputs = [dict(forward=0, side=0, turn=0, look=v, pitch=-v, button="") for v in packets]
+        controls(fresh(), fighter, dict(epoch=0, inputs=inputs), k)
+        assert math.isclose(fighter["yaw"], -math.radians(degrees))
+        assert math.isclose(fighter["pitch"], math.radians(degrees))
+    print("PASS fast mouse turn, reversal and bounded look across a full input queue")
     for drop in (False, True):
         for side in (-1, 1):
             state = fresh()

@@ -514,8 +514,11 @@ def controls(s, p, seat, k):
                 if not opening_press_ended:
                     cut_axes = axes
                     release_axes = p["strafe_axes"] if now - p.get("strafe_tick", -10) <= 2 else None
-    yaw_delta = max(-1800, min(1800, yaw_input)) / 100
-    pitch_delta = max(-1800, min(1800, pitch_input)) / 100
+    # Several render-frame samples can reach one simulation step. Allow a
+    # fast turn while retaining an authority-side bound independent of packet count.
+    max_look_per_tick = 5400  # hundredths of a degree
+    yaw_delta = max(-max_look_per_tick, min(max_look_per_tick, yaw_input)) / 100
+    pitch_delta = max(-max_look_per_tick, min(max_look_per_tick, pitch_input)) / 100
     p["yaw"] = math.remainder(p["yaw"] - math.radians(yaw_delta), math.tau)
     p["pitch"] = max(-1.28, min(1.28, p["pitch"] - math.radians(pitch_delta)))
     if now - p["last_input"] > 5:
