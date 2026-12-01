@@ -1446,6 +1446,7 @@ def staff_attack(s, e, players, nav):
         gap = max(0.01, distance(e, p))
         x, z = p["x"] - 0.20 * dx / gap, p["z"] - 0.20 * dz / gap
         foot = p.get("ground", 0.) + p["y"]
+        body_height = hit_volume(p)[1] / HUMANOID_HIT_VOLUME[1]
         if p["clip"] == "guard" and faces(p, e):
             # Choose the reaction from the incoming strike at the body. The
             # blade intercepts it farther forward, before it reaches the torso.
@@ -1453,14 +1454,13 @@ def staff_attack(s, e, players, nav):
                 timed_parry(p, now, x, z)
             reach = min(0.60, gap * 0.8)
             p["clash"] = [now, p["x"] - reach * dx / gap,
-                          foot + (1.22 if sweeping else 1.45), p["z"] - reach * dz / gap]
+                          foot + body_height * (1.22 if sweeping else 1.45), p["z"] - reach * dz / gap]
             p["contact_kind"] = "guard"
             start(e, "stagger", 13, now)
             return
         if intercept:
             # The closest exposed target still gets the ordinary damage tick.
             return
-        body_height = hit_volume(p)[1] / HUMANOID_HIT_VOLUME[1]
         p["clash"] = [now, x, foot + body_height * (0.7 if sweeping else 1.1), z]
         p["contact_kind"] = "hit"
         hurt(p, min(36, (24 if e["style"] == 3 else 13 if sweeping else 16) + s["wave"]), now, "staff-impact")

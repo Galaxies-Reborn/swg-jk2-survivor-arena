@@ -45,7 +45,7 @@ ROOT = Path(__file__).resolve().parent
 
 
 def staff_counters():
-    def exchange(sweeping=False, dodge=0., jump=0., guard_at=None, turn=math.pi, gap=None):
+    def exchange(sweeping=False, dodge=0., jump=0., guard_at=None, turn=math.pi, gap=None, preset=None):
         s = fresh()
         s["wave"] = 1
         e = actor(3, 0., 0., 2)
@@ -54,7 +54,7 @@ def staff_counters():
             e["last_staff"] = "overhead"
         pursue(s, e, [p])
         assert e["clip"] == ("staff-sweep" if sweeping else "overhead")
-        p.update(x=dodge, y=jump, yaw=turn)
+        p.update(x=dodge, y=jump, yaw=turn, short_preset=preset)
         for age in range(1, 10 if sweeping else 8):
             s["clock"] = age
             if age == guard_at:
@@ -71,6 +71,11 @@ def staff_counters():
     assert exchange(gap=2.50)[1]["health"] == 83
     assert exchange(gap=2.50, dodge=0.8)[1]["health"] == 100
     assert exchange(gap=2.50, guard_at=7)[1]["health"] == 100
+    for preset, height in ((None, 1.88), ("jawa", 1.05), ("ewok", 1.35)):
+        for sweep, elevation in ((False, 1.45), (True, 1.22)):
+            _, defender = exchange(sweeping=sweep, guard_at=7, jump=0.16, preset=preset)
+            assert defender["health"] == 100 and defender["contact_kind"] == "guard"
+            assert math.isclose(defender["clash"][2], 0.16 + elevation * height / 1.88)
     # The nearest co-op player crosses behind during a hit reaction. Keep
     # the impact facing and carry the turn across the return to ready.
     for style in (2, 3):
