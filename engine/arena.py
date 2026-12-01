@@ -1925,7 +1925,7 @@ def step(state, seats, k):
         elif view["clip"] in ("idle", "walk", "stagger", "staff-impact") and "damage_pose" in a:
             tick, reaction = a["damage_pose"]
             age = s["clock"] - tick
-            if 0 <= age < 6 and (view["clip"] in ("idle", "walk") or view["serial"] == tick):
+            if 0 <= age < 6 and (view["clip"] in ("idle", "walk") or view["serial"] <= tick):
                 view.update(clip=reaction, serial=tick, elapsed_ms=age * 50, duration_ms=300)
         actors.append(view)
     lower_poses = []

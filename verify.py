@@ -626,8 +626,25 @@ def simultaneous_cuts(k):
 
 
 def damage_animation(k):
+    # A bolt can land during the recovery from a staff hit. The new flinch
+    # starts on the bolt contact frame without extending the player's stun.
     state = fresh()
+    p = actor(1, 0., 0., 0)
+    hurt(p, 12, 7, "staff-impact")
+    start_action(p, "stagger", 3, 7)
+    p["rebound_pose"] = "staff-impact"
+    state.update(clock=7, phase="fighting", wave=1, players={"1": p},
+                 enemies=[actor(3, 0., 8., 2)],
+                 bolts=[dict(pos=[0., 1., 0.6], dir=[0., 0., -1.], hostile=True, damage=9, life=4)])
     seat = dict(slot=1, epoch=0, inputs=[])
+    for elapsed in (0, 50, 100, 150):
+        state, frame = step(state, [seat], k)
+        row = next(r for r in frame["actors"] if r["slot"] == 1)
+        assert row["health"] == 79 and p["clash"][0] == 8
+        assert (row["clip"], row["serial"], row["elapsed_ms"]) == ("stagger", 8, elapsed)
+        if elapsed == 150:
+            assert p["clip"] == "idle"
+    state = fresh()
     state, _ = step(state, [seat], k)
     p = state["players"]["1"]
     hurt(p, 15, state["clock"], "staff-impact")
