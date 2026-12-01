@@ -261,6 +261,11 @@ def crossfire():
         for _ in range(8):
             projectiles(s, players=[defender, ally])
         assert shooter["health"] == expected and defender["health"] == ally["health"] == 100
+        if age == 5:
+            assert defender["bolt_brace_tick"] == s["clock"]
+            assert "parry_pose" not in defender and defender.get("riposte_until", -1) < s["clock"]
+        else:
+            assert "bolt_brace_tick" not in defender and defender["riposte_until"] > s["clock"]
         assert not s["bolts"]
     defender.update(age=1)
     s["bolts"] = [dict(pos=[0., 1.2, .7], dir=[0., 0., -1.], hostile=True, life=1, damage=11)]

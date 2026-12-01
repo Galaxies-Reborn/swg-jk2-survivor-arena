@@ -313,6 +313,7 @@ def start(a, clip, ticks, now, *, carry_turn=False):
     a.pop("rebound_pose", None)
     a.pop("rebound_sector", None)
     a.pop("parry_pose", None)
+    a.pop("bolt_brace_tick", None)
     a.pop("guard_stance", None)
     a.pop("ready_origin", None)
     a.pop("steer_until", None)
@@ -1247,6 +1248,8 @@ def projectiles(s, nav=None, players=()):
                         if surface:
                             returned["cell"], returned["ground"] = surface
                     surviving.append(returned)
+                else:
+                    nearest["bolt_brace_tick"] = s["clock"]
             else:
                 nearest["clash"] = [s["clock"], *end]
                 nearest["contact_kind"] = "bolt-hit"
@@ -1739,6 +1742,13 @@ def step(state, seats, k):
                 elapsed_ms=min(s["clock"] - tick, duration) * 50,
                 duration_ms=duration * 50,
             )
+        # A held guard absorbs the shot. Give its recoil a new presentation
+        # serial without restarting guard or opening a counterattack window.
+        brace = a.get("bolt_brace_tick")
+        if brace is not None and a["clip"] == "guard" and view["serial"] <= brace <= s["clock"]:
+            # The player's retail high-guard recoil has ten keys at 20 Hz.
+            view.update(clip="parry-top-from-cut", serial=brace,
+                        elapsed_ms=min(9, s["clock"] - brace) * 50, duration_ms=450)
         if a["clip"] == "down":
             view["elapsed_ms"] = min(max(0, s["clock"] - a["serial"]), a["duration"]) * 50
         elif view["clip"] in ("idle", "walk", "stagger", "staff-impact") and "damage_pose" in a:
