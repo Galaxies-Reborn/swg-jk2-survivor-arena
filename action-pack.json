@@ -249,6 +249,9 @@
     "stagger": "appearance/animation/all_b_rea_generic_get_hit_medium.ans",
     "fire": "appearance/animation/all_b_cbt_pistol_standing_ready_fire_single.ans",
     "aim": "appearance/animation/all_b_cbt_pistol_standing_aimed_idle_front.ans",
+    "rifle-ready": "appearance/animation/all_b_cbt_rifle_a_standing_ready_idl1.ans",
+    "rifle-raise": "appearance/animation/all_b_cbt_rifle_a_standing_ready_to_aimed.ans",
+    "rifle-fire": "appearance/animation/all_b_cbt_rifle_a_standing_aimed_fire_single.ans",
     "run": "appearance/animation/all_b_loc_run.ans",
     "blaster-run": "appearance/animation/all_b_cbt_pistol_run_ready.ans",
     "ready-overhead": "appearance/animation/all_b_cbt_sword_1h_standing_ready_block_hrz_high.ans",
@@ -293,8 +296,15 @@
       "mesh": "appearance/mesh/wp_pistol_d18_l0.msh",
       "view_blaster": { "muzzle": "muzzle", "fire_clip": "fire" },
       "styles": [
-        1, 4
+        1
       ],
+      "beams": [],
+      "travels": false
+    },
+    {
+      "joint": "hold_r",
+      "mesh": "appearance/mesh/wp_rifle_dlt20a_l0.msh",
+      "styles": [4],
       "beams": [],
       "travels": false
     },
@@ -317,9 +327,9 @@
       "travels": false
     }
   ],
-  "walk_upper": {"0": "idle", "1": "aim", "2": "staff-ready", "3": "staff-ready"},
+  "walk_upper": {"0": "idle", "1": "aim", "2": "staff-ready", "3": "staff-ready", "4": "rifle-ready"},
   "overrides": {
-    "4": {"idle": "aim", "walk": "run", "down": "raider-collapse"},
+    "4": {"idle": "rifle-ready", "aim": "rifle-raise", "fire": "rifle-fire", "walk": "run", "down": "raider-collapse"},
     "3": {"staff-strike": "axe-strike", "staff-sweep": "axe-sweep", "idle": "staff-ready", "down": "raider-collapse", "walk": "run"},
     "2": {
       "down": "raider-collapse",
