@@ -383,7 +383,7 @@ def wall_reactions(kernel):
         state = dict(clock=10, wave=1, enemies=[shooter], bolts=[])
         pursue(state, shooter, [covered, exposed], nav)
         assert shooter["clip"] == "aim" and shooter["aim"][0] > .9
-        assert math.isclose(shooter["yaw"], math.pi / 2)
+        assert shooter["yaw"] == 0.
         searching = actor(3, 0., 0., style)
         searching["cell"] = 1
         pursue(dict(state, enemies=[searching]), searching, [covered], nav)
@@ -402,11 +402,34 @@ def wall_reactions(kernel):
         assert searching["clip"] == "aim" and abs(searching["x"]) > 3.
         committed = list(shooter["aim"])
         exposed["z"] = 1.1
+        headings = [shooter["yaw"]]
         for tick in range(11, 11 + shooter["duration"] + VOLLEY_GAP_TICKS):
             state["clock"] = tick
             pursue(state, shooter, [covered, exposed], nav)
+            headings.append(shooter["yaw"])
+            if tick == 13:
+                shooter = json.loads(json.dumps(shooter))
+                state["enemies"] = [shooter]
+            if state["bolts"]:
+                assert math.isclose(shooter["yaw"], math.pi / 2)
+        changes = [b - a for a, b in zip(headings, headings[1:])]
+        assert all(0. <= change < math.radians(26) for change in changes)
+        assert 0. < changes[0] < max(changes) and changes[-1] == 0.
         assert len(state["bolts"]) == (2 if style == 4 else 1)
         assert all(b["dir"] == committed for b in state["bolts"])
+    rifle = actor(3, 5., 2., 4)
+    rifle.update(cell=1, yaw=math.radians(175))
+    target = actor(1, 4.8, 0., 0)
+    target["cell"] = 1
+    state = dict(clock=1, wave=1, enemies=[rifle], bolts=[])
+    turns = []
+    for tick in range(16):
+        state["clock"] = tick
+        before = rifle["yaw"]
+        pursue(state, rifle, [target], nav)
+        turns.append(math.remainder(rifle["yaw"] - before, math.tau))
+    assert rifle["clip"] == "fire" and min(turns) >= 0.
+    assert math.radians(10) < sum(turns) < math.radians(11)
     assert nav.blade_wall(1, (5.5,1,0), (5.5,1,1)) is None
     assert nav.blade_wall(1, (0,1,.8), (0,1,0)) is not None
     assert nav.blade_wall(1, (0,5,0), (0,5,1)) is None

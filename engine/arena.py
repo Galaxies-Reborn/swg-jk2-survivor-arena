@@ -306,6 +306,7 @@ def actor(slot, x, z, style):
 
 
 def start(a, clip, ticks, now, *, carry_turn=False):
+    a.pop("aim_entry_yaw", None)
     a.pop("riposte_step", None)
     a.pop("stride_swing", None)
     a.pop("low_redirect", None)
@@ -1495,6 +1496,7 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
             p = source
     dx, dz = p["x"] - e["x"], p["z"] - e["z"]
     dist = math.hypot(dx, dz)
+    arrival_yaw = e["yaw"]
     # Commit the facing at the beginning of a cut so its telegraph can be dodged.
     saber_rebound = e["style"] == 0 and e["clip"] == "stagger" and e.get("rebound_pose")
     if e["clip"] == "stagger" and e["style"] in (0, 2, 3):
@@ -1556,6 +1558,15 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
             e["riposte_step"] = min(0.45, max(0., dist - 1.15))
             e["riposte_until"] = -1
     ranged = e["style"] in (1, 4)
+    if ranged and e["clip"] == "aim" and "aim_entry_yaw" in e:
+        # Turn along the shortest arc while raising the weapon. Leave a
+        # settled sight picture before releasing the already committed shot.
+        entry = e["aim_entry_yaw"]
+        heading = math.atan2(e["aim"][0], e["aim"][2])
+        arc = math.remainder(heading - entry, math.tau)
+        ticks = min(e["duration"] - 1, max(2, math.ceil(abs(arc) / math.radians(14))))
+        t = min(1., e["age"] / ticks)
+        e["yaw"] = math.remainder(entry + arc * t * t * (3. - 2. * t), math.tau)
     opening_shot = e["clip"] == "aim" and e["age"] >= e["duration"]
     second_shot = e["style"] == 4 and e["clip"] == "fire" and e["age"] == VOLLEY_GAP_TICKS and "aim" in e
     if ranged and (opening_shot or second_shot):
@@ -1616,8 +1627,8 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
             direction = [end - start for start, end in zip(muzzle, point)]
             length = max(.01, math.hypot(*direction))
             e["aim"] = [component / length for component in direction]
-            e["yaw"] = math.atan2(direction[0], direction[2])
             start(e, "aim", 15 if e["style"] == 4 else 11, now)
+            e["aim_entry_yaw"] = e["yaw"] = arrival_yaw
             return
     if not ranged and dist <= (1.48 if e["style"] == 0 else 2.50) and (not nav or nav.clear(e, p)):
         if e["style"] == 0:
