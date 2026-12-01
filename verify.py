@@ -367,6 +367,31 @@ def damage_animation(k):
         row = frame["actors"][0]
         assert (row["clip"], row["elapsed_ms"], row["duration_ms"]) == ("down", min(age, 32) * 50, 1600)
     print("PASS damage flinch releases independently of controls and defeat holds the completed fall")
+    # A revive restores control immediately, even for a rig with a long get-up.
+    for preset, duration in ((None, 2750), ("jawa", 1350), ("ewok", 4200)):
+        for event in ("strafe", "attack", "damage"):
+            state = fresh()
+            body = actor(1, 0., 0., 0)
+            hurt(body, 100, 0)
+            state.update(phase="fighting", wave=1, players={"1": body})
+            seats = [dict(slot=1, epoch=0, short_preset=preset, short_rig=bool(preset), inputs=[]),
+                     dict(slot=2, epoch=0, inputs=[])]
+            state, frame = step(state, seats, k)
+            row, ally = frame["actors"][:2]
+            assert (row["health"], row["clip"], row["duration_ms"]) == (35, "rise", duration)
+            assert ally["clip"] == "idle"
+            state = json.loads(json.dumps(state))
+            if event == "damage":
+                hurt(state["players"]["1"], 10, state["clock"], "staff-impact")
+            else:
+                seats[0]["inputs"] = [dict(forward=0, side=int(event == "strafe"), turn=0, look=0,
+                                           pitch=0, button="attack" if event == "attack" else "")]
+            state, frame = step(state, seats, k)
+            row = frame["actors"][0]
+            assert row["clip"] == {"strafe": "walk", "attack": "overhead", "damage": "staff-impact"}[event], (event, row)
+            assert "recovery_pose" not in state["players"]["1"]
+    print("PASS restored fighters can move, swing or take a fresh hit on the first tick of each rig's get-up")
+
     for party_wipe in (False, True):
         state = fresh()
         state.update(phase="defeat" if party_wipe else "intermission", wait=100)
@@ -1743,6 +1768,8 @@ def verify_backhand_finish(worker, a, b, kernel, *, final_enemy=False):
         for observer in (a, b):
             rows = {r["slot"]: r for r in observer.rows()}
             if final_enemy and tick >= 5:
+                assert rows[2]["health"] == 35
+                assert (rows[2]["clip"], rows[2]["elapsed_ms"]) == ("rise", (tick - 5) * 50)
                 if tick == 37:
                     assert 3 not in rows
                     continue
@@ -1754,7 +1781,6 @@ def verify_backhand_finish(worker, a, b, kernel, *, final_enemy=False):
             initial_health = 32 if final_enemy else 100
             assert rows[3]["health"] == initial_health - (32 if tick >= 5 else 0)
             if final_enemy and tick >= 5:
-                assert rows[2]["health"] == 35 and rows[2]["clip"] == "idle"
                 caption = next(row["caption"] for row in rows.values() if row["mine"])
                 assert "Score 100" in caption and "Next wave" in caption
             displacement = math.hypot(rows[3]["x"] - 1.63 * math.sin(1.35), rows[3]["z"] - 1.63 * math.cos(1.35))

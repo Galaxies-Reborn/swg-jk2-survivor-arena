@@ -389,6 +389,8 @@ def hurt(target, amount, now, reaction="stagger"):
         return
     target["health"] = max(0, target["health"] - amount)
     if target["health"]:
+        if target.get("recovery_pose", [None])[0] == "rise":
+            target.pop("recovery_pose")
         target["damage_pose"] = (now, reaction)
     else:
         target.pop("damage_pose", None)
@@ -1564,6 +1566,10 @@ def step(state, seats, k):
             for p in s["players"].values():
                 if not p["health"]:
                     start(p, "idle", 0, s["clock"])
+                    # Match the 30 fps retail take for each rig. This pose is
+                    # interruptible from the first tick of restored health.
+                    ticks = {"ewok": 84, "jawa": 27}.get(p.get("short_preset"), 55)
+                    p["recovery_pose"] = ["rise", s["clock"], ticks]
                 p["health"] = min(100, p["health"] + 35)
     enemies = [e for e in s["enemies"] if e["health"]]
     upcoming = s["phase"] == "intermission"
@@ -1655,7 +1661,7 @@ def step(state, seats, k):
             # Keep the landed foot pose while the raider brakes through a
             # target change. The next step or attack takes over directly.
             hold_landing = a.get("recover_facing") and clip.startswith("staff-turn-")
-            if elapsed >= 0 and (elapsed < duration or hold_landing):
+            if elapsed >= 0 and (elapsed < duration or hold_landing) and (clip != "rise" or a["clip"] == "idle"):
                 view.update(
                     clip=clip, serial=tick, elapsed_ms=min(elapsed, duration) * 50, duration_ms=duration * 50
                 )
