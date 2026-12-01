@@ -577,6 +577,25 @@ def controls(s, p, seat, k):
             p["drop_landed"] = True
         elif p["y"] == 0 and (now - tick) * 50 + offset >= duration:
             p.pop("drop_pose")
+    # Keep the impact compression, then let a moving fighter plant the next
+    # foot with the normal stride. The saber has its own action clock.
+    if (("takeoff" in p or "drop_pose" in p) and p["y"] == 0
+            and "lift_tick" not in p and (p["side"] or p["forward"])
+            and math.hypot(p["vx"], p["vz"]) >= 2.5):
+        plant = None
+        if "drop_pose" in p and p.get("drop_landed"):
+            tick, offset, _ = p["drop_pose"]
+            plant = tick + JUMP_PREP + JUMP_FLIGHT - offset // 50
+        elif "takeoff" in p and "drop_pose" not in p:
+            plant = (p["jump_landing"][0] if "jump_landing" in p
+                     else p["takeoff"] + JUMP_PREP + JUMP_FLIGHT)
+        if plant is not None and now - plant >= 4:
+            p.pop("drop_pose", None)
+            p.pop("takeoff", None)
+            p.pop("jump_landing", None)
+            p.pop("jump_clip", None)
+            if p["clip"].startswith("jump"):
+                finish(p, now)
     if "drop_pose" not in p or p["y"] > 0:
         p.pop("drop_landed", None)
     if now >= p.get("lift_tick", math.inf):

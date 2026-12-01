@@ -819,6 +819,36 @@ def rules(kernel):
         assert math.isclose(trace[5], 0.42)
         assert all(e["health"] == (86 if e["z"] == 0.80 else 100) for e in state["enemies"])
     k = Kernel(kernel)
+    for drop in (False, True):
+        for side in (-1, 1):
+            state = fresh()
+            state["wait"] = 100
+            fighter = actor(1, 0., 0., 0)
+            fighter["y"] = .8 if drop else 0.
+            state["players"]["1"] = fighter
+            plant = None
+            previous_cut = None
+            for tick in range(45):
+                button = "jump" if tick == 0 and not drop else "attack"
+                steering = side if plant is None else -side
+                command = dict(forward=0, side=steering, turn=0, look=0, pitch=0, button=button)
+                state, frame = step(state, [dict(slot=1, epoch=0, inputs=[command])], k)
+                fighter = state["players"]["1"]
+                if plant is None and tick > JUMP_PREP and fighter["y"] == 0:
+                    plant = tick
+                    position = (fighter["x"], fighter["z"])
+                    state = json.loads(json.dumps(state))
+                cut = (fighter["clip"], fighter["serial"])
+                if plant is not None and not frame["lower_poses"]:
+                    assert tick - plant == 4 and math.dist(position, (fighter["x"], fighter["z"])) < .7
+                    assert cut == previous_cut and cut[0] in CUTS
+                    assert "takeoff" not in fighter and "drop_pose" not in fighter
+                    break
+                assert frame["lower_poses"]
+                previous_cut = cut
+            else:
+                raise AssertionError("Moving landing never returned to stride")
+    print("PASS reversing a held saber cut through jump and ledge landings restores stride after impact")
     simultaneous_cuts(k)
     interrupted_duelist_turn(k)
     for preset, eye in ((None, 1.42), ("ewok", 1.08), ("jawa", .88)):
