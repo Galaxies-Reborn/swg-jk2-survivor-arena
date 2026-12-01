@@ -754,6 +754,28 @@ def rules(kernel):
         assert math.isclose(raider["z"], displacement)
     assert "saber_recoil" not in raider
 
+    # Both cuts hit the same raider. The return carries it the other way
+    # across the attacker's sightline, including at a rotated world heading.
+    for yaw in (0., 1.2):
+        fighter = actor(1, 0., 0., 0)
+        fighter["yaw"] = yaw
+        target = actor(3, 1.15 * math.sin(yaw), 1.15 * math.cos(yaw), 2)
+        for clip, sign, tick in (("cut-left", 1, 0), ("cut-right", -1, 8)):
+            start_action(fighter, clip, 8, tick)
+            x, z = target["x"], target["z"]
+            for age in range(1, 9):
+                fighter["age"] = age
+                melee(fighter, [target], tick + age)
+                if fighter["landed"]:
+                    break
+            assert fighter["landed"]
+            for offset in (1, 2):
+                advance_saber_recoil(target, tick + age + offset, None)
+            dx, dz = target["x"] - x, target["z"] - z
+            assert sign * (dx * math.cos(yaw) - dz * math.sin(yaw)) > .10
+            assert dx * math.sin(yaw) + dz * math.cos(yaw) > .10
+            assert math.isclose(math.hypot(dx, dz), .18)
+
     for style in range(5):
         for health in (20, 100):
             attacker = actor(1, 0., -1., 0)

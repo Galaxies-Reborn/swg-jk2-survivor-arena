@@ -877,10 +877,16 @@ def move_recoil(actor, dx, dz, nav):
         actor["z"] += dz
 
 
-def push(actor, attacker, amount, nav, *, saber_hit_tick=None):
+def push(actor, attacker, amount, nav, *, saber_hit_tick=None, blade_velocity=None):
     dx, dz = actor["x"] - attacker["x"], actor["z"] - attacker["z"]
-    scale = amount / max(0.01, math.hypot(dx, dz))
-    dx, dz = dx * scale, dz * scale
+    length = max(0.01, math.hypot(dx, dz))
+    dx, dz = dx / length, dz / length
+    if blade_velocity:
+        # Carry the body along the cut while keeping the step away from the attacker.
+        side = max(-1., min(1., (blade_velocity[0] * dz - blade_velocity[1] * dx) / 8.))
+        dx, dz = dx + side * dz, dz - side * dx
+        amount /= math.hypot(1., side)
+    dx, dz = dx * amount, dz * amount
     if saber_hit_tick is not None:
         # Keep the target near the cutting edge while the flinch begins.
         # Store each impulse so simultaneous co-op blows keep their own direction.
@@ -1145,6 +1151,7 @@ def melee(p, enemies, now, nav=None, paths=None):
         targets = () if wall else enemies
         if nav and not wall:
             wall = nav.blade_wall(attacker.get("cell"), hilt, tip, previous=previous_blade)
+        incoming_blade = previous_blade
         previous_grip, previous_blade = (root, hilt), segment
         if wall:
             tip = wall[0]
@@ -1233,7 +1240,23 @@ def melee(p, enemies, now, nav=None, paths=None):
                 start(e, "stagger", 4, now, carry_turn=e["style"] in (0, 2, 3))
                 e["follow_until"] = -1
             recoil_tick = now if e["slot"] not in (1, 2, 31, 32) else None
-            push(e, p, 0.18, nav, saber_hit_tick=recoil_tick)
+            velocity = None
+            if recoil_tick is not None:
+                # Track the same point along the untrimmed blade across two
+                # samples, including when contact starts at the active boundary.
+                neighbor = incoming_blade
+                dt = -DT / intervals
+                if neighbor is None and sample < intervals:
+                    ahead = (sample + 1) / intervals
+                    neighbor = blade(sweep_pose(p, paths, ahead), ahead)
+                    dt = -dt
+                if neighbor:
+                    grip, end = previous_blade
+                    span = math.dist(grip, end)
+                    u = min(1., math.dist(grip, contact) / span) if span else 0.
+                    velocity = tuple(((1. - u) * (neighbor[0][i] - grip[i])
+                                      + u * (neighbor[1][i] - end[i])) / dt for i in (0, 2))
+            push(e, p, 0.18, nav, saber_hit_tick=recoil_tick, blade_velocity=velocity)
         if wall:
             point, incidence = wall
             side = contact_side(attacker, point[0], point[2])
