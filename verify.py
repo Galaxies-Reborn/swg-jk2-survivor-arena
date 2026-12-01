@@ -366,6 +366,44 @@ def damage_animation(k):
         row = frame["actors"][0]
         assert (row["clip"], row["elapsed_ms"], row["duration_ms"]) == ("down", min(age, 32) * 50, 1600)
     print("PASS damage flinch releases independently of controls and defeat holds the completed fall")
+    for party_wipe in (False, True):
+        state = fresh()
+        state.update(phase="defeat" if party_wipe else "intermission", wait=100)
+        p = actor(1, 0., 0., 0)
+        p.update(y=0.6, vy=1.8, vx=1.4, yaw=0.3)
+        hurt(p, 100, 0)
+        state["players"]["1"] = p
+        seats = [dict(slot=1, epoch=0, inputs=[dict(forward=1, side=1, turn=1, look=900, pitch=0, button="attack")])]
+        if not party_wipe:
+            seats.append(dict(slot=2, epoch=0, inputs=[]))
+        heights = []
+        for tick in range(45):
+            if tick == 5:
+                state = json.loads(json.dumps(state))
+            state, frame = step(state, seats, k)
+            row = next(r for r in frame["actors"] if r["slot"] == 1)
+            heights.append(row["y"])
+            assert row["clip"] == "down" and row["health"] == 0 and row["yaw"] == 0.3
+            assert row["z"] == 0. and row["x"] > 0.
+            if tick == 32:
+                settled = row["x"]
+        assert heights[1] > heights[0] and max(heights) > 0.7 and heights[-1] == 0.
+        assert row["x"] == settled and state["players"]["1"]["vx"] == 0.
+    state = fresh()
+    state.update(phase="intermission", wait=100)
+    enemy = actor(3, 1., 3., 2)
+    enemy.update(y=0.5, vy=-0.8, vz=1.2)
+    hurt(enemy, 100, 0)
+    state["enemies"] = [enemy]
+    for tick in range(1, 34):
+        state, frame = step(state, [seat], k)
+        fallen = [r for r in frame["actors"] if r["slot"] == 3]
+        if tick < 32:
+            assert len(fallen) == 1 and fallen[0]["clip"] == "down"
+        else:
+            assert not fallen
+    assert enemy["y"] == 0. and enemy["z"] > 3.2 and enemy["vz"] == 0.
+    print("PASS airborne defeat carries momentum to ground, ignores steering and settles across checkpoint restore")
 
 
 def rules(kernel):
@@ -1136,6 +1174,17 @@ def rules(kernel):
         k.move(v, -1, 0)
     assert v["cell"] == 8 and -6.5 < v["z"] < -5.5
     print("PASS spawn to main room, return through portal, stop at solid wall")
+    wall_z = v["z"]
+    v.update(y=0.65, vy=1.8, vz=-4.)
+    hurt(v, 100, 0)
+    match = fresh()
+    match.update(phase="defeat", players={"1": v})
+    for _ in range(45):
+        match, _ = step(match, [dict(slot=1, epoch=0, inputs=[])], k)
+        assert v["cell"] == 8 and v["z"] >= wall_z - 0.02 and v["y"] >= 0.
+    assert v["y"] == 0. and abs(v["vz"]) < 1e-6
+    print("PASS an airborne casualty stops at the cantina wall and settles on its walkable floor")
+
     lo, hi, near, far = next(bounds for dest, bounds in nav.doors[3] if dest == 12)
     for direction, source in [(1, 3), (-1, 12)]:
         for fraction, expected in [(0.2, True), (0.1, False), (-0.2, False)]:

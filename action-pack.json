@@ -364,7 +364,7 @@
     "jump-run": [[0,0],[0.17,0.1111],[0.52,0.5278],[1,1]]
   },
   "clip_ranges": {
-    "raider-fall": [0.25, 0.58],
+    "raider-fall": [0.31, 0.63],
     "staff-turn-left-90": [0.685714286, 1],
     "staff-turn-right-90": [0.628571429, 1],
     "staff-turn-left-180": [0.35, 0.78],

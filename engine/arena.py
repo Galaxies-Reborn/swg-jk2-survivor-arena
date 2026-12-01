@@ -218,6 +218,19 @@ class Kernel:
         return path
 
 
+def advance_height(p):
+    p["y"] = max(0.0, p["y"] + DT * p["vy"])
+    p["vy"] = p["vy"] - DT * 13.0 if p["y"] > 0 else 0.0
+
+
+def coast_fallen(p, k):
+    # No new steering after defeat. Keep the velocity the fighter had on
+    # impact, including across a ledge, until floor friction stops the body.
+    if p["y"] or p["vy"] or p["vx"] or p["vz"]:
+        k.move(p, 0, 0)
+        advance_height(p)
+
+
 def movement_sample(p):
     ground = p.get("ground", 0.)
     return p["x"], p["z"], p.get("cell"), ground, p.get("floor_ground", ground), p["y"]
@@ -413,6 +426,10 @@ def controls(s, p, seat, k):
         p.update(
             epoch=seat["epoch"], forward=0, side=0, turn=0, charge=0, last_input=-20
         )
+    if not p["health"]:
+        coast_fallen(p, k)
+        p.update(forward=0, side=0, turn=0, charge=0)
+        return
     # Earlier checkpoints could carry a spent parry opening into hit recovery.
     if p["clip"] in ("stagger", "down"):
         p.pop("riposte_until", None)
@@ -467,16 +484,13 @@ def controls(s, p, seat, k):
     p["pitch"] = max(-1.28, min(1.28, p["pitch"] - math.radians(pitch_delta)))
     if now - p["last_input"] > 5:
         p.update(forward=0, side=0, turn=0)
-    if not p["health"]:
-        return
     if p["side"]:
         p.update(strafe_axes=(p["forward"], p["side"]), strafe_tick=now)
     p["yaw"] = math.remainder(p["yaw"] - 0.10 * p["turn"], math.tau)
     path = k.move(p, p["forward"], p["side"])
     if path is None and (p["vy"] or now >= p.get("lift_tick", math.inf)):
         path = [movement_sample(p)] * 2
-    p["y"] = max(0.0, p["y"] + DT * p["vy"])
-    p["vy"] = p["vy"] - DT * 13.0 if p["y"] > 0 else 0.0
+    advance_height(p)
     # Walking off a platform starts at the descending part of the jump.
     # Keep this visual clock separate from takeoff, attacks and physics.
     if "takeoff" in p or "lift_tick" in p:
@@ -1500,7 +1514,7 @@ def step(state, seats, k):
         p["short_rig"] = seat.get("short_rig", False)
         p["short_preset"] = seat.get("short_preset")
         active.append(p)
-        if s["phase"] != "defeat":
+        if s["phase"] != "defeat" or not p["health"]:
             path = controls(s, p, seat, k)
             if path:
                 paths[n] = path
@@ -1581,6 +1595,8 @@ def step(state, seats, k):
         if e.get("saber_recoil"):
             advance_saber_recoil(e, s["clock"], k.navigation)
         e["age"] = s["clock"] - e["serial"]
+        if e["age"] > 0:
+            coast_fallen(e, k)
     bolt_trail_count = len(trails)
     contacts = []
     for a in active + enemies + falling:
