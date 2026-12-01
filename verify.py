@@ -299,6 +299,7 @@ def crossfire():
 
 def wall_reactions(kernel):
     from engine.navigation import Navigation
+    from engine.arena import VOLLEY_GAP_TICKS
     # One solid panel with open floor on each side of its right edge.
     panel = [[-3, 0, .45], [3, 0, .45], [3, 4, .45], [-3, 4, .45]]
     floor = [[-10, 0, -10], [10, 0, -10], [10, 0, 10], [-10, 0, 10]]
@@ -371,6 +372,29 @@ def wall_reactions(kernel):
         assert not state["bolts"] and victim["health"] == (100 if blocked else 86)
         if blocked:
             assert math.isclose(ray[5], .45) and "damage_pose" not in victim
+    # The nearest seat is behind the panel. The farther seat is exposed on
+    # the shooter's side. Its windup and both rounds retain the same heading.
+    for style in (1, 4):
+        shooter = actor(3, 0., 0., style)
+        covered = actor(1, 0., 1., 0)
+        exposed = actor(2, 2., 0., 0)
+        for fighter in (shooter, covered, exposed):
+            fighter["cell"] = 1
+        state = dict(clock=10, wave=1, enemies=[shooter], bolts=[])
+        pursue(state, shooter, [covered, exposed], nav)
+        assert shooter["clip"] == "aim" and shooter["aim"][0] > .9
+        assert math.isclose(shooter["yaw"], math.pi / 2)
+        searching = actor(3, 0., 0., style)
+        searching["cell"] = 1
+        pursue(dict(state, enemies=[searching]), searching, [covered], nav)
+        assert searching["clip"] == "walk" and "aim" not in searching
+        committed = list(shooter["aim"])
+        exposed["z"] = 1.1
+        for tick in range(11, 11 + shooter["duration"] + VOLLEY_GAP_TICKS):
+            state["clock"] = tick
+            pursue(state, shooter, [covered, exposed], nav)
+        assert len(state["bolts"]) == (2 if style == 4 else 1)
+        assert all(b["dir"] == committed for b in state["bolts"])
     assert nav.blade_wall(1, (5.5,1,0), (5.5,1,1)) is None
     assert nav.blade_wall(1, (0,1,.8), (0,1,0)) is not None
     assert nav.blade_wall(1, (0,5,0), (0,5,1)) is None

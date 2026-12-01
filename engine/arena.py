@@ -1604,12 +1604,21 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
             e["guard_stance"] = "guard-high-right"
         e["guard_ready"] = now + 28
         return
-    if ranged and dist <= (13. if e["style"] == 4 else 10.) and (not nav or nav.clear(e, p)):
-        height = p.get("ground", 0.) + p["y"] + hit_volume(p)[2] - e.get("ground", 0.) - 1.42
-        length = max(0.01, math.hypot(dist, height))
-        e["aim"] = [dx / length, height / length, dz / length]
-        start(e, "aim", 15 if e["style"] == 4 else 11, now)
-        return
+    if ranged:
+        muzzle = (e["x"], e.get("ground", 0.) + 1.42, e["z"])
+        reach = 13. if e["style"] == 4 else 10.
+        for target in sorted(players, key=lambda fighter: (distance(e, fighter), fighter["slot"])):
+            if distance(e, target) > reach:
+                break
+            point = (target["x"], target.get("ground", 0.) + target["y"] + hit_volume(target)[2], target["z"])
+            if nav and (nav.blade_wall(e.get("cell"), muzzle, point) or not nav.clear(e, target)):
+                continue
+            direction = [end - start for start, end in zip(muzzle, point)]
+            length = max(.01, math.hypot(*direction))
+            e["aim"] = [component / length for component in direction]
+            e["yaw"] = math.atan2(direction[0], direction[2])
+            start(e, "aim", 15 if e["style"] == 4 else 11, now)
+            return
     if not ranged and dist <= (1.48 if e["style"] == 0 else 2.50) and (not nav or nav.clear(e, p)):
         if e["style"] == 0:
             sequence = ("down-right", "cut-left", "overhead", "up-right")
