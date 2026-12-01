@@ -264,10 +264,16 @@ def movement_sample(p):
     return p["x"], p["z"], p.get("cell"), ground, p.get("floor_ground", ground), p["y"]
 
 
-def sweep_pose(fighter, paths, fraction):
+def sweep_pose(fighter, paths, fraction, look_starts=None):
+    if fraction == 1.:
+        return fighter
+    if look_starts and fighter["slot"] in look_starts:
+        yaw, pitch = look_starts[fighter["slot"]]
+        fighter = dict(fighter, yaw=yaw + fraction * math.remainder(fighter["yaw"] - yaw, math.tau),
+                       pitch=pitch + fraction * (fighter["pitch"] - pitch))
     path = paths.get(fighter["slot"]) if paths else None
     # An earlier resolved knockback supersedes this fighter's movement path.
-    if not path or fraction == 1. or path[-1][:2] != (fighter["x"], fighter["z"]):
+    if not path or path[-1][:2] != (fighter["x"], fighter["z"]):
         return fighter
     position = fraction * (len(path) - 1)
     index = int(position)
@@ -1131,7 +1137,7 @@ def saber_body_contact(hilt, tip, target):
     return hilt[0] + t * dx, hilt[1] + t * dy, hilt[2] + t * dz
 
 
-def melee(p, enemies, now, nav=None, paths=None):
+def melee(p, enemies, now, nav=None, paths=None, look_starts=None):
     if p["clip"] not in CUTS:
         return
     # Two tips moving in opposite directions can cross between body-hit samples.
@@ -1144,7 +1150,7 @@ def melee(p, enemies, now, nav=None, paths=None):
     previous_grip = previous_blade = None
     for sample in range(intervals + 1):
         fraction = sample / intervals
-        attacker = sweep_pose(p, paths, fraction)
+        attacker = sweep_pose(p, paths, fraction, look_starts)
         segment = blade(attacker, fraction)
         if not segment:
             continue
@@ -1164,7 +1170,7 @@ def melee(p, enemies, now, nav=None, paths=None):
         for e in targets:
             if e["slot"] in p["landed"] or not e["health"]:
                 continue
-            defender = sweep_pose(e, paths, fraction)
+            defender = sweep_pose(e, paths, fraction, look_starts)
             if distance(attacker, defender) > 3.4:
                 if e["slot"] in overlap:
                     overlap.remove(e["slot"])
@@ -1253,7 +1259,7 @@ def melee(p, enemies, now, nav=None, paths=None):
                 dt = -DT / intervals
                 if neighbor is None and sample < intervals:
                     ahead = (sample + 1) / intervals
-                    neighbor = blade(sweep_pose(p, paths, ahead), ahead)
+                    neighbor = blade(sweep_pose(p, paths, ahead, look_starts), ahead)
                     dt = -dt
                 if neighbor:
                     grip, end = previous_blade
@@ -1537,7 +1543,7 @@ def recovery_turn_step(distance):
                (distance + LANDING_TURN) / 2)
 
 
-def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
+def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=None):
     if not e["health"] or not players:
         return
     now = s["clock"]
@@ -1619,7 +1625,7 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
         e["age"] += 1
     if e["style"] == 0:
         if e["clip"] in CUTS:
-            melee(e, players, now, nav, paths)
+            melee(e, players, now, nav, paths, look_starts)
         # Give the duelist two published ticks to show the knockaway before
         # starting its automatic counter. Player ripostes remain input-driven.
         if (
@@ -1774,6 +1780,7 @@ def step(state, seats, k):
     s["clock"] += 1
     active = []
     paths = {}
+    look_starts = {}
     for seat in seats:
         n = seat["slot"]
         if str(n) not in s["players"]:
@@ -1786,7 +1793,10 @@ def step(state, seats, k):
         p["short_preset"] = seat.get("short_preset")
         active.append(p)
         if s["phase"] != "defeat" or not p["health"]:
+            bearing = (p["yaw"], p["pitch"])
             path = controls(s, p, seat, k)
+            if bearing != (p["yaw"], p["pitch"]):
+                look_starts[n] = bearing
             if path:
                 paths[n] = path
     trails = []
@@ -1794,7 +1804,7 @@ def step(state, seats, k):
         if k.navigation:
             for p in active:
                 if p["health"]:
-                    melee(p, (), s["clock"], k.navigation, paths)
+                    melee(p, (), s["clock"], k.navigation, paths, look_starts)
         s["wait"] -= 1
         if s["wait"] <= 0:
             spawn_wave(s, k.navigation)
@@ -1819,13 +1829,13 @@ def step(state, seats, k):
                 advanced_cuts[e["slot"]] = e["serial"]
         for p in active:
             if p["health"]:
-                melee(p, s["enemies"], s["clock"], k.navigation, paths)
+                melee(p, s["enemies"], s["clock"], k.navigation, paths, look_starts)
         trails = projectiles(s, k.navigation, active)
         for e in s["enemies"]:
             if k.navigation:
                 k.navigation.recover_floor(e)
             pursue(s, e, [p for p in active if p["health"]], k.navigation, paths,
-                   advanced_cuts.get(e["slot"]))
+                   advanced_cuts.get(e["slot"]), look_starts)
         remaining = sum(e["health"] > 0 for e in s["enemies"])
         s["score"] += 100 * (before - remaining)
         if not any(p["health"] for p in active):

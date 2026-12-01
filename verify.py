@@ -892,6 +892,27 @@ def rules(kernel):
         assert math.isclose(trace[5], 0.42)
         assert all(e["health"] == (86 if e["z"] == 0.80 else 100) for e in state["enemies"])
     k = Kernel(kernel)
+    # Reverse strafe and turn against the moving blade mid-return. The first
+    # target lies in the swept arc. Applying final aim to the whole interval
+    # would strike the second instead.
+    for clip, sign, inside, outside in (
+        ("cut-left", 1, (.28, 1.4), (-.63, 1.4)),
+        ("cut-right", -1, (-1.05, 1.4), (.14, 1.)),
+    ):
+        fighter = actor(1, 0., 0., 0)
+        fighter.update(clip=clip, serial=16, duration=8, age=4, stride_swing="return", vx=-2. * sign)
+        targets = [actor(3, *inside, 2), actor(4, *outside, 2)]
+        state = fresh()
+        state.update(clock=20, wave=1, phase="fighting", players={"1": fighter}, enemies=targets)
+        sample = dict(button="attack", side=-sign, forward=0, turn=0, look=sign * 800, pitch=200)
+        step(state, [dict(slot=1, epoch=0, inputs=[sample] * 4)], k)
+        assert [foe["health"] for foe in targets] == [68, 100]
+        assert math.isclose(fighter["yaw"], math.radians(-sign * 32))
+
+    wrap = actor(1, 0., 0., 0)
+    wrap["yaw"] = math.radians(-175)
+    middle = sweep_pose(wrap, None, .5, {1: (math.radians(175), 0.)})
+    assert math.isclose(abs(middle["yaw"]), math.pi)
     for packets, degrees in [([1125, 1125, 1125], 33.75), ([1500, -1000], 5.),
                              ([1800] * 64, 54.), ([-1800] * 64, -54.)]:
         fighter = actor(1, 0., 0., 0)
