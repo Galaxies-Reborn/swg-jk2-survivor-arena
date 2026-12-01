@@ -466,10 +466,15 @@ def damage_animation(k):
             assert row["clip"] == "idle"
     hurt(p, 85, state["clock"])
     state["phase"] = "defeat"
-    for age in range(1, 36):
-        state, frame = step(state, [seat], k)
-        row = frame["actors"][0]
-        assert (row["clip"], row["elapsed_ms"], row["duration_ms"]) == ("down", min(age, 32) * 50, 1600)
+    checkpoint = json.dumps(state)
+    for preset, duration in ((None, 1600), ("ewok", 500), ("jawa", 733)):
+        state = json.loads(checkpoint)
+        defeated = dict(seat, short_preset=preset, short_rig=bool(preset))
+        for age in range(1, 36):
+            state, frame = step(state, [defeated], k)
+            row = frame["actors"][0]
+            assert row["health"] == 0 and row["clip"] == "down"
+            assert (row["elapsed_ms"], row["duration_ms"]) == (min(age * 50, duration), duration)
     print("PASS damage flinch releases independently of controls and defeat holds the completed fall")
     # A revive restores control immediately, even for a rig with a long get-up.
     for preset, duration in ((None, 2750), ("jawa", 1350), ("ewok", 4200)):

@@ -997,6 +997,8 @@ def timed_parry(defender, now, x, z, contact_pose=None):
 # Upright melee radius, crown height, and rifle aim height in metres.
 # Preset identity comes from the realm's selected costume for this seat.
 SHORT_HIT_VOLUMES = {"jawa": (0.30, 1.05, 0.66), "ewok": (0.40, 1.35, 0.83)}
+# Local retail incapacitation clips span 15 and 22 frames at 30 Hz.
+SHORT_FALL_MS = {"ewok": 500, "jawa": 733}
 HUMANOID_HIT_VOLUME = (0.45, 1.88, 1.05)
 
 
@@ -1763,7 +1765,8 @@ def step(state, seats, k):
             view.update(clip="parry-top-from-cut", serial=brace,
                         elapsed_ms=min(9, s["clock"] - brace) * 50, duration_ms=450)
         if a["clip"] == "down":
-            view["elapsed_ms"] = min(max(0, s["clock"] - a["serial"]), a["duration"]) * 50
+            view["duration_ms"] = SHORT_FALL_MS.get(a.get("short_preset"), view["duration_ms"])
+            view["elapsed_ms"] = min(max(0, s["clock"] - a["serial"]) * 50, view["duration_ms"])
         elif view["clip"] in ("idle", "walk", "stagger", "staff-impact") and "damage_pose" in a:
             tick, reaction = a["damage_pose"]
             age = s["clock"] - tick
