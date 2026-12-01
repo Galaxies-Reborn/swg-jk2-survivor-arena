@@ -1292,6 +1292,36 @@ def rules(kernel):
             else:
                 raise AssertionError("Second drop did not land")
         print("PASS stepping off during jump or drop recovery resets the fall pose through touchdown")
+        for entering in (False, True):
+            state = fresh()
+            state.update(clock=100, wait=200)
+            start = fighter if entering else last_supported
+            direction = -1 if entering else 1
+            p = actor(1, start["x"], start["z"], 0)
+            p.update(cell=cell, ground=start["ground"], floor_ground=ground,
+                     y=top-ground+.20 if entering else .62, vy=-1.4 if entering else .5,
+                     vx=direction*5.8, yaw=direction*math.pi/2, forward=1, last_input=100,
+                     takeoff=90, jump_clip="jump-run", clip="cut-right", serial=100, duration=9, age=0)
+            state["players"]["1"] = p
+            phases = []
+            contact = (JUMP_PREP + JUMP_FLIGHT) / JUMP_TICKS
+            for i in range(45):
+                state, frame = step(state, [dict(slot=1, epoch=0, inputs=[])], k)
+                p = state["players"]["1"]
+                if not frame["lower_poses"]:
+                    break
+                lower, = frame["lower_poses"]
+                phase = lower["elapsed_ms"] / lower["duration_ms"]
+                assert lower["clip"] == "jump-run" and lower["serial"] == 90, (entering, i, p, lower)
+                assert (phase < contact - .001) == (p["y"] > 0)
+                if not i:
+                    assert frame["actors"][0]["clip"] == "cut-right" and "jump_landing" in p
+                    state = json.loads(json.dumps(state))
+                    state["players"]["1"].update(vx=0., vz=0., forward=0)
+                phases.append(phase)
+            assert any(abs(v-contact) < .001 for v in phases) and phases[-1] > .95
+            assert all(b > a for a, b in zip(phases, phases[1:]))
+        print("PASS running jump lands on higher and lower support under a cut through checkpoint restore")
         shot = fresh()
         shot["bolts"] = [dict(pos=[cx, top + .32, cz], dir=[0., -1., 0.],
                               cell=cell, ground=ground, damage=10, life=10)]

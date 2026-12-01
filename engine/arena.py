@@ -223,6 +223,22 @@ def advance_height(p):
     p["vy"] = p["vy"] - DT * 13.0 if p["y"] > 0 else 0.0
 
 
+def ticks_until_ground(p):
+    # Motion advances by the current velocity before gravity changes it.
+    vy = p["vy"] + 0.5 * 13.0 * DT
+    return max(1, math.ceil((vy + math.sqrt(vy * vy + 26. * p["y"])) / (13. * DT)))
+
+
+def jump_sample(p, now):
+    if "jump_landing" not in p:
+        return (now - p["takeoff"]) * 50, JUMP_TICKS * 50
+    landing, stretch = p["jump_landing"]
+    if now >= landing:
+        stretch = 1.
+    contact = JUMP_PREP + JUMP_FLIGHT
+    return round(contact * stretch * 50) + (now - landing) * 50, round(JUMP_TICKS * stretch * 50)
+
+
 def coast_fallen(p, k):
     # No new steering after defeat. Keep the velocity the fighter had on
     # impact, including across a ledge, until floor friction stops the body.
@@ -310,6 +326,7 @@ def start(a, clip, ticks, now, *, carry_turn=False):
         if "lift_tick" in a or clip == "down":
             a.pop("takeoff", None)
             a.pop("jump_clip", None)
+            a.pop("jump_landing", None)
         a.pop("lift_tick", None)
         for field in (
             "queued",
@@ -497,6 +514,18 @@ def controls(s, p, seat, k):
     if path is None and (p["vy"] or now >= p.get("lift_tick", math.inf)):
         path = [movement_sample(p)] * 2
     advance_height(p)
+    if not was_grounded and "takeoff" in p and "drop_pose" not in p:
+        contact = JUMP_PREP + JUMP_FLIGHT
+        remaining = ticks_until_ground(p) if p["y"] > 0 else 0
+        landing = now + remaining
+        expected = p["jump_landing"][0] if "jump_landing" in p else p["takeoff"] + contact
+        if landing != expected:
+            # Keep the current pose, then reach the authored foot plant at
+            # physical contact. Resume the original playback rate on landing.
+            elapsed, duration = jump_sample(p, now)
+            pose_age = min(contact - 0.01, JUMP_TICKS * elapsed / duration)
+            stretch = remaining / (contact - pose_age) if remaining else 1.
+            p["jump_landing"] = (landing, stretch)
     # Walking off a platform starts at the descending part of the jump.
     # Keep this visual clock separate from takeoff, attacks and physics.
     # A fighter can step off the next ledge while still playing the
@@ -507,10 +536,8 @@ def controls(s, p, seat, k):
         p.pop("drop_landed", None)
     if (p["y"] > 0.15 and p["vy"] < 0 and "drop_pose" not in p
             and "lift_tick" not in p and ("takeoff" not in p or stepped_off)):
-        # Match the airborne portion to this drop's height. Euler integration
-        # advances by the current velocity before applying gravity each tick.
-        vy = p["vy"] + 0.5 * 13.0 * DT
-        remaining = max(1, math.ceil((vy + math.sqrt(vy * vy + 26. * p["y"])) / (13. * DT)))
+        # Match the airborne portion to this drop's height.
+        remaining = ticks_until_ground(p)
         contact = JUMP_PREP + JUMP_FLIGHT
         span = min(remaining, JUMP_FLIGHT // 2 + 1)
         scale = remaining / span
@@ -545,6 +572,7 @@ def controls(s, p, seat, k):
             jump = "jump-back"
         p.pop("drop_pose", None)
         p.pop("drop_landed", None)
+        p.pop("jump_landing", None)
         p.update(lift_tick=now + JUMP_PREP, takeoff=now, jump_clip=jump)
         taps = [b for b in taps if b != "jump"]
         if (not p["duration"] or p["clip"].startswith("jump")) and "attack" not in taps:
@@ -672,6 +700,9 @@ def controls(s, p, seat, k):
     if chained or (counter and p["clip"] == "guard" and "attack" in taps):
         p["duration"] = 0
     impact_sector = p.get("rebound_sector")
+    if p["duration"] and p["clip"].startswith("jump") and "jump_landing" in p:
+        elapsed, duration = jump_sample(p, now)
+        p["age"] = elapsed * JUMP_TICKS // duration
     if p["duration"] and p["age"] >= p["duration"]:
         finish(p, now)
     if p["duration"]:
@@ -750,7 +781,8 @@ def controls(s, p, seat, k):
             if p["duration"]:
                 break
         if not p["duration"] and "takeoff" in p:
-            jump_age = now - p["takeoff"]
+            elapsed, duration = jump_sample(p, now)
+            jump_age = elapsed * JUMP_TICKS // duration
             if jump_age < JUMP_TICKS:
                 # An overlapping cut can finish after touchdown. Resume the
                 # remaining landing frames on the original jump timeline.
@@ -758,6 +790,7 @@ def controls(s, p, seat, k):
                 p["age"] = jump_age
             else:
                 p.pop("takeoff")
+                p.pop("jump_landing", None)
                 p.pop("jump_clip", None)
         if not p["duration"]:
             p["clip"] = "walk" if math.hypot(p["vx"], p["vz"]) > 0.18 else "idle"
@@ -1714,12 +1747,19 @@ def step(state, seats, k):
             if 0 <= age < 6 and (view["clip"] in ("idle", "walk") or view["serial"] == tick):
                 view.update(clip=reaction, serial=tick, elapsed_ms=age * 50, duration_ms=300)
         actors.append(view)
-    lower_poses = [
-        dict(slot=p["slot"], clip=p["jump_clip"], serial=p["takeoff"],
-             elapsed_ms=(s["clock"] - p["takeoff"]) * 50, duration_ms=JUMP_TICKS * 50)
-        for p in active if p["health"] and "jump_clip" in p and "takeoff" in p and "drop_pose" not in p
-        and 0 <= s["clock"] - p["takeoff"] < JUMP_TICKS
-    ]
+    lower_poses = []
+    for p in active:
+        if not p["health"] or "jump_clip" not in p or "takeoff" not in p or "drop_pose" in p:
+            continue
+        elapsed, duration = jump_sample(p, s["clock"])
+        if 0 <= elapsed < duration:
+            lower = dict(slot=p["slot"], clip=p["jump_clip"], serial=p["takeoff"],
+                         elapsed_ms=elapsed, duration_ms=duration)
+            lower_poses.append(lower)
+            if "jump_landing" in p:
+                view = next(row for row in actors if row["slot"] == p["slot"])
+                if view["clip"].startswith("jump"):
+                    view.update(lower)
     for p in active:
         if not p["health"] or "drop_pose" not in p:
             continue
