@@ -1576,6 +1576,19 @@ def rules(kernel):
         assert (cue in pack["sounds"]) == (cue in pack["contact_clips"]) == cue.startswith("clash-")
         assert cue in pack["clips"] and cue in pack["view_swings"]
     assert blade_contact(((0, 0, 0), (1, 0, 0)), ((0.5, 1, -1), (0.5, 1, 1))) is None
+    # The return tip crosses a diagonal blade between the eighth-tick samples.
+    for offset, clashes in ((0., True), (.25, False)):
+        returning = actor(1, 0., 0., 0)
+        returning.update(clip="cut-left", age=4, duration=8, pitch=.518, stride_swing="return")
+        diagonal = actor(3, -1.319, 2.587 + offset, 0)
+        diagonal.update(clip="down-left", age=5, duration=9, y=.087, pitch=.38, yaw=2.331)
+        melee(returning, [diagonal], 10)
+        assert returning["health"] == diagonal["health"] == 100
+        assert (returning["clip"] == diagonal["clip"] == "stagger") == clashes
+        if clashes:
+            assert diagonal["contact_kind"] == "clash" and diagonal["clash"][0] == 10
+            assert returning["rebound_pose"].startswith("rebound-")
+            assert diagonal["rebound_pose"].startswith("clash-")
     attacker.update(clip="overhead", age=4, duration=10, landed=[])
     defender = actor(1, 0, 0, 0)
     defender.update(clip="guard", age=2, duration=10)

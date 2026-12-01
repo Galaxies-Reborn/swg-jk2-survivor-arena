@@ -1093,10 +1093,12 @@ def saber_body_contact(hilt, tip, target):
 def melee(p, enemies, now, nav=None, paths=None):
     if p["clip"] not in CUTS:
         return
-    # Keep the fast end of a return cut resolved when comparing two moving blades.
-    intervals = 8 if p["clip"] in ("cut-left", "cut-right") or any(
-        e["style"] == 0 and e["clip"] in ("cut-left", "cut-right") for e in enemies
-    ) else 4
+    # Two tips moving in opposite directions can cross between body-hit samples.
+    # Include a margin beyond melee range for movement during this tick.
+    intervals = 8 if p["clip"] in ("cut-left", "cut-right") else 4
+    if any(e["health"] and e["style"] == 0 and e["clip"] in CUTS and distance(p, e) <= 4.5
+           for e in enemies):
+        intervals = 16
     overlap = p.get("overlap_from_cut", [])
     for sample in range(intervals + 1):
         fraction = sample / intervals
