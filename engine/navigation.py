@@ -132,8 +132,8 @@ class Navigation:
                 best = match
         return best[2:] if best is not None else None
 
-    def blade_wall(self, cell, hilt, tip):
-        """Nearest two-sided shell triangle on this finite blade, across open portals."""
+    def _wall_intersection(self, cell, hilt, tip):
+        """Fraction and unnormalized face normal of the nearest shell hit across open portals."""
         if not self.wall_bins or not cell:
             return None
         dx, dy, dz = (b-a for a, b in zip(hilt, tip))
@@ -162,11 +162,17 @@ class Navigation:
                             continue
                         t = (cx*qx + cy*qy + cz*qz) / det
                         if 0 <= t <= 1 and (nearest is None or t < nearest[0]):
-                            normal_length = math.hypot(by*cz-bz*cy, bz*cx-bx*cz, bx*cy-by*cx)
-                            nearest = (t, abs(det) / (normal_length * math.hypot(dx, dy, dz)))
-        if nearest is not None:
-            t, incidence = nearest
-            return (hilt[0]+t*dx, hilt[1]+t*dy, hilt[2]+t*dz), incidence
+                            nearest = (t, (by*cz-bz*cy, bz*cx-bx*cz, bx*cy-by*cx))
+        return nearest
+
+    def blade_wall(self, cell, hilt, tip):
+        hit = self._wall_intersection(cell, hilt, tip)
+        if hit:
+            fraction, normal = hit
+            delta = tuple(b-a for a, b in zip(hilt, tip))
+            point = tuple(a + fraction*d for a, d in zip(hilt, delta))
+            incidence = abs(sum(n*d for n, d in zip(normal, delta))) / (math.hypot(*normal) * math.hypot(*delta))
+            return point, incidence
 
     def platform_top(self, x, z, cell, floor, radius=0.19):
         highest = None
@@ -275,7 +281,7 @@ class Navigation:
                 return True
         return False
 
-    def slide(self, actor, dx, dz, *, avoid_shell=False, player_clearance=False):
+    def slide(self, actor, dx, dz, *, avoid_shell=False, player_clearance=False, wall_planes=None):
         cell, ground = actor.get("cell"), actor.get("floor_ground", actor.get("ground", 0.0))
         moved = []
         for axis, delta, tangent in (("x", dx, dz), ("z", dz, dx)):
@@ -284,17 +290,24 @@ class Navigation:
                 continue
             x = actor["x"] + (delta if axis == "x" else 0)
             z = actor["z"] + (delta if axis == "z" else 0)
-            if player_clearance and delta and self.wall_bins:
+            if (player_clearance or wall_planes is not None) and delta and self.wall_bins:
                 # Leave room for the head and the view near plane at angled
                 # reveals. A floor sample alone can put the eye inside a pillar.
                 height = actor.get("ground", ground) + actor.get("y", 0.) + 1.4
                 ahead = math.copysign(.70, delta)
                 target = (x + ahead, height, z) if axis == "x" else (x, height, z + ahead)
-                hit = self.blade_wall(cell, (actor["x"], height, actor["z"]), target)
+                hit = self._wall_intersection(cell, (actor["x"], height, actor["z"]), target)
                 if hit:
-                    point, incidence = hit
-                    gap = (point[0] - x if axis == "x" else point[2] - z) * math.copysign(1., delta)
+                    fraction, (nx, ny, nz) = hit
+                    component = nx if axis == "x" else nz
+                    incidence = abs(component) / math.hypot(nx, ny, nz)
+                    gap = fraction * abs(delta + ahead) - abs(delta)
                     if gap * incidence < .32:
+                        # Preserve velocity along the actual face, including
+                        # while airborne. Horizontal movement owns no lift.
+                        if wall_planes is not None:
+                            scale = -math.copysign(1., component * delta) / math.hypot(nx, nz)
+                            wall_planes[axis] = (nx * scale, 0., nz * scale)
                         moved.append(False)
                         continue
             if avoid_shell and self.shell_blocks_step(actor, x, z):

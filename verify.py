@@ -1412,15 +1412,29 @@ def rules(kernel):
             fighter = actor(1, 4., 8., 0)
             cell, floor = nav.locate(4., 8.)
             fighter.update(cell=cell, ground=floor, y=altitude)
-            for _ in range(18):
+            distances = []
+            for _ in range(13):
                 k.move(fighter, 0, -1)
-            head = (fighter["x"], floor + altitude + 1.4, fighter["z"])
-            point, incidence = nav.blade_wall(cell, head, (head[0] + 1., head[1], head[2]))
-            assert .32 <= (point[0] - head[0]) * incidence < .39
-            for _ in range(18):
+                head = (fighter["x"], fighter["ground"] + altitude + 1.4, fighter["z"])
+                hit = nav.blade_wall(cell, head, (head[0] + 1., head[1], head[2]))
+                if hit:
+                    point, incidence = hit
+                    distances.append((point[0] - head[0]) * incidence)
+            assert .32 <= min(distances) < .39
+            assert fighter["z"] < 7.9 and fighter["vz"] < -1.
+            assert abs(fighter["y"] - altitude) < .001
+            for _ in range(24):
                 k.move(fighter, 0, 1)
             assert fighter["x"] < head[0] - .5
-        print("PASS standing and airborne strafes keep clearance at the angled cantina pillar")
+        # With no velocity along the face a head-on run must stop.
+        fighter = actor(1, 5.4, 6.9, 0)
+        fighter["cell"], fighter["ground"] = nav.locate(fighter["x"], fighter["z"])
+        fighter["yaw"] = math.pi / 4
+        for _ in range(30):
+            k.move(fighter, 1, 0)
+        lateral = ((fighter["x"] - 5.4) - (fighter["z"] - 6.9)) / math.sqrt(2.)
+        assert abs(lateral) < .05 and math.hypot(fighter["vx"], fighter["vz"]) < .01
+        print("PASS grounded and airborne strafes carry tangent velocity and clear the angled cantina pillar")
     # Cross the cantina ramp in both directions at running speed. Horizontal
     # travel must not move an airborne actor or its swept hitbox vertically.
     for direction in (-1, 1):

@@ -209,11 +209,18 @@ class Kernel:
                 step,
             )
             if self.navigation:
-                clear = self.navigation.slide(p, v[0] * step, v[2] * step, player_clearance=True)
+                wall_planes = {}
+                clear = self.navigation.slide(p, v[0] * step, v[2] * step, wall_planes=wall_planes)
                 for index, allowed in zip((0, 2), clear):
                     if not allowed:
-                        normal = VEC(0, 0, 0)
-                        normal[index] = -math.copysign(1, v[index])
+                        plane = wall_planes.get("x" if index == 0 else "z")
+                        if plane is None:
+                            normal = VEC(0, 0, 0)
+                            normal[index] = -math.copysign(1., v[index])
+                        else:
+                            normal = VEC(*plane)
+                            if v[0] * normal[0] + v[2] * normal[2] >= 0.:
+                                continue
                         self.lib.PM_ClipVelocity(v, normal, v, 1.001)
             else:
                 p["x"] += v[0] * step
