@@ -1499,6 +1499,18 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
     arrival_yaw = e["yaw"]
     # Commit the facing at the beginning of a cut so its telegraph can be dodged.
     saber_rebound = e["style"] == 0 and e["clip"] == "stagger" and e.get("rebound_pose")
+    # Plant the feet before opening on a flank. An outgoing cut keeps
+    # its heading through its damaging window, then has the same pivot.
+    incoming_cut = p["clip"] in CUTS and dist < 1.9 and now >= e.get("guard_ready", 0)
+    if e["style"] == 0 and (dist <= 1.48 or incoming_cut) and not e.get("recover_facing"):
+        ready = e["clip"] in ("idle", "walk") and not e["duration"]
+        ending_cut = e["clip"] in CUTS and e["age"] >= e["duration"] - (0 if advanced_cut == e["serial"] else 1)
+        if ready or ending_cut:
+            target_yaw = math.atan2(dx, dz)
+            if abs(math.remainder(target_yaw - e["yaw"], math.tau)) > RECOVERY_TURN:
+                e["recover_facing"] = True
+            elif ending_cut:
+                e["yaw"] = target_yaw
     if e["clip"] == "stagger" and e["style"] in (0, 2, 3):
         e["recover_facing"] = True
     if e.get("recover_facing"):
@@ -1605,7 +1617,7 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
         return
     # Decide once the previous action has finished. On its final tick a
     # duelist can now see the next incoming cut before committing to an attack.
-    if e["style"] == 0 and p["clip"] in CUTS and dist < 1.9 and now >= e.get("guard_ready", 0) and faces(e, p):
+    if e["style"] == 0 and incoming_cut and faces(e, p):
         start(e, "guard", 7, now)
         if p["clip"] in ("cut-left", "cut-right"):
             e["guard_stance"] = p["clip"].replace("cut-", "guard-low-", 1)

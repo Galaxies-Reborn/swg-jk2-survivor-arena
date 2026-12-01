@@ -437,6 +437,39 @@ def wall_reactions(kernel):
 
 
 def interrupted_duelist_turn(k):
+    # A flanking player must see the planted pivot before the first cut,
+    # both from an idle stance and when the preceding cut expires.
+    for previous_clip in ("idle", "overhead"):
+        player = actor(1, 1., -.5, 0)
+        foe = actor(3, 0., 0., 0)
+        if previous_clip == "overhead":
+            foe.update(clip=previous_clip, duration=13, age=12)
+        state = fresh()
+        state.update(phase="fighting", wave=1, players={"1": player}, enemies=[foe])
+        clips = []
+        for _ in range(16):
+            before = foe["yaw"]
+            _, frame = step(state, [dict(slot=1, epoch=0, inputs=[])], k)
+            row = next(a for a in frame["actors"] if a["slot"] == 3)
+            assert abs(math.remainder(row["yaw"] - before, math.tau)) <= math.radians(18) + 1e-8
+            clips.append(row["clip"])
+            if row["clip"] in CUTS:
+                break
+        assert "staff-turn-left-90" in clips and clips[-1] in CUTS
+        assert math.isclose(foe["yaw"], math.atan2(1., -.5))
+    # A swing outside striking range can draw a guard, but a flanking
+    # player sees the defender turn first if it was looking the other way.
+    player = actor(1, 1.7, 0., 0)
+    player.update(clip="overhead", age=1, duration=10)
+    foe = actor(3, 0., 0., 0)
+    for tick in range(1, 12):
+        before = foe["yaw"]
+        pursue(dict(clock=tick, enemies=[foe], wave=1), foe, [player])
+        assert abs(foe["yaw"] - before) <= math.radians(18) + 1e-8
+        if foe["clip"] == "guard":
+            break
+    assert foe["clip"] == "guard" and math.isclose(foe["yaw"], math.pi / 2)
+
     for bolt in (False, True):
         attacker = actor(1, 0., -1., 0)
         peer = actor(2, 0.95, -0.1, 0)
