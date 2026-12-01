@@ -1502,14 +1502,15 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
     # Plant the feet before opening on a flank. An outgoing cut keeps
     # its heading through its damaging window, then has the same pivot.
     incoming_cut = p["clip"] in CUTS and dist < 1.9 and now >= e.get("guard_ready", 0)
-    if e["style"] == 0 and (dist <= 1.48 or incoming_cut) and not e.get("recover_facing"):
+    releasing_guard = e["clip"] == "guard" and e["age"] + 1 >= e["duration"] and e.get("riposte_until", -1) < now
+    if e["style"] == 0 and (dist <= 1.48 or incoming_cut or releasing_guard) and not e.get("recover_facing"):
         ready = e["clip"] in ("idle", "walk") and not e["duration"]
         ending_cut = e["clip"] in CUTS and e["age"] >= e["duration"] - (0 if advanced_cut == e["serial"] else 1)
-        if ready or ending_cut:
+        if ready or ending_cut or releasing_guard:
             target_yaw = math.atan2(dx, dz)
             if abs(math.remainder(target_yaw - e["yaw"], math.tau)) > RECOVERY_TURN:
                 e["recover_facing"] = True
-            elif ending_cut:
+            elif ending_cut or releasing_guard:
                 e["yaw"] = target_yaw
     if e["clip"] == "stagger" and e["style"] in (0, 2, 3):
         e["recover_facing"] = True
@@ -1541,6 +1542,12 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None):
                 e.pop("recovery_turn_rate", None)
             else:
                 e["recovery_turn_rate"] = turn
+    elif e["style"] == 0 and e["clip"] == "guard":
+        # Track a visible opponent with the guard raised. A fighter crossing
+        # behind the planted feet stays outside the blocking sector.
+        if faces(e, p):
+            delta = math.remainder(math.atan2(dx, dz) - e["yaw"], math.tau)
+            e["yaw"] = math.remainder(e["yaw"] + max(-LANDING_TURN, min(delta, LANDING_TURN)), math.tau)
     elif e["clip"] not in CUTS and e["clip"] not in ("staff-sweep", "aim", "fire"):
         e["yaw"] = math.atan2(dx, dz)
     if e["style"] == 0 and e["clip"] in CUTS:

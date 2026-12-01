@@ -470,6 +470,36 @@ def interrupted_duelist_turn(k):
             break
     assert foe["clip"] == "guard" and math.isclose(foe["yaw"], math.pi / 2)
 
+    # A closer player stepping behind a planted guard cannot spin its
+    # blocking sector around. The defender can reacquire them on release.
+    for strike in (True, False):
+        front = actor(1, 0., 1.4, 0)
+        rear = actor(2, 0., -1., 0)
+        foe = actor(3, 0., 0., 0)
+        foe.update(clip="guard", age=0, duration=7)
+        for tick in range(1, 24):
+            previous = foe["yaw"]
+            pursue(dict(clock=tick, wave=1, enemies=[foe]), foe, [front, rear])
+            assert abs(math.remainder(foe["yaw"] - previous, math.tau)) <= math.radians(18) + 1e-8
+            if tick < 7:
+                assert foe["clip"] == "guard" and foe["yaw"] == 0.
+            if strike and tick == 2:
+                rear.update(clip="overhead", age=4, duration=10)
+                melee(rear, [foe], tick)
+                assert foe["health"] == 68 and foe["clip"] == "stagger"
+                break
+            if foe["clip"] in CUTS:
+                break
+        if not strike:
+            assert foe["clip"] in CUTS and math.isclose(abs(foe["yaw"]), math.pi)
+
+    for side in (-1, 1):
+        foe = actor(3, 0., 0., 0)
+        foe.update(clip="guard", age=1, duration=7)
+        front = actor(1, side * .5, 1., 0)
+        pursue(dict(clock=1, wave=1, enemies=[foe]), foe, [front])
+        assert math.isclose(foe["yaw"], side * math.radians(6))
+
     for bolt in (False, True):
         attacker = actor(1, 0., -1., 0)
         peer = actor(2, 0.95, -0.1, 0)
