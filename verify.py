@@ -704,7 +704,7 @@ def rules(kernel):
     # Two hits in one tick push toward a wall and along it. A checkpoint
     # between the hit and the recovery steps must preserve both impulses.
     class Wall:
-        def slide(self, fighter, dx, dz):
+        def slide(self, fighter, dx, dz, *, player_clearance=False):
             fighter["x"] = min(.05, fighter["x"] + dx)
             fighter["z"] += dz
     wall = Wall()
@@ -1405,6 +1405,22 @@ def rules(kernel):
         door = nav.entrances[i % 2]
         assert all(foe[field] == door[field] for field in ("cell", "x", "z", "ground"))
     k.navigation = nav
+    if nav.wall_bins:
+        # Strafe into the diagonal pillar beside the deployment lane, then
+        # reverse. Test the shell distance at standing and jumping head height.
+        for altitude in (0., .75):
+            fighter = actor(1, 4., 8., 0)
+            cell, floor = nav.locate(4., 8.)
+            fighter.update(cell=cell, ground=floor, y=altitude)
+            for _ in range(18):
+                k.move(fighter, 0, -1)
+            head = (fighter["x"], floor + altitude + 1.4, fighter["z"])
+            point, incidence = nav.blade_wall(cell, head, (head[0] + 1., head[1], head[2]))
+            assert .32 <= (point[0] - head[0]) * incidence < .39
+            for _ in range(18):
+                k.move(fighter, 0, 1)
+            assert fighter["x"] < head[0] - .5
+        print("PASS standing and airborne strafes keep clearance at the angled cantina pillar")
     # Cross the cantina ramp in both directions at running speed. Horizontal
     # travel must not move an airborne actor or its swept hitbox vertically.
     for direction in (-1, 1):

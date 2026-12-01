@@ -209,7 +209,7 @@ class Kernel:
                 step,
             )
             if self.navigation:
-                clear = self.navigation.slide(p, v[0] * step, v[2] * step)
+                clear = self.navigation.slide(p, v[0] * step, v[2] * step, player_clearance=True)
                 for index, allowed in zip((0, 2), clear):
                     if not allowed:
                         normal = VEC(0, 0, 0)

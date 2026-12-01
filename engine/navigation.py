@@ -275,7 +275,7 @@ class Navigation:
                 return True
         return False
 
-    def slide(self, actor, dx, dz, *, avoid_shell=False):
+    def slide(self, actor, dx, dz, *, avoid_shell=False, player_clearance=False):
         cell, ground = actor.get("cell"), actor.get("floor_ground", actor.get("ground", 0.0))
         moved = []
         for axis, delta, tangent in (("x", dx, dz), ("z", dz, dx)):
@@ -284,6 +284,19 @@ class Navigation:
                 continue
             x = actor["x"] + (delta if axis == "x" else 0)
             z = actor["z"] + (delta if axis == "z" else 0)
+            if player_clearance and delta and self.wall_bins:
+                # Leave room for the head and the view near plane at angled
+                # reveals. A floor sample alone can put the eye inside a pillar.
+                height = actor.get("ground", ground) + actor.get("y", 0.) + 1.4
+                ahead = math.copysign(.70, delta)
+                target = (x + ahead, height, z) if axis == "x" else (x, height, z + ahead)
+                hit = self.blade_wall(cell, (actor["x"], height, actor["z"]), target)
+                if hit:
+                    point, incidence = hit
+                    gap = (point[0] - x if axis == "x" else point[2] - z) * math.copysign(1., delta)
+                    if gap * incidence < .32:
+                        moved.append(False)
+                        continue
             if avoid_shell and self.shell_blocks_step(actor, x, z):
                 moved.append(False)
                 continue
