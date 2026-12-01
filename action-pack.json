@@ -415,6 +415,7 @@
   "return_tip_speed_mps": 24,
   "preparation_tip_speed_mps": 18,
   "tip_speed_by_clip_mps": {
+    "cut-left": 20,
     "up-left": 32, "up-right": 32, "down-left": 32, "down-right": 32,
     "wall-recoil-left": 13, "wall-recoil-right": 13, "wall-recoil-top": 13,
     "blocked-left": 13, "blocked-right": 13, "blocked-top": 13,
