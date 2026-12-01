@@ -515,6 +515,7 @@ def controls(s, p, seat, k):
         p.update(strafe_axes=(p["forward"], p["side"]), strafe_tick=now)
     p["yaw"] = math.remainder(p["yaw"] - 0.10 * p["turn"], math.tau)
     was_grounded = p["y"] == 0
+    previous_ground = p.get("ground")
     path = k.move(p, p["forward"], p["side"])
     if path is None and (p["vy"] or now >= p.get("lift_tick", math.inf)):
         path = [movement_sample(p)] * 2
@@ -553,8 +554,24 @@ def controls(s, p, seat, k):
             tick, offset = pose
             pose = p["drop_pose"] = (tick, offset * 50, JUMP_TICKS * 50)
         tick, offset, duration = pose
-        if p["y"] == 0 and not p.get("drop_landed"):
-            p["drop_pose"] = (now, (JUMP_PREP + JUMP_FLIGHT) * 50, JUMP_TICKS * 50)
+        contact = JUMP_PREP + JUMP_FLIGHT
+        age_ms = (now - tick) * 50
+        if p["y"] > 0 and previous_ground is not None and p["ground"] != previous_ground:
+            # Keep the previous displayed phase, then cover the remaining
+            # descent keys in the time available above the new support.
+            remaining = ticks_until_ground(p)
+            prior_plant = round((contact * duration / JUMP_TICKS - offset) / 50)
+            if now - tick + remaining != prior_plant:
+                previous_phase = (age_ms - 50 + offset) / duration
+                span = contact / JUMP_TICKS - previous_phase
+                if span > 0:
+                    duration = round((remaining + 1) * 50 / span)
+                    offset = round(previous_phase * duration) - age_ms + 50
+                    p["drop_pose"] = (tick, offset, duration)
+        elif p["y"] == 0 and not p.get("drop_landed"):
+            # The original serial keeps both animation layers on this fall
+            # while the landing plays out at the authored rate.
+            p["drop_pose"] = (tick, contact * 50 - age_ms, JUMP_TICKS * 50)
             p["drop_landed"] = True
         elif p["y"] == 0 and (now - tick) * 50 + offset >= duration:
             p.pop("drop_pose")

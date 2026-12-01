@@ -1411,6 +1411,41 @@ def rules(kernel):
             assert any(abs(v-contact) < .001 for v in phases) and phases[-1] > .95
             assert all(b > a for a, b in zip(phases, phases[1:]))
         print("PASS running jump lands on higher and lower support under a cut through checkpoint restore")
+        # Cross the same platform edge during a ledge fall, without a takeoff.
+        # The legs must retain their fall serial beneath an independent saber cut.
+        from engine.arena import ticks_until_ground
+        for entering in (False, True):
+            state = fresh()
+            state.update(clock=100, wait=200)
+            start = fighter if entering else last_supported
+            direction = -1 if entering else 1
+            p = actor(1, start["x"], start["z"], 0)
+            p.update(cell=cell, ground=start["ground"], floor_ground=ground,
+                     y=top-ground+.20 if entering else .30, vy=-1.4,
+                     vx=direction*5.8, yaw=direction*math.pi/2, forward=1, last_input=100,
+                     clip="cut-right", serial=100, duration=9, age=0)
+            plant = JUMP_PREP + JUMP_FLIGHT
+            old_phase = (plant - ticks_until_ground(p)) / JUMP_TICKS
+            p["drop_pose"] = (96, round(old_phase * JUMP_TICKS * 50) - 200, JUMP_TICKS * 50)
+            state["players"]["1"] = p
+            phases = [old_phase]
+            for i in range(50):
+                state, frame = step(state, [dict(slot=1, epoch=0, inputs=[])], k)
+                p = state["players"]["1"]
+                if not frame["lower_poses"]:
+                    break
+                lower, = frame["lower_poses"]
+                assert lower["serial"] == 96, (entering, i, lower)
+                phase = lower["elapsed_ms"] / lower["duration_ms"]
+                assert (phase < plant / JUMP_TICKS - .001) == (p["y"] > 0), (entering, i, phase, p["y"])
+                if not i:
+                    assert frame["actors"][0]["clip"] == "cut-right" and p["ground"] != start["ground"]
+                    state = json.loads(json.dumps(state))
+                    state["players"]["1"].update(vx=0., vz=0., forward=0)
+                phases.append(phase)
+            assert any(abs(v-plant/JUMP_TICKS) < .001 for v in phases) and phases[-1] > .95
+            assert all(b > a for a, b in zip(phases, phases[1:]))
+        print("PASS ledge fall keeps one leg clock across a support change, touchdown and recovery")
         shot = fresh()
         shot["bolts"] = [dict(pos=[cx, top + .32, cz], dir=[0., -1., 0.],
                               cell=cell, ground=ground, damage=10, life=10)]
