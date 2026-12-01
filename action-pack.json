@@ -317,7 +317,7 @@
       "travels": false
     }
   ],
-  "walk_upper": {"0": "idle", "2": "staff-ready", "3": "staff-ready"},
+  "walk_upper": {"0": "idle", "1": "aim", "2": "staff-ready", "3": "staff-ready"},
   "overrides": {
     "4": {"idle": "aim", "walk": "run", "down": "raider-collapse"},
     "3": {"staff-strike": "axe-strike", "staff-sweep": "axe-sweep", "idle": "staff-ready", "down": "raider-collapse", "walk": "run"},
