@@ -406,6 +406,18 @@ def wall_reactions(kernel):
                 assert neutral["rebound_pose"] == expected
         assert neutral["clip"] == RETURN_CUT[opening], (expected, neutral["clip"])
         assert bool(neutral.get("scrape_return")) == (ticks == 3)
+        assert bool(neutral.get("wall_forehand")) == (expected == "wall-recoil-left")
+        if neutral.get("wall_forehand"):
+            # The buffered return retains its extended grip through a worker restore.
+            pose = dict(json.loads(json.dumps(neutral)), x=0., y=0., z=0., ground=0., yaw=0., pitch=0., age=2)
+            grip, edge = blade(pose, 1.)
+            assert grip[2] > 0.55 and edge[2] > 1.05 and edge[0] > grip[0]
+            assert math.isclose(math.dist(grip, edge), 0.99)
+            pose["age"] = 5
+            grip, edge = blade(pose, 1.)
+            assert edge[0] < grip[0] and math.isclose(math.dist(grip, edge), 0.99)
+            start_action(pose, "idle", 0, tick + 1)
+            assert "wall_forehand" not in pose
         state = fresh()
         for tick in range(7, 8 + ticks):
             state["clock"] = tick
@@ -414,6 +426,7 @@ def wall_reactions(kernel):
             if fighter["clip"] == RETURN_CUT[opening]:
                 break
         assert fighter["clip"] == RETURN_CUT[opening] and bool(fighter.get("scrape_return")) == (ticks == 3)
+        assert bool(fighter.get("wall_forehand")) == (expected == "wall-recoil-left")
         if ticks == 3:
             pose = dict(fighter, x=0., y=0., z=0., ground=0., yaw=0., pitch=0., age=3)
             assert blade(pose, .5) is None
@@ -3032,7 +3045,7 @@ def verify_backhand_finish(worker, a, b, kernel, *, final_enemy=False):
 
 
 def verify_pitched_return(worker, a, b, kernel):
-    for clip, x, z in (("cut-left", -0.8, 0.6), ("cut-right", -0.6, 0.7)):
+    for clip, x, z in (("cut-left", -0.8, 0.6), ("cut-right", -0.45, 0.7)):
         for pitch in (-0.85, 0.85):
             state = fresh()
             fighter = actor(1, 0., 0., 0)
@@ -3041,9 +3054,15 @@ def verify_pitched_return(worker, a, b, kernel):
             # Stage the downward swing above the floor on the same relative geometry.
             fighter["y"] = target["y"] = 0.5
             clear["y"] = target["y"] - math.copysign(0.35, pitch)
-            for enemy in (target, clear):
+            enemies = [target, clear]
+            if clip == "cut-right":
+                # At this tick the pitched forehand clears the outer target.
+                outside = actor(5, -0.6, z, 2)
+                outside["y"] = target["y"]
+                enemies.append(outside)
+            for enemy in enemies:
                 start_action(enemy, "stagger", 12, 0)
-            state.update(players={"1": fighter}, enemies=[target, clear], phase="fighting", wave=1)
+            state.update(players={"1": fighter}, enemies=enemies, phase="fighting", wave=1)
             a.send()
             b.send()
             job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
@@ -3054,6 +3073,8 @@ def verify_pitched_return(worker, a, b, kernel):
             for observer in (a, b):
                 rows = {row["slot"]: row for row in observer.rows()}
                 assert rows[3]["health"] == 68 and rows[4]["health"] == 100
+                if clip == "cut-right":
+                    assert rows[5]["health"] == 100
                 cx, cy, cz = rows[3]["contact_point"]
                 assert 0.1 <= cy - target["y"] <= 1.88
                 assert math.isclose(math.hypot(cx - x, cz - z), 0.45, abs_tol=1e-5)
@@ -3086,8 +3107,8 @@ def verify_moving_sweep(worker, a, b, kernel):
     # At 5.8 m/s, reversing input brakes through five distinct root positions.
     # The old tick-end origin missed the first pair and hit the second pair.
     for clip, old_side, x, z, health in (
-        ("cut-right", 1, 0.65, 1.25, 68), ("cut-left", -1, -1.25, 0.7, 68),
-        ("cut-right", -1, 0.8, 1.8, 100), ("cut-left", 1, -1.45, 1.35, 100),
+        ("cut-right", 1, 1.0, 1.05, 68), ("cut-left", -1, -1.25, 0.7, 68),
+        ("cut-right", -1, 0.85, 1.85, 100), ("cut-left", 1, -1.45, 1.35, 100),
     ):
         fighter = actor(1, 0., 0., 0)
         fighter.update(epoch=a.epoch, vx=-5.8 * old_side, clip=clip, duration=8, age=3, stride_swing="return")
@@ -3930,6 +3951,9 @@ def live(endpoint, wasm, kernel):
                 "PASS second player observed right strafe cut into left return",
                 flush=True,
             )
+            # Issue a fresh click for the repeat. A held press requires ongoing
+            # input samples and expires after five idle realm ticks.
+            a.send(side=-1)
             previous = peer["serial"]
             ordered = False
             saw_ready = False
@@ -3956,6 +3980,7 @@ def live(endpoint, wasm, kernel):
                     "Peer did not see the blade recover before the repeated cut"
                 )
             print("PASS peer-visible blade recovery and repeated left cut", flush=True)
+            a.send(side=-1)
             previous = peer["serial"]
             ordered = redirected = False
             end = time.monotonic() + 1.4

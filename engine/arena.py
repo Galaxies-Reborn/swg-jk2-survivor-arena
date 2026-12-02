@@ -331,6 +331,7 @@ def start(a, clip, ticks, now, *, carry_turn=False):
     a.pop("riposte_step", None)
     a.pop("stride_swing", None)
     a.pop("scrape_return", None)
+    a.pop("wall_forehand", None)
     a.pop("low_redirect", None)
     a.pop("diagonal_right_return", None)  # Older worker checkpoints.
     a.pop("overlap_from_cut", None)
@@ -801,6 +802,7 @@ def controls(s, p, seat, k):
         elif last_attack_axes is not None:
             cut_axes = last_attack_axes
     impact_sector = p.get("rebound_sector")
+    wall_forehand = p.get("rebound_pose") == "wall-recoil-left" and not p.get("short_preset")
     scrape_follow = SCRAPE_RETURN.get(p.get("rebound_pose"))
     requested = None
     if p["style"] == 0 and ("attack" in taps or p.get("queued") == "attack"):
@@ -916,6 +918,8 @@ def controls(s, p, seat, k):
                 clip = requested
                 if impact_sector is not None and not counter:
                     prepare_cut(p, impact_sector, clip, now)
+                    if wall_forehand and p["clip"] == "cut-right":
+                        p["wall_forehand"] = True
                     if scrape_follow == p["clip"] and p.get("short_preset") not in SHORT_RETURN_REACH:
                         p["scrape_return"] = True
                     break
@@ -1034,15 +1038,17 @@ def advance_saber_recoil(actor, now, nav):
         del actor["saber_recoil"]
 
 
-def compact_blade(actor, yaw, height, reach, tilt):
+def compact_blade(actor, yaw, height, reach, tilt, *, edge_yaw=None):
     pitch = actor["pitch"]
     forward = reach * math.cos(pitch)
     hilt = (actor["x"] + forward * math.sin(yaw),
             actor["y"] + actor.get("ground", 0.) + height + reach * math.sin(pitch),
             actor["z"] + forward * math.cos(yaw))
     span = 0.99 * math.cos(pitch + tilt)
-    return hilt, (hilt[0] + span * math.sin(yaw), hilt[1] + 0.99 * math.sin(pitch + tilt),
-                  hilt[2] + span * math.cos(yaw))
+    if edge_yaw is None:
+        edge_yaw = yaw
+    return hilt, (hilt[0] + span * math.sin(edge_yaw), hilt[1] + 0.99 * math.sin(pitch + tilt),
+                  hilt[2] + span * math.cos(edge_yaw))
 
 
 def blade(actor, frame_fraction):
@@ -1083,6 +1089,13 @@ def blade(actor, frame_fraction):
     if not start_phase <= phase <= end_phase:
         return None
     t = (phase - start_phase) / (end_phase - start_phase)
+    if linked_side and actor.get("wall_forehand"):
+        # The wrist leaves a square wall hit in front of the shoulder.
+        # Rotate the blade about that moving grip through the return.
+        ease = t * t * (2. - t)
+        wrist_yaw = actor["yaw"] + 0.14 - 1.12 * ease
+        edge_yaw = actor["yaw"] + 1.02 - 2.30 * ease
+        return compact_blade(actor, wrist_yaw, 1.15, 0.59, 0.17 * (1. - ease), edge_yaw=edge_yaw)
     if actor.get("scrape_return") and linked_side:
         # After a shallow scrape the wrist starts near the centerline with
         # the blade raised. It never rewinds to the full outside guard.
