@@ -2581,6 +2581,36 @@ def verify_weapon_draw(worker, a, b, kernel):
             assert not state["bolts"]
     print("PASS both identities see a closing-tick draw cancellation without a stray shot or cut")
 
+    # A press immediately before switching belongs to the outgoing weapon.
+    # Only a later press can start the incoming weapon after its draw.
+    for style, clip, duration in ((0, "cut-right", 8), (1, "fire", 6)):
+        for follow_click in (False, True):
+            fighter = actor(1, 0., 0., style)
+            start_action(fighter, clip, duration, 100)
+            fighter.update(epoch=a.epoch, age=duration)
+            state = dict(fresh(), clock=100, players={"1": fighter})
+            for tick in range(1, 5):
+                if tick == 1:
+                    a.send("attack", side=1)
+                    a.send("switch")
+                    if follow_click:
+                        a.send("attack", side=-1)
+                b.send()
+                job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+                state, frame = step(state, job["seats"], kernel)
+                seq = [s["seq"] for s in sorted(job["seats"], key=lambda s: s["slot"])]
+                time.sleep(0.05)
+                worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+                state = json.loads(json.dumps(state))
+                for observer in (a, b):
+                    row = next(r for r in observer.rows() if r["slot"] == 1)
+                    expected = {"idle", "walk"}
+                    if tick == 4 and follow_click:
+                        expected = {"cut-left" if style else "fire"}
+                    assert row["style"] == 1 - style and row["clip"] in expected, (tick, row)
+                assert len(state["bolts"]) == int(tick == 4 and follow_click and style == 0)
+    print("PASS both seats switch on the final swing or firing tick and honor the post-switch click")
+
 
 def verify_strafing_doorway(worker, a, b, kernel):
     from engine.navigation import Navigation

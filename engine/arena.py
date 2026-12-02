@@ -756,11 +756,12 @@ def controls(s, p, seat, k):
     ):
         p["queued"] = "attack"
     drawing = current == "idle" and p["duration"] > 0
-    if drawing and p["age"] >= p["duration"]:
-        # On the draw's closing tick, apply the same guard/switch override
-        # as during the draw. A newer click after the override still counts.
+    finishing_strike = current in CUTS or current == "fire"
+    if (drawing or finishing_strike) and p["age"] >= p["duration"]:
+        # A switch on the final tick still supersedes the outgoing attack.
+        # Keep later inputs so the new weapon can pick up its own click.
         for index in reversed(range(len(taps))):
-            if taps[index] in ("guard", "switch"):
+            if taps[index] == "switch" or (drawing and taps[index] == "guard"):
                 p.pop("queued", None)
                 p.pop("queued_cut_axes", None)
                 taps = taps[index:]
