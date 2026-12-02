@@ -953,17 +953,22 @@ def rules(kernel):
                     short = dict(fighter, age=math.floor(start) + 1, short_preset=preset)
                     _, tip = blade(short, start % 1)
                     assert math.isclose(-math.atan2(tip[0], tip[2]), start_yaw)
-                # The Ewok's moving wrist stays near waist height. The actor-space
-                # tip should pass between the two displayed camera trajectories.
-                for age, (left, right) in ((3, (.19, .71)), (4, (-.71, -.10)), (5, (-1.24, -.94))):
-                    ewok = dict(fighter, short_preset="ewok", age=age)
-                    hilt, tip = blade(ewok, 1.)
-                    assert left <= tip[0] <= right and .54 <= hilt[1] <= .62
-                    assert math.isclose(math.dist(hilt, tip), .99)
-                    ewok.update(y=.35, ground=.75)
-                    lifted_hilt, lifted_tip = blade(ewok, 1.)
-                    assert all(math.isclose(b[1] - a[1], 1.10)
-                               for a, b in ((hilt, lifted_hilt), (tip, lifted_tip)))
+                # Check the tip against both camera traces at 150, 200 and
+                # 250 ms, allowing for frame sampling between client poses.
+                for preset, wrist_reach, bands in (
+                    ("ewok", .54, ((.19, .71), (-.71, -.10), (-1.24, -.94))),
+                    ("jawa", .43, ((.61, .68), (-.38, -.17), (-1.13, -.87))),
+                ):
+                    for age, (left, right) in enumerate(bands, 3):
+                        short = dict(fighter, short_preset=preset, age=age)
+                        hilt, tip = blade(short, 1.)
+                        assert left <= tip[0] <= right and .54 <= hilt[1] <= .62
+                        assert math.isclose(math.hypot(hilt[0], hilt[2]), wrist_reach)
+                        assert math.isclose(math.dist(hilt, tip), .99)
+                        short.update(y=.35, ground=.75)
+                        lifted_hilt, lifted_tip = blade(short, 1.)
+                        assert all(math.isclose(b[1] - a[1], 1.10)
+                                   for a, b in ((hilt, lifted_hilt), (tip, lifted_tip)))
             else:
                 assert progress[0] < 0.001
             assert progress == sorted(progress) and progress[-1] > 0.999
