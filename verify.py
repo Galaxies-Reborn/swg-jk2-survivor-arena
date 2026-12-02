@@ -1431,6 +1431,21 @@ def rules(kernel):
             if late["clip"].startswith("ready-"):
                 break
         assert late["clip"] == "ready-" + following and blade(late, 0.5) is None
+        # A failed block during a hand change should leave the same cut
+        # timeline as movement alone. An affordable block still takes over.
+        for energy in (0, 7, 8):
+            for steer in (side, -side):
+                actual = dict(json.loads(json.dumps(late)), energy=energy)
+                plain = json.loads(json.dumps(actual))
+                next_tick = dict(late_state, clock=late_state["clock"] + 1)
+                for fighter_copy, button in ((actual, "guard"), (plain, "")):
+                    controls(next_tick, fighter_copy, dict(epoch=0, inputs=[
+                        dict(tap, side=steer, button=button)
+                    ]), k)
+                if energy < 8:
+                    assert actual == plain, (energy, steer, actual["clip"], plain["clip"])
+                else:
+                    assert actual["clip"] == "guard" and actual["energy"] < 8
         # Press the opposite strafe on the last preparation tick. A press one
         # tick later belongs to the next link: the strike is already visible.
         closing = json.loads(json.dumps(late))

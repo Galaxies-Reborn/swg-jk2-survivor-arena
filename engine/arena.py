@@ -645,7 +645,7 @@ def controls(s, p, seat, k):
         p["duration"] = 0
     current = p["clip"]
     if current.startswith("ready-") and current[6:] in CUTS:
-        if "guard" in taps or "switch" in taps:
+        if ("guard" in taps and p["energy"] >= 8) or "switch" in taps:
             taps = [button for button in taps if button in ("guard", "switch")]
             start(p, "idle", 0, now)
         else:
