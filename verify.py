@@ -712,6 +712,47 @@ def simultaneous_cuts(k):
 
 
 def damage_animation(k):
+    # A shot at the apex should read on the torso while the same jump
+    # keeps playing on the legs. The player can still attack on the next tick.
+    for style, reaction in ((0, "saber-hit"), (1, "planted-stagger")):
+        state = fresh()
+        seat = dict(slot=1, epoch=0, inputs=[])
+        state, _ = step(state, [seat], k)
+        fighter = state["players"]["1"]
+        fighter["style"] = style
+        jump = dict(forward=0, side=0, turn=0, look=0, pitch=0, button="jump")
+        state, _ = step(state, [dict(seat, inputs=[jump])], k)
+        takeoff = fighter["takeoff"]
+        for _ in range(11):
+            state, _ = step(state, [seat], k)
+        assert fighter["y"] > 0.5
+        state.update(phase="fighting", wave=1, enemies=[actor(3, fighter["x"], fighter["z"] + 12., 2)])
+        state["bolts"] = [dict(pos=[fighter["x"], fighter.get("ground", 0.) + fighter["y"] + 1., fighter["z"] + .6],
+                               dir=[0., 0., -1.], hostile=True, damage=9, life=4)]
+        state, frame = step(state, [seat], k)
+        hit = state["clock"]
+        for age in range(6):
+            row = next(a for a in frame["actors"] if a["slot"] == 1)
+            legs, = frame["lower_poses"]
+            actual = (row["health"], row["clip"], row["serial"], row["elapsed_ms"])
+            assert actual == (91, reaction, hit, age * 50), (actual, reaction, age)
+            assert (legs["clip"], legs["serial"]) == ("jump", takeoff)
+            if age == 0:
+                resumed = json.loads(json.dumps(state))
+                _, attack = step(resumed, [dict(seat, inputs=[dict(jump, button="attack")])], k)
+                assert attack["actors"][0]["clip"] == ("fire" if style else "overhead")
+                assert attack["lower_poses"][0]["serial"] == takeoff
+            state, frame = step(state, [seat], k)
+        assert frame["actors"][0]["clip"] == "jump"
+        fighter = state["players"]["1"]
+        hurt(fighter, 12, state["clock"], "staff-impact")
+        start_action(fighter, "stagger", 3, state["clock"])
+        fighter["rebound_pose"] = "staff-impact"
+        for age in range(1, 7):
+            state, frame = step(state, [seat], k)
+            assert frame["lower_poses"][0]["serial"] == takeoff
+            expected = "staff-impact" if age <= 3 else "staff-impact-recovery" if age < 6 else "jump"
+            assert frame["actors"][0]["clip"] == expected, (age, frame["actors"][0])
     for style in (0, 1):
         for side in (-1, 0, 1):
             state = fresh()

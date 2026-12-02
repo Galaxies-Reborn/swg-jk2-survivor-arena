@@ -443,7 +443,7 @@ def hurt(target, amount, now, reaction="stagger"):
         if reaction == "stagger" and target["style"] in (1, 4):
             # Retain the weapon grip for both blades and bolts. Only a
             # gunner already in stride should carry a step through the hit.
-            if target["clip"] in ("idle", "aim", "fire") or target.get("rifle_interrupted"):
+            if target["clip"] in ("idle", "aim", "fire") or target["clip"].startswith("jump") or target.get("rifle_interrupted"):
                 reaction = "planted-stagger"
             elif target["clip"] == "walk":
                 reaction = "gunner-stride-hit"
@@ -1535,7 +1535,8 @@ def projectiles(s, nav=None, players=()):
                 # An undeflected bolt jolts the chest without breaking the
                 # player's ready grip or delaying the next swing.
                 ready_saber = (b.get("hostile") and nearest["style"] == 0
-                               and nearest["clip"] in ("idle", "walk") and not nearest["duration"])
+                               and ((nearest["clip"] in ("idle", "walk") and not nearest["duration"])
+                                    or nearest["clip"].startswith("jump")))
                 hurt(nearest, b["damage"], s["clock"], "saber-hit" if ready_saber else "stagger")
                 if interrupt_rifle and b["damage"] > 0 and nearest["health"]:
                     # Break the rifle stance on impact. Keep the original
@@ -2096,11 +2097,13 @@ def step(state, seats, k):
         if a["clip"] == "down":
             view["duration_ms"] = SHORT_FALL_MS.get(a.get("short_preset"), view["duration_ms"])
             view["elapsed_ms"] = min(max(0, s["clock"] - a["serial"]) * 50, view["duration_ms"])
-        elif view["clip"] in ("idle", "walk", "stagger", "staff-impact") and "damage_pose" in a:
+        elif "damage_pose" in a and (view["clip"] in ("idle", "walk", "stagger", "staff-impact")
+                                     or view["clip"].startswith("jump")):
             tick, reaction = a["damage_pose"]
             age = s["clock"] - tick
             if 0 <= age < 6 and (view["clip"] in ("idle", "walk") or view["serial"] <= tick):
-                if reaction == "staff-impact" and not a["duration"] and str(a["slot"]) in s["players"]:
+                if (reaction == "staff-impact" and (not a["duration"] or a["clip"].startswith("jump"))
+                        and str(a["slot"]) in s["players"]):
                     reaction = "staff-impact-recovery"
                 view.update(clip=reaction, serial=tick, elapsed_ms=age * 50, duration_ms=300)
         actors.append(view)
