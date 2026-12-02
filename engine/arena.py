@@ -598,10 +598,12 @@ def controls(s, p, seat, k):
         # Carry the departing stride through the descent and foot plant.
         # Releasing or reversing a key in midair must not restart the legs.
         forward_speed = p["vx"] * math.sin(p["yaw"]) + p["vz"] * math.cos(p["yaw"])
-        if forward_speed >= 2.5:
-            p["drop_clip"] = "jump-run"
-        elif forward_speed <= -2.5:
-            p["drop_clip"] = "jump-back"
+        if abs(forward_speed) >= 2.5:
+            p["drop_clip"] = "jump-run" if forward_speed > 0 else "jump-back"
+        elif abs(forward_speed) > max(0.18, 0.5 * math.hypot(p["vx"], p["vz"])):
+            # A walking departure carries a shorter stride into the plant.
+            # Ignore the small forward component of a mostly sideways step.
+            p["drop_clip"] = "jump-forward" if forward_speed > 0 else "jump-back"
         else:
             p["drop_clip"] = "jump"
     elif "drop_pose" in p:

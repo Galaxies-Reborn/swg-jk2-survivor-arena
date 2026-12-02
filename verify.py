@@ -1987,10 +1987,14 @@ def rules(kernel):
         assert "takeoff" not in fighter
         # The same world-space departure can be a forward run, backpedal
         # or sidestep. Preserve its landing even if heading changes in air.
-        for yaw, expected in ((math.pi/2, "jump-run"), (-math.pi/2, "jump-back"), (0., "jump")):
+        for speed, yaw, expected in (
+            (5.8, math.pi/2, "jump-run"), (5.8, -math.pi/2, "jump-back"), (5.8, 0., "jump"),
+            (1.8, math.pi/2, "jump-forward"), (1.8, -math.pi/2, "jump-back"),
+            (1.8, 0.1, "jump"),
+        ):
             state = fresh()
             state.update(clock=100, wait=200)
-            state["players"]["1"] = dict(last_supported, vx=5.8, vz=0., yaw=yaw,
+            state["players"]["1"] = dict(last_supported, vx=speed, vz=0., yaw=yaw,
                                           forward=0, side=0, last_input=100)
             for i in range(24):
                 state, frame = step(state, [dict(slot=1, epoch=0, inputs=[])], k)
