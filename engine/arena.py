@@ -550,18 +550,21 @@ def controls(s, p, seat, k):
                 guard_attack = None
                 switching = i["button"] == "switch"
                 p.pop("switch_attack_axes", None)
-            elif switching and i["button"] == "attack":
-                # A click can arrive in the same worker job as the swap, or
-                # while a previous strike still has the swap buffered.
-                p["switch_attack_axes"] = axes
             if i["button"] == "attack":
                 guard_attack = axes
                 last_attack_axes = axes
+                recent_strafe = p["strafe_axes"] if now - p.get("strafe_tick", -10) <= 2 else None
+                # Capture the wrist's opening direction at the click. The
+                # draw can outlast the same release window used by a ready saber.
+                if (switching or (p["clip"] == "idle" and p["duration"])) and not any(axes) and recent_strafe:
+                    follow_axes = recent_strafe
+                if switching:
+                    p["switch_attack_axes"] = follow_axes
                 # Until the first press ends, steer the unpublished opening
                 # with its latest held sample. A second tap is a new command.
                 if not opening_press_ended:
                     cut_axes = axes
-                    release_axes = p["strafe_axes"] if now - p.get("strafe_tick", -10) <= 2 else None
+                    release_axes = recent_strafe
     # Several render-frame samples can reach one simulation step. Allow a
     # fast turn while retaining an authority-side bound independent of packet count.
     max_look_per_tick = 5400  # hundredths of a degree

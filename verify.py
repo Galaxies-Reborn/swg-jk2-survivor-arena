@@ -748,6 +748,42 @@ def simultaneous_cuts(k):
     assert enemy["age"] == 2 and math.isclose(enemy["z"], 3. - 0.45 * 0.5)
 
 
+def draw_strafe_release(kernel):
+    def packet(button="", side=0):
+        return dict(forward=0, side=side, turn=0, look=0, pitch=0, button=button)
+
+    for side in (-1, 1):
+        for click_tick in range(4):
+            for resteer in (False, True):
+                state = fresh()
+                seat = dict(slot=1, epoch=0, inputs=[])
+                state, _ = step(state, [seat], kernel)
+                state["players"]["1"]["style"] = 1
+                for _ in range(4):
+                    state, _ = step(state, [dict(seat, inputs=[packet(side=-side)])], kernel)
+                for tick in range(4):
+                    inputs = [packet("switch" if tick == 0 else "", side if tick <= click_tick else 0)]
+                    if tick == click_tick:
+                        inputs.append(packet("attack"))
+                    if resteer and tick > click_tick:
+                        inputs.append(packet(side=-side))
+                    state, frame = step(state, [dict(seat, inputs=inputs)], kernel)
+                    state = json.loads(json.dumps(state))
+                    row = frame["actors"][0]
+                    wanted = -side if resteer and click_tick < 3 else side
+                    expected = ("cut-right" if wanted > 0 else "cut-left") if tick == 3 else "idle"
+                    assert row["clip"] == expected, (side, click_tick, tick, resteer, row)
+
+    # Strafe memory expires at the click, even with the draw still running.
+    state = fresh()
+    seat = dict(slot=1, epoch=0, inputs=[])
+    state, _ = step(state, [seat], kernel)
+    state["players"]["1"]["style"] = 1
+    for inputs in ([packet(side=1)], [packet()], [packet("switch")], [packet("attack")], [], []):
+        state, frame = step(state, [dict(seat, inputs=inputs)], kernel)
+    assert frame["actors"][0]["clip"] == "overhead"
+
+
 def damage_animation(k):
     # A shot at the apex should read on the torso while the same jump
     # keeps playing on the legs. The player can still attack on the next tick.
@@ -1276,6 +1312,7 @@ def rules(kernel):
         bolt = state["bolts"][0]
         assert math.isclose(bolt["pos"][1], 1.75 + eye)
         assert bolt["dir"] == [0., 0., 1.]
+    draw_strafe_release(k)
     damage_animation(k)
     wall_reactions(k)
     v = actor(1, 0, 0, 0)
