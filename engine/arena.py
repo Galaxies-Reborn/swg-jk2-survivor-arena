@@ -890,8 +890,8 @@ def controls(s, p, seat, k):
         for b in taps:
             if b == "switch":
                 p["style"] = 1 - p["style"]
-                if p.get("damage_pose", (0, None))[1] in ("saber-hit", "planted-stagger", "gunner-stride-hit"):
-                    p.pop("damage_pose")
+                # The new grip takes over when the switch actually executes.
+                p.pop("damage_pose", None)
                 p["charge"] = 0
                 start(p, "idle", 3, now)
                 p.pop("follow_until", None)

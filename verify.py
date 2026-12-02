@@ -816,6 +816,40 @@ def damage_animation(k):
                 assert frame["actors"][0]["clip"] == "fire" and state["bolts"]
             else:
                 assert frame["actors"][0]["clip"] == {-1: "cut-right", 0: "overhead", 1: "cut-left"}[side]
+    # A bolt can land during a committed cut with a weapon switch buffered.
+    # Damage and the contact arrive during the cut. The new draw owns its pose.
+    for cut in ("cut-left", "cut-right"):
+        state = fresh()
+        seat = dict(slot=1, epoch=0, inputs=[])
+        state, _ = step(state, [seat], k)
+        fighter = state["players"]["1"]
+        attack(fighter, cut, 8, state["clock"])
+        state.update(phase="fighting", wave=1, enemies=[actor(3, 0., 12., 2)])
+        for age in range(1, 13):
+            inputs = []
+            if age == 7:
+                state["bolts"] = [dict(pos=[fighter["x"], 1., fighter["z"] + .6], dir=[0., 0., -1.],
+                                       hostile=True, damage=9, life=4)]
+                inputs.append(dict(forward=0, side=0, turn=0, look=0, pitch=0, button="switch"))
+            state, frame = step(state, [dict(seat, inputs=inputs)], k)
+            row = frame["actors"][0]
+            if age >= 7:
+                assert row["health"] == 91
+            if age == 7:
+                assert any(c.get("bolt_direction") for c in frame["contacts"] if c["slot"] == 1)
+                state = json.loads(json.dumps(state))
+            if age <= 8:
+                assert (row["style"], row["clip"]) == (0, cut)
+            else:
+                assert (row["style"], row["clip"]) == (1, "idle"), row
+            if age == 9:
+                # Damage on the new grip still plays its own reaction.
+                replay = json.loads(json.dumps(state))
+                defender = replay["players"]["1"]
+                replay["bolts"] = [dict(pos=[defender["x"], 1., defender["z"] + .6], dir=[0., 0., -1.],
+                                        hostile=True, damage=9, life=4)]
+                _, struck = step(replay, [seat], k)
+                assert (struck["actors"][0]["health"], struck["actors"][0]["clip"]) == (82, "planted-stagger")
     # A bolt landing as the saber winds down must be visible on that frame.
     # Keep the movement and input windows live through the torso reaction.
     for cut in ("cut-left", "cut-right"):
