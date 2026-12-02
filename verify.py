@@ -406,18 +406,38 @@ def wall_reactions(kernel):
                 assert neutral["rebound_pose"] == expected
         assert neutral["clip"] == RETURN_CUT[opening], (expected, neutral["clip"])
         assert bool(neutral.get("scrape_return")) == (ticks == 3)
-        assert bool(neutral.get("wall_forehand")) == (expected == "wall-recoil-left")
-        if neutral.get("wall_forehand"):
+        assert bool(neutral.get("wall_return")) == expected.startswith("wall-recoil-")
+        if neutral.get("wall_return"):
             # The buffered return retains its extended grip through a worker restore.
             pose = dict(json.loads(json.dumps(neutral)), x=0., y=0., z=0., ground=0., yaw=0., pitch=0., age=2)
             grip, edge = blade(pose, 1.)
-            assert grip[2] > 0.55 and edge[2] > 1.05 and edge[0] > grip[0]
+            if expected == "wall-recoil-left":
+                assert grip[2] > 0.55 and edge[2] > 1.05 and edge[0] > grip[0]
+                legacy = dict(pose, wall_forehand=True)
+                del legacy["wall_return"]
+                assert blade(legacy, 1.) == (grip, edge)
+            else:
+                assert grip[0] < -0.45 and edge[0] < grip[0] and grip[2] > 0.4
+                mid_grip, mid_edge = blade(dict(pose, age=4), 1.)
+                assert mid_edge[0] < mid_grip[0] - 0.5 and mid_edge[2] > edge[2]
+                assert mid_edge[1] > edge[1]
+                # Targets on the outside, center and far side of the guard
+                # are reached in order. A target behind the turn stays clear.
+                striker = dict(pose, landed=[])
+                targets = [actor(slot, x, z, 2) for slot, x, z in
+                           ((3, -.7, 1.25), (4, 0., 1.55), (5, .6, 1.25), (6, 1., -.3))]
+                for age in range(1, 9):
+                    striker["age"] = age
+                    melee(striker, targets, age)
+                assert [target["health"] for target in targets] == [68, 68, 68, 100]
+                assert [target["clash"][0] for target in targets[:3]] == [4, 5, 6]
             assert math.isclose(math.dist(grip, edge), 0.99)
             pose["age"] = 5
             grip, edge = blade(pose, 1.)
-            assert edge[0] < grip[0] and math.isclose(math.dist(grip, edge), 0.99)
+            assert (edge[0] < grip[0]) == (expected == "wall-recoil-left")
+            assert math.isclose(math.dist(grip, edge), 0.99)
             start_action(pose, "idle", 0, tick + 1)
-            assert "wall_forehand" not in pose
+            assert "wall_return" not in pose and "wall_forehand" not in pose
         state = fresh()
         for tick in range(7, 8 + ticks):
             state["clock"] = tick
@@ -426,7 +446,7 @@ def wall_reactions(kernel):
             if fighter["clip"] == RETURN_CUT[opening]:
                 break
         assert fighter["clip"] == RETURN_CUT[opening] and bool(fighter.get("scrape_return")) == (ticks == 3)
-        assert bool(fighter.get("wall_forehand")) == (expected == "wall-recoil-left")
+        assert bool(fighter.get("wall_return")) == expected.startswith("wall-recoil-")
         if ticks == 3:
             pose = dict(fighter, x=0., y=0., z=0., ground=0., yaw=0., pitch=0., age=3)
             assert blade(pose, .5) is None

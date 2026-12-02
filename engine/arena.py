@@ -80,6 +80,7 @@ QUADRANTS = dict(
 CONTACT_SECTORS = {"top": 0, "right": 2, "left": 6}
 CONTACT_RETURN = {QUADRANTS[clip][0]: clip for clip in ("overhead", "cut-left", "cut-right")}
 PARRY_RETURN = {"blocked-right": "cut-left", "blocked-left": "cut-right", "blocked-top": "overhead"}
+WALL_RETURN = {"wall-recoil-left": "cut-right", "wall-recoil-right": "cut-left"}
 SCRAPE_RETURN = {"recover-cut-left": "cut-right", "recover-cut-right": "cut-left"}
 
 
@@ -331,7 +332,8 @@ def start(a, clip, ticks, now, *, carry_turn=False):
     a.pop("riposte_step", None)
     a.pop("stride_swing", None)
     a.pop("scrape_return", None)
-    a.pop("wall_forehand", None)
+    a.pop("wall_return", None)
+    a.pop("wall_forehand", None)  # Earlier worker checkpoints.
     a.pop("low_redirect", None)
     a.pop("diagonal_right_return", None)  # Older worker checkpoints.
     a.pop("overlap_from_cut", None)
@@ -802,7 +804,7 @@ def controls(s, p, seat, k):
         elif last_attack_axes is not None:
             cut_axes = last_attack_axes
     impact_sector = p.get("rebound_sector")
-    wall_forehand = p.get("rebound_pose") == "wall-recoil-left" and not p.get("short_preset")
+    wall_return = WALL_RETURN.get(p.get("rebound_pose"))
     scrape_follow = SCRAPE_RETURN.get(p.get("rebound_pose"))
     requested = None
     if p["style"] == 0 and ("attack" in taps or p.get("queued") == "attack"):
@@ -918,8 +920,8 @@ def controls(s, p, seat, k):
                 clip = requested
                 if impact_sector is not None and not counter:
                     prepare_cut(p, impact_sector, clip, now)
-                    if wall_forehand and p["clip"] == "cut-right":
-                        p["wall_forehand"] = True
+                    if wall_return == p["clip"] and not p.get("short_preset"):
+                        p["wall_return"] = True
                     if scrape_follow == p["clip"] and p.get("short_preset") not in SHORT_RETURN_REACH:
                         p["scrape_return"] = True
                     break
@@ -1058,6 +1060,21 @@ def blade(actor, frame_fraction):
     phase = (actor["age"] - 1 + frame_fraction) / (actor["duration"] or 9)
     linked_side = actor["slot"] in (1, 2, 31, 32) and actor["duration"] == 8 and actor["clip"] in ("cut-left", "cut-right")
     stride = actor.get("stride_swing")
+    wall_return = linked_side and (actor.get("wall_return") or (actor["clip"] == "cut-right" and actor.get("wall_forehand")))
+    if wall_return and actor["clip"] == "cut-left":
+        # The backhand opens beside the shoulder and extends through the
+        # centerline. The emitter and tip follow different bearings.
+        if not 0.25 <= phase <= 0.75:
+            return None
+        u = (phase - 0.25) / 0.50
+        # The wrist stays at the outside guard for the first half of the
+        # return, then reaches forward as the edge crosses the centerline.
+        turn = u * u * (1.25 - 0.25 * u)
+        wrist_yaw = actor["yaw"] - 0.75 + 1.16 * turn
+        edge_yaw = actor["yaw"] - 1.30 + 2.22 * turn
+        reach = 0.70 + 0.09 * math.sin(math.pi * u)
+        tilt = 0.09 + 0.22 * math.sin(0.8 * math.pi * u)
+        return compact_blade(actor, wrist_yaw, 1.17, reach, tilt, edge_yaw=edge_yaw)
     if linked_side and not stride and actor["clip"] == "cut-left" and not actor.get("scrape_return"):
         # The backhand carries across the body later in both camera views.
         # After the center crossing, ease out the delay so the outer edge
@@ -1089,7 +1106,7 @@ def blade(actor, frame_fraction):
     if not start_phase <= phase <= end_phase:
         return None
     t = (phase - start_phase) / (end_phase - start_phase)
-    if linked_side and actor.get("wall_forehand"):
+    if wall_return:
         # The wrist leaves a square wall hit in front of the shoulder.
         # Rotate the blade about that moving grip through the return.
         ease = t * t * (2. - t)
