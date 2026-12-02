@@ -60,6 +60,7 @@ BONES = [
     "lradius",
     "lhand",
     "thoracic",
+    "pelvis",
 ]
 
 
@@ -230,8 +231,17 @@ def decode(data, cfg, model, saber):
             )
             return [round(v, 6) for v in (x, z, -y)]
 
+        shoulders = unit("lhumerus", "rhumerus")
+        spine = unit("thoracic", "pelvis")
+        # Measure the torso's forward lean around the banked shoulder line.
+        front = normalized([-shoulders[2], 0, shoulders[0]])
+        up = [-front[2] * shoulders[1], front[2] * shoulders[0] - front[0] * shoulders[2],
+              front[0] * shoulders[1]]
+        pitch = math.atan2(sum(a * b for a, b in zip(spine, front)),
+                           sum(a * b for a, b in zip(spine, up)))
         return dict(
-            shoulders=unit("lhumerus", "rhumerus"),
+            shoulders=shoulders,
+            chest_pitch_rad=round(pitch, 6),
             arms=[
                 unit("rradius", "rhumerus"),
                 unit("rhand", "rradius"),
