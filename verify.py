@@ -485,6 +485,15 @@ def wall_reactions(kernel):
         striker.update(clip="overhead", age=4, duration=10)
         melee(striker, [shooter], 10)
         assert shooter["health"] == 68 and shooter["clip"] == "stagger"
+        assert shooter["damage_pose"] == (10, "planted-stagger")
+        # A second seat can strike during the same flinch. A running gunner
+        # instead carries the moving hit animation through both contacts.
+        for previous, expected in (("fire", "planted-stagger"), ("stagger", "planted-stagger"), ("walk", "stagger")):
+            victim = json.loads(json.dumps(shooter))
+            victim["clip"] = previous
+            for tick, slot in ((11, 2), (12, 1)):
+                melee(dict(striker, slot=slot, landed=[]), [victim], tick)
+                assert victim["damage_pose"] == (tick, expected)
         state = dict(clock=10, wave=1, enemies=[shooter], bolts=[])
         headings = [entry]
         for tick in range(10, 35):

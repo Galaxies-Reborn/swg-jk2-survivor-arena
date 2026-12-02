@@ -1260,7 +1260,13 @@ def melee(p, enemies, now, nav=None, paths=None, look_starts=None):
                 (e["clip"] == "overhead" and 4 <= e["age"] < 7)
                 or (e["clip"] == "staff-sweep" and 6 <= e["age"] < 9)
             ))
-            hurt(e, damage, now)
+            # A gunner pushed out of a planted shot has no running stride to
+            # carry through the flinch. Preserve that stance on a second hit.
+            planted_shot = e["slot"] not in (1, 2, 31, 32) and e["style"] in (1, 4) and (
+                e["clip"] in ("aim", "fire") or
+                (e["clip"] == "stagger" and e.get("damage_pose", (None, None))[1] == "planted-stagger")
+            )
+            hurt(e, damage, now, "planted-stagger" if planted_shot else "stagger")
             # Once the feet plant, an ordinary cut can trade with the blow.
             # A kill or a timed riposte still stops it immediately.
             if planted and e["health"] and damage < RIPOSTE_DAMAGE:
