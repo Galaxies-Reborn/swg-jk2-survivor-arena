@@ -942,6 +942,12 @@ def rules(kernel):
                 entry_yaw = start_yaw + progress[0] * (end_yaw - start_yaw)
                 assert 1.05 < -1.55 * math.sin(entry_yaw) < 1.10
                 start = start_phase * fighter["duration"]
+                # Actor-local tip positions from the first-person and chase
+                # traces at 150, 200 and 250 ms of the 400 ms moving return.
+                for age, (low, high) in ((3, (.69, .90)), (4, (-.09, .04)), (5, (-1.02, -.85))):
+                    fighter["age"] = age
+                    emitter, tip = blade(fighter, 1.)
+                    assert low <= tip[0] <= high and math.isclose(math.dist(emitter, tip), .99)
                 for preset in ("jawa", "ewok"):
                     short = dict(fighter, age=math.floor(start) + 1, short_preset=preset)
                     _, tip = blade(short, start % 1)
@@ -951,7 +957,7 @@ def rules(kernel):
             assert progress == sorted(progress) and progress[-1] > 0.999
             if stage == "opening":
                 assert progress[2] < 0.5
-            else:
+            elif clip != "cut-right":
                 assert progress[2] > 0.5
     print("PASS moving openers and returns reach both guards with distinct center timing")
     # Reconstruct the first 150 ms after the held-attack reversal. The wide
@@ -969,6 +975,17 @@ def rules(kernel):
         melee(fighter, [outside, inside], 124 + age, paths={1: path})
     assert (outside["health"], inside["health"]) == (68, 68)
     print("PASS humanoid strafe reversal clears the previous contact and reaches a fresh target")
+    # Recorded travel through the center of the return. The front target
+    # enters the blade on tick four. The farther target stays outside.
+    fighter = actor(1, -.09, 0., 0)
+    fighter.update(clip="cut-right", duration=8, serial=98, stride_swing="return")
+    front, far = actor(3, .18, 1.62, 2), actor(4, -.05, 2.10, 2)
+    for age, x in enumerate((0., .06, .01, -.14, -.39), 2):
+        path = [(xx, 0., 1, 0., 0., 0.) for xx in (fighter["x"], x)]
+        fighter.update(age=age, x=x)
+        melee(fighter, [front, far], 98 + age, paths={1: path})
+        assert front["health"] == (100 if age < 4 else 68) and far["health"] == 100
+    print("PASS moving right return reaches the front target on the displayed crossing tick")
     pack = json.loads((ROOT / "action-pack.json").read_bytes())
     assert "gunner-stride-hit" in pack["moving_hit_clips"]
     for style in ("1", "4"):
@@ -1034,12 +1051,12 @@ def rules(kernel):
     # Reverse strafe and turn against the moving blade mid-return. The first
     # target lies in the swept arc. Applying final aim to the whole interval
     # would strike the second instead.
-    for clip, sign, inside, outside in (
-        ("cut-left", 1, (.28, 1.4), (-.63, 1.4)),
-        ("cut-right", -1, (-1.05, 1.4), (.14, 1.)),
+    for clip, sign, age, inside, outside in (
+        ("cut-left", 1, 4, (.28, 1.4), (-.63, 1.4)),
+        ("cut-right", -1, 5, (-1.4, .9), (.14, 1.)),
     ):
         fighter = actor(1, 0., 0., 0)
-        fighter.update(clip=clip, serial=16, duration=8, age=4, stride_swing="return", vx=-2. * sign)
+        fighter.update(clip=clip, serial=16, duration=8, age=age, stride_swing="return", vx=-2. * sign)
         targets = [actor(3, *inside, 2), actor(4, *outside, 2)]
         state = fresh()
         state.update(clock=20, wave=1, phase="fighting", players={"1": fighter}, enemies=targets)
@@ -1625,7 +1642,7 @@ def rules(kernel):
             assert chain.get("stride_swing") == profile, (expected, chain.get("stride_swing"), profile)
         fighter["age"] = 4
         hilt, tip = blade(fighter, 0.5)
-        assert math.isclose(math.dist(hilt, tip), 1.07)
+        assert math.isclose(math.dist(hilt, tip), .99 if following == "cut-right" else 1.07)
         attack(fighter, opening, 10, tick + 1)
         fighter["age"] = 4
         hilt, tip = blade(fighter, 0.5)

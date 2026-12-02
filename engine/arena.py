@@ -982,12 +982,18 @@ def blade(actor, frame_fraction):
     raised_return = stride == "return" and actor["clip"] == "cut-right" and actor.get(
         "low_redirect", actor.get("diagonal_right_return")
     )
+    direct_right_return = (
+        linked_side and stride == "return" and actor["clip"] == "cut-right"
+        and not raised_return and not actor.get("short_preset")
+    )
     if stride:
         start_phase, end_phase, start_yaw, end_yaw = STRIDE_SWEEPS[stride][actor["clip"]]
         # Redirecting through the low diagonal brings the wrist forward
         # before the right return begins. The direct return starts wider.
         if raised_return:
             start_yaw, end_yaw = -0.32, 0.90
+        elif direct_right_return:
+            start_yaw = -0.77
         top = bottom = 1.
     if not start_phase <= phase <= end_phase:
         return None
@@ -1008,7 +1014,11 @@ def blade(actor, frame_fraction):
     # The wrist comes out of the diagonal with the tip above the hand.
     # Level the blade through the return while the hand stays on its aim line.
     lift = 0.50 * (1. - t * t * (3. - 2. * t)) if raised_return else 0.
-    if stride:
+    if direct_right_return:
+        # The carried wrist first brakes at the guard. On the 400 ms
+        # return both views cross the body's centerline near 200 ms.
+        t = t * t * (1.6 - 0.6 * t)
+    elif stride:
         # A moving opening spends longer at the side guard. Its direct return
         # is already in motion. Shift the mid-sweep timing while keeping both
         # ends of the damaging arc at their original time and position.
@@ -1019,12 +1029,6 @@ def blade(actor, frame_fraction):
         # accelerating across the body. Keep both active-window boundaries.
         t *= 0.15 + 0.85 * t
     bearing = -start_yaw - (end_yaw - start_yaw) * t
-    if (linked_side and stride == "return" and actor["clip"] == "cut-right"
-            and not raised_return and not actor.get("short_preset") and bearing > 0.):
-        # The returning humanoid wrist stays in front of the shoulder. The
-        # displayed tip starts about 1.08 m to the side in both camera views.
-        # Ease the correction out at center without changing blade length.
-        bearing -= 0.38 * (bearing / start_yaw) ** 2
     yaw = actor["yaw"] + bearing
     pitch = actor["pitch"]
     if linked_side and not stride and (reach := SHORT_RETURN_REACH.get(actor.get("short_preset"))):
@@ -1055,6 +1059,10 @@ def blade(actor, frame_fraction):
 
     if stride:
         reach = 1.55
+        if direct_right_return:
+            # The SWG emitter is about 56 cm out on this cut, with 99 cm
+            # of luminous blade beyond it. Keep the outer tip envelope.
+            return point(reach - 0.99), point(reach)
         if raised_return:
             hilt = point(0.48)
             blade_pitch = min(math.pi / 2, pitch + lift)
