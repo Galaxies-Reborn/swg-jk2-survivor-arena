@@ -488,7 +488,7 @@ def wall_reactions(kernel):
         assert shooter["damage_pose"] == (10, "planted-stagger")
         # A second seat can strike during the same flinch. A running gunner
         # instead carries the moving hit animation through both contacts.
-        for previous, expected in (("fire", "planted-stagger"), ("stagger", "planted-stagger"), ("walk", "stagger")):
+        for previous, expected in (("fire", "planted-stagger"), ("stagger", "planted-stagger"), ("walk", "gunner-stride-hit")):
             victim = json.loads(json.dumps(shooter))
             victim["clip"] = previous
             for tick, slot in ((11, 2), (12, 1)):
@@ -894,6 +894,9 @@ def rules(kernel):
                 assert progress[2] > 0.5
     print("PASS moving openers and returns reach both guards with distinct center timing")
     pack = json.loads((ROOT / "action-pack.json").read_bytes())
+    assert "gunner-stride-hit" in pack["moving_hit_clips"]
+    for style in ("1", "4"):
+        assert pack["overrides"][style]["gunner-stride-hit"] == pack["walk_upper"][style]
     swings = pack["view_swings"]
     for cut, opposite in (("cut-left", "cut-right"), ("cut-right", "cut-left")):
         start, end = swings[cut]
