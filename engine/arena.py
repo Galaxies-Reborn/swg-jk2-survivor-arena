@@ -78,6 +78,7 @@ QUADRANTS = dict(
     zip(CUTS, ((0, 4), (7, 3), (5, 1), (6, 2), (1, 5), (3, 7), (2, 6), (4, 4)))
 )
 CONTACT_SECTORS = {"top": 0, "right": 2, "left": 6}
+CONTACT_RETURN = {QUADRANTS[clip][0]: clip for clip in ("overhead", "cut-left", "cut-right")}
 PARRY_RETURN = {"blocked-right": "cut-left", "blocked-left": "cut-right", "blocked-top": "overhead"}
 SCRAPE_RETURN = {"recover-cut-left": "cut-right", "recover-cut-right": "cut-left"}
 
@@ -797,9 +798,11 @@ def controls(s, p, seat, k):
         following = follow_until >= now and p.get("last_cut") in RETURN_CUT
         natural_return = RETURN_CUT[p["last_cut"]] if following else None
         if current == "stagger":
-            # A timed block ends the previous swing. With attack held at
-            # neutral, start from the side on which the blade came to rest.
-            natural_return = PARRY_RETURN.get(p.get("rebound_pose"))
+            # A wall, clash or parry leaves the wrist at a known guard.
+            # Legacy parry checkpoints can carry only the presentation cue.
+            natural_return = CONTACT_RETURN.get(p.get("rebound_sector"))
+            if natural_return is None:
+                natural_return = PARRY_RETURN.get(p.get("rebound_pose"))
         if not (forward or side) and natural_return is None and release_axes is not None:
             forward, side = release_axes
         requested = (

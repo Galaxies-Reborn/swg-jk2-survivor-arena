@@ -369,6 +369,15 @@ def wall_reactions(kernel):
             if age < 6:
                 assert "rebound_pose" not in fighter
         assert (fighter["rebound_pose"], fighter["duration"]) == (expected, ticks)
+        neutral = json.loads(json.dumps(fighter))
+        for tick in range(7, 8 + ticks):
+            controls(dict(fresh(), clock=tick), neutral, dict(epoch=0, inputs=[
+                dict(forward=0, side=0, turn=0, look=0, pitch=0, button="attack")
+            ]), kernel)
+            if tick < 7 + ticks:
+                assert neutral["rebound_pose"] == expected
+        assert neutral["clip"] == RETURN_CUT[opening], (expected, neutral["clip"])
+        assert bool(neutral.get("scrape_return")) == (ticks == 3)
         state = fresh()
         for tick in range(7, 8 + ticks):
             state["clock"] = tick
