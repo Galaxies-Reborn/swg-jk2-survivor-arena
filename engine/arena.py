@@ -322,6 +322,7 @@ def start(a, clip, ticks, now, *, carry_turn=False):
     a.pop("aim_entry_yaw", None)
     a.pop("riposte_step", None)
     a.pop("stride_swing", None)
+    a.pop("scrape_return", None)
     a.pop("low_redirect", None)
     a.pop("diagonal_right_return", None)  # Older worker checkpoints.
     a.pop("overlap_from_cut", None)
@@ -759,6 +760,7 @@ def controls(s, p, seat, k):
     if chained or (counter and p["clip"] == "guard" and "attack" in taps):
         p["duration"] = 0
     impact_sector = p.get("rebound_sector")
+    scrape_left = p.get("rebound_pose") == "recover-cut-left"
     if p["duration"] and p["clip"].startswith("jump") and "jump_landing" in p:
         elapsed, duration = jump_sample(p, now)
         p["age"] = elapsed * JUMP_TICKS // duration
@@ -805,6 +807,8 @@ def controls(s, p, seat, k):
                 clip = requested
                 if impact_sector is not None and not counter:
                     prepare_cut(p, impact_sector, clip, now)
+                    if scrape_left and p["clip"] == "cut-right" and p.get("short_preset") not in SHORT_RETURN_REACH:
+                        p["scrape_return"] = True
                     break
                 if counter and forward > 0 and p["y"] == 0:
                     # Forward-only impulse, resolved by the regular movement and wall slide.
@@ -960,6 +964,15 @@ def blade(actor, frame_fraction):
     if not start_phase <= phase <= end_phase:
         return None
     t = (phase - start_phase) / (end_phase - start_phase)
+    if actor.get("scrape_return") and linked_side and actor["clip"] == "cut-right":
+        # After a shallow scrape the wrist starts near the centerline with
+        # the blade raised. It never rewinds to the full outside guard.
+        if phase < 0.43:
+            return None
+        ease = t * t * (3. - 2. * t)
+        yaw = actor["yaw"] - 0.15 - 0.90 * ease
+        reach = 0.48 + 0.20 * math.sin(math.pi * t)
+        return compact_blade(actor, yaw, 1., reach, 0.68 * (1. - ease))
     # The wrist comes out of the diagonal with the tip above the hand.
     # Level the blade through the return while the hand stays on its aim line.
     lift = 0.50 * (1. - t * t * (3. - 2. * t)) if raised_return else 0.

@@ -340,6 +340,29 @@ def wall_reactions(kernel):
             if age < 6:
                 assert "rebound_pose" not in fighter
         assert (fighter["rebound_pose"], fighter["duration"]) == (expected, ticks)
+        state = fresh()
+        for tick in range(7, 8 + ticks):
+            state["clock"] = tick
+            controls(state, fighter, dict(epoch=0, inputs=[dict(forward=0, side=1, turn=0,
+                     look=0, pitch=0, button="attack")]), kernel)
+            if fighter["clip"] == "cut-right":
+                break
+        assert fighter["clip"] == "cut-right" and bool(fighter.get("scrape_return")) == (ticks == 3)
+        if ticks == 3:
+            pose = dict(fighter, x=0., y=0., z=0., ground=0., yaw=0., pitch=0., age=3)
+            assert blade(pose, 1.) is None
+            pose["age"] = 4
+            segment = blade(pose, .9)
+            assert segment and math.isclose(math.dist(*segment), .99)
+            for scrape, expected_side_health in ((True, 100), (False, 68)):
+                striker = dict(pose, scrape_return=scrape, landed=[])
+                outside, ahead = actor(3, 1.1, .65, 2), actor(4, -.25, 1., 2)
+                for age in range(1, 9):
+                    striker["age"] = age
+                    melee(striker, [outside, ahead], age)
+                assert (outside["health"], ahead["health"]) == (expected_side_health, 68)
+            start_action(pose, "idle", 0, tick + 1)
+            assert "scrape_return" not in pose
     print("PASS the returning saber knocks back on a square sweep and recovers early on a grazing sweep")
     # A committed counter-step cannot carry either the feet or the damage
     # through the panel. The same swing can advance through the open side.
