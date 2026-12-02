@@ -476,6 +476,29 @@ def wall_reactions(kernel):
         turns.append(math.remainder(rifle["yaw"] - before, math.tau))
     assert rifle["clip"] == "fire" and min(turns) >= 0.
     assert math.radians(10) < sum(turns) < math.radians(11)
+    # A saber interrupts a committed shot from behind. The flinch holds the
+    # old bearing until the gunner raises the weapon onto the new sightline.
+    for style, entry in ((1, -.30), (4, .30)):
+        shooter = actor(3, 0., 1.15, style)
+        shooter.update(yaw=entry, clip="aim", aim=[0., 0., 1.], duration=11, age=10)
+        striker = actor(1, 0., 0., 0)
+        striker.update(clip="overhead", age=4, duration=10)
+        melee(striker, [shooter], 10)
+        assert shooter["health"] == 68 and shooter["clip"] == "stagger"
+        state = dict(clock=10, wave=1, enemies=[shooter], bolts=[])
+        headings = [entry]
+        for tick in range(10, 35):
+            state["clock"] = tick
+            pursue(state, shooter, [striker])
+            headings.append(shooter["yaw"])
+            if shooter["clip"] == "stagger" or (shooter["clip"] == "aim" and shooter["age"] == 0):
+                assert shooter["yaw"] == entry
+            if state["bolts"]:
+                break
+        assert len(state["bolts"]) == 1 and state["bolts"][0]["dir"][2] < -.9
+        assert abs(abs(shooter["yaw"]) - math.pi) < 1e-6
+        turns = [abs(math.remainder(b - a, math.tau)) for a, b in zip(headings, headings[1:])]
+        assert max(turns) < math.radians(26)
     assert nav.blade_wall(1, (5.5,1,0), (5.5,1,1)) is None
     assert nav.blade_wall(1, (0,1,.8), (0,1,0)) is not None
     assert nav.blade_wall(1, (0,5,0), (0,5,1)) is None

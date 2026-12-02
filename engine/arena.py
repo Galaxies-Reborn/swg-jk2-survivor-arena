@@ -1632,7 +1632,9 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
         if faces(e, p):
             delta = math.remainder(math.atan2(dx, dz) - e["yaw"], math.tau)
             e["yaw"] = math.remainder(e["yaw"] + max(-LANDING_TURN, min(delta, LANDING_TURN)), math.tau)
-    elif e["clip"] not in CUTS and e["clip"] not in ("staff-sweep", "aim", "fire"):
+    # A struck gunner keeps the interrupted weapon bearing through the flinch.
+    # The next raise already turns from that bearing toward the committed shot.
+    elif e["clip"] not in CUTS and e["clip"] not in ("staff-sweep", "aim", "fire", "stagger"):
         e["yaw"] = math.atan2(dx, dz)
     if e["style"] == 0 and e["clip"] in CUTS:
         if advanced_cut != e["serial"]:
