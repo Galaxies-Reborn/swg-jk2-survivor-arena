@@ -29,8 +29,8 @@ def pack_name(level):
 
 def presentation_files(level):
     if level == "cantina":
-        key_light = "fx/interior-key-light.json"
-        yield key_light, (ROOT / key_light).read_bytes()
+        for light in ("fx/interior-key-light.json", "fx/interior-fill-light.json"):
+            yield light, (ROOT / light).read_bytes()
     yield "camera/character-eye-height-m.json", (ROOT / "camera/character-eye-height-m.json").read_bytes()
     yield "camera/character-pistol-grip-m.json", (ROOT / "camera/character-pistol-grip-m.json").read_bytes()
     yield "motion/character-clip-ranges.json", (ROOT / "motion/character-clip-ranges.json").read_bytes()
