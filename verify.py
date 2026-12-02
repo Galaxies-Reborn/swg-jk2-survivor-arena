@@ -313,6 +313,16 @@ def crossfire():
             assert shooter["yaw"] == bearing and not s["bolts"]
         assert shooter["clip"] == "aim" and shooter["aim"][0] < 0 < shooter["aim"][2]
         assert "rifle_interrupted" not in shooter and shooter["health"] == 84
+    for style in (1, 4):
+        runner = actor(3, 0., 1., style)
+        runner["clip"] = "walk"
+        s["enemies"] = [runner]
+        for tick in range(2):
+            s["clock"] += 1
+            s["bolts"] = [dict(pos=[0., 1.2, .4], dir=[0., 0., 1.], hostile=False, life=1, damage=5)]
+            projectiles(s)
+            assert runner["damage_pose"] == (s["clock"], "gunner-stride-hit")
+            assert runner["clip"] == "walk" and runner["health"] == 95 - 5 * tick
     print("PASS three encounter rosters and committed trooper shots, sidestep and frontal saber guard")
 
 

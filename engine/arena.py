@@ -433,6 +433,15 @@ def hurt(target, amount, now, reaction="stagger"):
         return
     target["health"] = max(0, target["health"] - amount)
     if target["health"]:
+        if reaction == "stagger" and target["slot"] not in (1, 2, 31, 32) and target["style"] in (1, 4):
+            # Retain the weapon grip for both blades and bolts. Only a
+            # gunner already in stride should carry a step through the hit.
+            if target["clip"] in ("aim", "fire") or target.get("rifle_interrupted"):
+                reaction = "planted-stagger"
+            elif target["clip"] == "walk":
+                reaction = "gunner-stride-hit"
+            elif target["clip"] == "stagger" and target.get("damage_pose"):
+                reaction = target["damage_pose"][1]
         if target.get("recovery_pose", [None])[0] == "rise":
             target.pop("recovery_pose")
         target["damage_pose"] = (now, reaction)
@@ -1276,17 +1285,7 @@ def melee(p, enemies, now, nav=None, paths=None, look_starts=None):
                 (e["clip"] == "overhead" and 4 <= e["age"] < 7)
                 or (e["clip"] == "staff-sweep" and 6 <= e["age"] < 9)
             ))
-            # Preserve the weapon grip through knockback and the next raise.
-            # Only a gunner already walking carries a stride through the hit.
-            reaction = "stagger"
-            if e["slot"] not in (1, 2, 31, 32) and e["style"] in (1, 4):
-                if e["clip"] in ("aim", "fire") or e.get("rifle_interrupted"):
-                    reaction = "planted-stagger"
-                elif e["clip"] == "walk":
-                    reaction = "gunner-stride-hit"
-                elif e["clip"] == "stagger" and e.get("damage_pose"):
-                    reaction = e["damage_pose"][1]
-            hurt(e, damage, now, reaction)
+            hurt(e, damage, now)
             # Once the feet plant, an ordinary cut can trade with the blow.
             # A kill or a timed riposte still stops it immediately.
             if planted and e["health"] and damage < RIPOSTE_DAMAGE:
@@ -1451,8 +1450,7 @@ def projectiles(s, nav=None, players=()):
                 nearest["contact_kind"] = "bolt-hit"
                 nearest["bolt_direction"] = direction
                 interrupt_rifle = b.get("reflected") and nearest["style"] == 4 and nearest["clip"] in ("aim", "fire")
-                braced = interrupt_rifle or nearest.get("rifle_interrupted")
-                hurt(nearest, b["damage"], s["clock"], "planted-stagger" if braced else "stagger")
+                hurt(nearest, b["damage"], s["clock"])
                 if interrupt_rifle and b["damage"] > 0 and nearest["health"]:
                     # Break the rifle stance on impact. Keep the original
                     # recovery deadline even if the second round is still loaded.
