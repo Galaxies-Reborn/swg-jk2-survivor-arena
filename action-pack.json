@@ -97,7 +97,7 @@
         "stride-back-left": "appearance/animation/ewok_cbt_pistol_run_ready_back_left.ans",
         "stride-back-right": "appearance/animation/ewok_cbt_pistol_run_ready_back_right.ans",
         "sidestep-left": "appearance/animation/ewok_cbt_pistol_walk_ready_left.ans",
-        "sidestep-right": "appearance/animation/ewok_cbt_pistol_run_ready_right.ans"
+        "sidestep-right": "appearance/animation/ewok_cbt_pistol_walk_ready_right.ans"
       }
     },
     "jawa": {
