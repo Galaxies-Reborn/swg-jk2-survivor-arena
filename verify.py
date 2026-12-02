@@ -1253,6 +1253,29 @@ def rules(kernel):
                 assert fighter["clip"] == ("guard" if age == block_at else "cut-right")
             assert blade(fighter, 0.5) is None and not fighter.get("queued")
     print("PASS guard after the active arc at every input tick of all three saber durations")
+    for duration in (6, 8, 10):
+        link = math.ceil(duration * 0.72)
+        for side, opening, returning in ((1, "cut-right", "cut-left"), (-1, "cut-left", "cut-right")):
+            for press in (link - 1, link):
+                fighter = actor(1, 0., 0., 0)
+                attack(fighter, opening, duration, 0)
+                fighter.update(age=link - 1, energy=0, stride_swing="opening")
+                for age in (link - 1, link):
+                    inputs = [dict(tap, side=-side)] if age == link - 1 else []
+                    if age == press:
+                        inputs.append(dict(tap, side=-side, button="guard"))
+                    controls(dict(fresh(), clock=age), fighter, dict(epoch=0, inputs=inputs), k)
+                    fighter = json.loads(json.dumps(fighter))
+                assert (fighter["clip"], fighter.get("stride_swing")) == (returning, "return")
+    # The last point regenerates on the final active tick. A previously
+    # saved guard should visibly lift and win over the buffered return.
+    fighter = actor(1, 0., 0., 0)
+    attack(fighter, "cut-right", 6, 0)
+    fighter.update(age=4, energy=7, queued="guard")
+    controls(dict(fresh(), clock=4), fighter, dict(epoch=0, inputs=[dict(tap, side=-1)]), k)
+    assert fighter["energy"] == 8 and fighter["guard_lift_tick"] == 4
+    controls(dict(fresh(), clock=5), fighter, dict(epoch=0, inputs=[]), k)
+    assert fighter["clip"] == "guard" and fighter["energy"] == 0
     for incoming in (False, True):
         fighter = actor(1, 0., 0., 0)
         attack(fighter, "cut-right", 10, 0, lead=7)

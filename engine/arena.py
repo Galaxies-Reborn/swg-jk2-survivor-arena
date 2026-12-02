@@ -329,6 +329,7 @@ def start(a, clip, ticks, now, *, carry_turn=False):
     a.pop("diagonal_right_return", None)  # Older worker checkpoints.
     a.pop("overlap_from_cut", None)
     a.pop("guard_press", None)
+    a.pop("cut_guard", None)
     if clip != "guard" or a.get("guard_lift_tick") != now - 1:
         a.pop("guard_lift_tick", None)
     a.pop("recovery_pose", None)
@@ -460,6 +461,7 @@ def controls(s, p, seat, k):
     now = s["clock"]
     if p["epoch"] != seat["epoch"]:
         p.pop("guard_press", None)
+        p.pop("cut_guard", None)
         p.pop("guard_lift_tick", None)
         p.pop("strafe_tick", None)
         p.pop("steer_until", None)
@@ -644,6 +646,10 @@ def controls(s, p, seat, k):
     ):
         p["duration"] = 0
     current = p["clip"]
+    if current in CUTS and p.get("queued") == "guard":
+        # Older checkpoints stored block and attack in the same input slot.
+        p.pop("queued")
+        p["cut_guard"] = True
     if current.startswith("ready-") and current[6:] in CUTS:
         if ("guard" in taps and p["energy"] >= 8) or "switch" in taps:
             taps = [button for button in taps if button in ("guard", "switch")]
@@ -741,7 +747,7 @@ def controls(s, p, seat, k):
         )
     can_follow = current in CUTS and p["age"] >= math.ceil(p["duration"] * 0.72)
     if (can_follow and p["style"] == 0 and p["energy"] >= 8
-            and ("guard" in taps or p.get("queued") == "guard")
+            and ("guard" in taps or p.get("cut_guard"))
             and "switch" not in taps and p.get("queued") != "switch"):
         # The damaging arc has finished. Give an explicit block the same
         # opening as the next cut, even if held primary already buffered one.
@@ -750,7 +756,7 @@ def controls(s, p, seat, k):
     chained = (
         can_follow and requested is not None
         and p.get("queued") in (None, "attack")
-        and "guard" not in taps
+        and not ("guard" in taps and p["energy"] >= 8)
         and "switch" not in taps
     )
     if chained and QUADRANTS[current][1] != QUADRANTS[requested][0]:
@@ -770,6 +776,15 @@ def controls(s, p, seat, k):
         finish(p, now)
     if p["duration"]:
         for button in taps:
+            if current in CUTS and button == "guard":
+                # Reserve the block until the chain window opens. Keep the
+                # attack direction in case the block still lacks energy then.
+                if p.get("queued") == "switch":
+                    p.pop("queued")
+                p["cut_guard"] = True
+                continue
+            if button == "switch":
+                p.pop("cut_guard", None)
             if button in ("switch", "guard") or (
                 button == "attack"
                 and p["duration"] - p["age"] <= 3
@@ -864,13 +879,13 @@ def controls(s, p, seat, k):
     if p["clip"] == "guard" and guard_attack is not None:
         p["guard_press"] = [now, *guard_attack]
     p["age"] += 1
-    # This interval still resolves the final sweep. Once it is published,
-    # the arm can start lifting into the queued block for the next interval.
-    if (p["clip"] in CUTS and p.get("queued") == "guard" and p["energy"] >= 8
-            and p["age"] == math.ceil(p["duration"] * 0.72)):
-        p["guard_lift_tick"] = now
     if now % 4 == 0:
         p["energy"] = min(100, p["energy"] + 1)
+    # This interval still resolves the final sweep. Once it is published,
+    # the arm can start lifting into the queued block for the next interval.
+    if (p["clip"] in CUTS and p.get("cut_guard") and p["energy"] >= 8
+            and p["age"] == math.ceil(p["duration"] * 0.72)):
+        p["guard_lift_tick"] = now
     return path
 
 
