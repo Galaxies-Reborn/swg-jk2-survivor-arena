@@ -812,6 +812,8 @@ def controls(s, p, seat, k):
         for b in taps:
             if b == "switch":
                 p["style"] = 1 - p["style"]
+                if p.get("damage_pose", (0, None))[1] in ("saber-hit", "planted-stagger", "gunner-stride-hit"):
+                    p.pop("damage_pose")
                 p["charge"] = 0
                 start(p, "idle", 3, now)
                 p.pop("follow_until", None)
@@ -1450,7 +1452,11 @@ def projectiles(s, nav=None, players=()):
                 nearest["contact_kind"] = "bolt-hit"
                 nearest["bolt_direction"] = direction
                 interrupt_rifle = b.get("reflected") and nearest["style"] == 4 and nearest["clip"] in ("aim", "fire")
-                hurt(nearest, b["damage"], s["clock"])
+                # An undeflected bolt jolts the chest without breaking the
+                # player's ready grip or delaying the next swing.
+                ready_saber = (b.get("hostile") and nearest["style"] == 0
+                               and nearest["clip"] in ("idle", "walk") and not nearest["duration"])
+                hurt(nearest, b["damage"], s["clock"], "saber-hit" if ready_saber else "stagger")
                 if interrupt_rifle and b["damage"] > 0 and nearest["health"]:
                     # Break the rifle stance on impact. Keep the original
                     # recovery deadline even if the second round is still loaded.

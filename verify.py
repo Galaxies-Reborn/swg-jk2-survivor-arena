@@ -711,22 +711,32 @@ def simultaneous_cuts(k):
 
 
 def damage_animation(k):
-    for side in (-1, 0, 1):
-        state = fresh()
-        seat = dict(slot=2, epoch=0, inputs=[dict(forward=0, side=side, turn=0, look=0, pitch=0, button="")])
-        state, _ = step(state, [seat], k)
-        pistol = state["players"]["2"]
-        pistol["style"] = 1
-        state.update(phase="fighting", wave=1, enemies=[actor(3, 0., 9., 2)])
-        state["bolts"] = [dict(pos=[pistol["x"], 1., pistol["z"]+.6], dir=[0., 0., -1.],
-                               hostile=True, damage=9, life=4)]
-        state, frame = step(state, [seat], k)
-        row = frame["actors"][0]
-        assert (row["health"], row["clip"]) == (91, "gunner-stride-hit" if side else "planted-stagger")
-        state = json.loads(json.dumps(state))
-        seat["inputs"][0].update(side=-side, button="attack")
-        state, frame = step(state, [seat], k)
-        assert frame["actors"][0]["clip"] == "fire" and state["bolts"]
+    for style in (0, 1):
+        for side in (-1, 0, 1):
+            state = fresh()
+            seat = dict(slot=2, epoch=0, inputs=[dict(forward=0, side=side, turn=0, look=0, pitch=0, button="")])
+            state, _ = step(state, [seat], k)
+            fighter = state["players"]["2"]
+            fighter["style"] = style
+            state.update(phase="fighting", wave=1, enemies=[actor(3, 0., 9., 2)])
+            state["bolts"] = [dict(pos=[fighter["x"], 1., fighter["z"]+.6], dir=[0., 0., -1.],
+                                   hostile=True, damage=9, life=4)]
+            state, frame = step(state, [seat], k)
+            row = frame["actors"][0]
+            expected = ("gunner-stride-hit" if side else "planted-stagger") if style else "saber-hit"
+            assert (row["health"], row["clip"]) == (91, expected)
+            state = json.loads(json.dumps(state))
+            swapped, drawn = step(json.loads(json.dumps(state)), [
+                dict(seat, inputs=[dict(seat["inputs"][0], button="switch")])
+            ], k)
+            assert drawn["actors"][0]["style"] == 1 - style
+            assert drawn["actors"][0]["clip"] == "idle" and "damage_pose" not in swapped["players"]["2"]
+            seat["inputs"][0].update(side=-side, button="attack")
+            state, frame = step(state, [seat], k)
+            if style:
+                assert frame["actors"][0]["clip"] == "fire" and state["bolts"]
+            else:
+                assert frame["actors"][0]["clip"] == {-1: "cut-right", 0: "overhead", 1: "cut-left"}[side]
     # A bolt can land during the recovery from a staff hit. The new flinch
     # starts on the bolt contact frame without extending the player's stun.
     state = fresh()
