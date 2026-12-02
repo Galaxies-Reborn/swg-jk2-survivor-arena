@@ -320,6 +320,7 @@ def actor(slot, x, z, style):
 
 
 def start(a, clip, ticks, now, *, carry_turn=False):
+    a.pop("rifle_interrupted", None)
     a.pop("aim_entry_yaw", None)
     a.pop("riposte_step", None)
     a.pop("stride_swing", None)
@@ -1264,7 +1265,7 @@ def melee(p, enemies, now, nav=None, paths=None, look_starts=None):
             # Only a gunner already walking carries a stride through the hit.
             reaction = "stagger"
             if e["slot"] not in (1, 2, 31, 32) and e["style"] in (1, 4):
-                if e["clip"] in ("aim", "fire"):
+                if e["clip"] in ("aim", "fire") or e.get("rifle_interrupted"):
                     reaction = "planted-stagger"
                 elif e["clip"] == "walk":
                     reaction = "gunner-stride-hit"
@@ -1434,9 +1435,10 @@ def projectiles(s, nav=None, players=()):
                 nearest["clash"] = [s["clock"], *end]
                 nearest["contact_kind"] = "bolt-hit"
                 nearest["bolt_direction"] = direction
-                hurt(nearest, b["damage"], s["clock"])
-                if (b.get("reflected") and b["damage"] > 0 and nearest["health"]
-                        and nearest["style"] == 4 and nearest["clip"] in ("aim", "fire")):
+                interrupt_rifle = b.get("reflected") and nearest["style"] == 4 and nearest["clip"] in ("aim", "fire")
+                braced = interrupt_rifle or nearest.get("rifle_interrupted")
+                hurt(nearest, b["damage"], s["clock"], "planted-stagger" if braced else "stagger")
+                if interrupt_rifle and b["damage"] > 0 and nearest["health"]:
                     # Break the rifle stance on impact. Keep the original
                     # recovery deadline even if the second round is still loaded.
                     end_age = nearest["duration"]
@@ -1446,6 +1448,7 @@ def projectiles(s, nav=None, players=()):
                     # pursue advances once later this tick. The first six
                     # snapshots show the existing hit pose before ready.
                     start(nearest, "idle", max(7, end_age - nearest["age"]), s["clock"])
+                    nearest["rifle_interrupted"] = True
                 if (nearest["health"] and nearest["style"] in (0, 2, 3) and nearest.get("recover_facing")
                         and nearest["clip"] in ("idle", "walk") and b["damage"] > 0):
                     # The turning pose would otherwise mask the hit. Let the
@@ -1644,7 +1647,7 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
             e["yaw"] = math.remainder(e["yaw"] + max(-LANDING_TURN, min(delta, LANDING_TURN)), math.tau)
     # A struck gunner keeps the interrupted weapon bearing through the flinch.
     # The next raise already turns from that bearing toward the committed shot.
-    elif e["clip"] not in CUTS and e["clip"] not in ("staff-sweep", "aim", "fire", "stagger"):
+    elif not e.get("rifle_interrupted") and e["clip"] not in CUTS and e["clip"] not in ("staff-sweep", "aim", "fire", "stagger"):
         e["yaw"] = math.atan2(dx, dz)
     if e["style"] == 0 and e["clip"] in CUTS:
         if advanced_cut != e["serial"]:

@@ -296,9 +296,23 @@ def crossfire():
         projectiles(s, players=[defender])
         s["bolts"] = json.loads(json.dumps(s["bolts"]))
         projectiles(s, players=[defender])
-        assert shooter["health"] == 89 and shooter["damage_pose"] == (s["clock"], "stagger")
+        assert shooter["health"] == 89 and shooter["damage_pose"] == (s["clock"], "planted-stagger")
         assert shooter["clip"] == "idle" and shooter["duration"] == expected_cooldown
         assert "aim" not in shooter and not s["bolts"]
+        shooter = json.loads(json.dumps(shooter))
+        s["enemies"] = [shooter]
+        ally = actor(2, -.2, 1.5, 0)
+        bearing = shooter["yaw"]
+        for age in range(expected_cooldown):
+            s["clock"] += 1
+            if age == 2:
+                s["bolts"] = [dict(pos=[0., 1.2, .4], dir=[0., 0., 1.], hostile=False, life=1, damage=5)]
+                projectiles(s)
+                assert shooter["damage_pose"] == (s["clock"], "planted-stagger")
+            pursue(s, shooter, [defender, ally])
+            assert shooter["yaw"] == bearing and not s["bolts"]
+        assert shooter["clip"] == "aim" and shooter["aim"][0] < 0 < shooter["aim"][2]
+        assert "rifle_interrupted" not in shooter and shooter["health"] == 84
     print("PASS three encounter rosters and committed trooper shots, sidestep and frontal saber guard")
 
 
