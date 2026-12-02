@@ -350,7 +350,8 @@
       "walk": "blaster-run"
     },
     "0": {
-      "staff-impact-recovery": "staff-impact",
+      "staff-impact": "idle",
+      "staff-impact-recovery": "idle",
       "down": "raider-fall",
       "saber-hit": "idle",
       "walk": "run"
