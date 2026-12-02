@@ -369,6 +369,22 @@ def wall_reactions(kernel):
             if age < 6:
                 assert "rebound_pose" not in fighter
         assert (fighter["rebound_pose"], fighter["duration"]) == (expected, ticks)
+        if ticks == 3:
+            # Releasing attack lets the wrist settle on its original timeline.
+            # A worker restore must not restart that motion at the unlock tick.
+            state = dict(fresh(), clock=6, players={"1": json.loads(json.dumps(fighter))})
+            duration = RECOVERY_TICKS[opening]
+            seat = dict(slot=1, epoch=0, seq=0, inputs=[])
+            for age in range(1, duration + 1):
+                state, frame = step(state, [seat], kernel)
+                row = frame["actors"][0]
+                if age < duration:
+                    assert (row["clip"], row["serial"], row["elapsed_ms"], row["duration_ms"]) == (
+                        expected, 6, age * 50, duration * 50
+                    ), row
+                else:
+                    assert row["clip"] == "idle"
+                state = json.loads(json.dumps(state))
         neutral = json.loads(json.dumps(fighter))
         for tick in range(7, 8 + ticks):
             controls(dict(fresh(), clock=tick), neutral, dict(epoch=0, inputs=[

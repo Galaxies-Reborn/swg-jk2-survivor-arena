@@ -373,10 +373,22 @@ def start(a, clip, ticks, now, *, carry_turn=False):
     a.update(clip=clip, duration=ticks, age=0, serial=now, landed=[])
 
 
+def scrape_recovery(a):
+    pose = a.get("rebound_pose")
+    if pose in SCRAPE_RETURN:
+        return [pose, a["serial"], RECOVERY_TICKS[pose.removeprefix("recover-")]]
+    return None
+
+
 def finish(a, now):
     cut = a["clip"]
+    scrape = scrape_recovery(a) if cut == "stagger" else None
     start(a, "idle", 0, now)
-    if cut in RECOVERY_TICKS and a["style"] == 0:
+    if scrape:
+        # Controls unlock before the hand reaches its rest pose. If no new
+        # action replaces it, continue the same clip from the contact tick.
+        a["recovery_pose"] = scrape
+    elif cut in RECOVERY_TICKS and a["style"] == 0:
         a["recovery_pose"] = ["recover-" + cut, now, RECOVERY_TICKS[cut]]
 
 
@@ -2066,6 +2078,8 @@ def step(state, seats, k):
             * 50,
             duration_ms=a["duration"] * 50,
         )
+        if a["clip"] == "stagger" and (scrape := scrape_recovery(a)):
+            view["duration_ms"] = scrape[2] * 50
         lift = a.get("guard_lift_tick")
         if lift is not None:
             if a["clip"] in CUTS and lift == s["clock"]:
