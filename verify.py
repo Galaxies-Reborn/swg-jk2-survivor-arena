@@ -32,6 +32,7 @@ from engine.arena import (
     melee,
     projectiles,
     shoot,
+    start as start_action,
     pursue,
     push,
     advance_saber_recoil,
@@ -1864,6 +1865,29 @@ def rules(kernel):
                 saw_recovery |= jumper["y"] == 0
         assert saw_cut and saw_recovery and jumper["clip"] == "idle"
     print("PASS saber cut across touchdown resumes the original landing phase")
+    for height, velocity, interruption, expected in (
+        (.07, -1., "", 2), (.15, -1., "", 3), (.27, -1., "", None),
+        (.06, 1., "", None), (.15, -1., "stagger", None), (.15, -1., "reconnect", None),
+    ):
+        state = fresh()
+        jumper = actor(1, *nav.deployment, 0)
+        jumper.update(y=height, vy=velocity, clip="cut-right", serial=0, duration=9)
+        starts = []
+        for tick in range(1, JUMP_TICKS + 10):
+            state["clock"] = tick
+            inputs = [dict(forward=0, side=0, turn=0, look=0, pitch=0, button="jump")] if tick == 1 else []
+            epoch = int(interruption == "reconnect" and tick > 1)
+            controls(state, jumper, dict(slot=1, epoch=epoch, inputs=inputs), k)
+            if tick == 1:
+                jumper = json.loads(json.dumps(jumper))
+                if interruption == "stagger":
+                    start_action(jumper, "stagger", 7, tick)
+            if jumper.get("takeoff") == tick:
+                starts.append(tick)
+                assert jumper["y"] == 0 and jumper["clip"] == "cut-right"
+                assert jumper["lift_tick"] == tick + JUMP_PREP
+        assert starts == ([] if expected is None else [expected]), (height, velocity, interruption, starts)
+    print("PASS landing jump input survives two descending ticks and expires on a miss, stagger or reconnect")
     if nav.platforms:
         # Find a real platform in the deployment room and approach its edge
         # in small movement substeps, then move onto and off the support.

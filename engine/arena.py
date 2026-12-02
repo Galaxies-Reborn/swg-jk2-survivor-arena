@@ -18,6 +18,7 @@ STAFF_IMPACT_AGE = {"overhead": 7, "staff-sweep": 9}
 AXE_IMPACT_AGE = {"overhead": 12, "staff-sweep": 13}
 STAFF_IMPACT_SPACING = 8
 JUMP_PREP = 4
+JUMP_BUFFER_TICKS = 2  # 100 ms at the realm's 20 Hz simulation rate.
 JUMP_FLIGHT = 15
 JUMP_TICKS = 36  # Includes crouch, flight, impact and the return to stance.
 # Include the interval from the final strike key to the first return key,
@@ -344,6 +345,7 @@ def start(a, clip, ticks, now, *, carry_turn=False):
         a.pop("drop_pose", None)
         a.pop("drop_clip", None)
     if clip in ("stagger", "down"):
+        a.pop("jump_until", None)
         if not carry_turn:
             a.pop("recovery_turn_rate", None)
             if a["style"] == 0:
@@ -470,6 +472,7 @@ def shoot(s, p, k, charge):
 def controls(s, p, seat, k):
     now = s["clock"]
     if p["epoch"] != seat["epoch"]:
+        p.pop("jump_until", None)
         p.pop("guard_press", None)
         p.pop("cut_guard", None)
         p.pop("guard_lift_tick", None)
@@ -644,8 +647,12 @@ def controls(s, p, seat, k):
         p.pop("lift_tick")
         p.update(vy=4.4, y=0.001)
     # Jump is a movement action; it must not lock out a mid-air saber attack.
+    if "jump" in taps and p["y"] > 0 and p["vy"] < 0 and p["clip"] != "stagger":
+        p["jump_until"] = now + JUMP_BUFFER_TICKS
+    if now > p.get("jump_until", math.inf):
+        p.pop("jump_until")
     if (
-        "jump" in taps
+        ("jump" in taps or "jump_until" in p)
         and p["y"] == 0
         and "lift_tick" not in p
         and p["clip"] != "stagger"
@@ -659,6 +666,7 @@ def controls(s, p, seat, k):
         p.pop("drop_clip", None)
         p.pop("drop_landed", None)
         p.pop("jump_landing", None)
+        p.pop("jump_until", None)
         p.update(lift_tick=now + JUMP_PREP, takeoff=now, jump_clip=jump)
         taps = [b for b in taps if b != "jump"]
         if (not p["duration"] or p["clip"].startswith("jump")) and "attack" not in taps:
