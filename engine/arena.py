@@ -1007,6 +1007,10 @@ def blade(actor, frame_fraction):
         linked_side and stride == "return" and actor["clip"] == "cut-right"
         and not raised_return and not actor.get("short_preset")
     )
+    ewok_right_return = (
+        linked_side and stride == "return" and actor["clip"] == "cut-right"
+        and not raised_return and actor.get("short_preset") == "ewok"
+    )
     if stride:
         start_phase, end_phase, start_yaw, end_yaw = STRIDE_SWEEPS[stride][actor["clip"]]
         # Redirecting through the low diagonal brings the wrist forward
@@ -1044,6 +1048,8 @@ def blade(actor, frame_fraction):
         # is already in motion. Shift the mid-sweep timing while keeping both
         # ends of the damaging arc at their original time and position.
         phase_offset = -0.06 if stride == "opening" else 0.05
+        if ewok_right_return:
+            phase_offset = 0.02
         t += phase_offset * 4 * t * (1 - t) / (end_phase - start_phase)
     elif linked_side:
         # The player's linked lateral cut carries its outgoing guard before
@@ -1052,6 +1058,11 @@ def blade(actor, frame_fraction):
     bearing = -start_yaw - (end_yaw - start_yaw) * t
     yaw = actor["yaw"] + bearing
     pitch = actor["pitch"]
+    if ewok_right_return:
+        # The striding wrist drops at center and lifts into the outer guard.
+        # Its actor-space emitter stays about 54 cm from the root throughout.
+        outer = math.sin(bearing) ** 2
+        return compact_blade(actor, yaw, 0.56 + 0.06 * outer, 0.54, -0.08 + 0.19 * outer)
     if linked_side and not stride and (reach := SHORT_RETURN_REACH.get(actor.get("short_preset"))):
         # The compact wrists dip through center and lift at the outer guard.
         # Both directions visit the same two guards in reverse order.

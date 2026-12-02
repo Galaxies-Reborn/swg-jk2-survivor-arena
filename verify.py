@@ -953,6 +953,17 @@ def rules(kernel):
                     short = dict(fighter, age=math.floor(start) + 1, short_preset=preset)
                     _, tip = blade(short, start % 1)
                     assert math.isclose(-math.atan2(tip[0], tip[2]), start_yaw)
+                # The Ewok's moving wrist stays near waist height. The actor-space
+                # tip should pass between the two displayed camera trajectories.
+                for age, (left, right) in ((3, (.19, .71)), (4, (-.71, -.10)), (5, (-1.24, -.94))):
+                    ewok = dict(fighter, short_preset="ewok", age=age)
+                    hilt, tip = blade(ewok, 1.)
+                    assert left <= tip[0] <= right and .54 <= hilt[1] <= .62
+                    assert math.isclose(math.dist(hilt, tip), .99)
+                    ewok.update(y=.35, ground=.75)
+                    lifted_hilt, lifted_tip = blade(ewok, 1.)
+                    assert all(math.isclose(b[1] - a[1], 1.10)
+                               for a, b in ((hilt, lifted_hilt), (tip, lifted_tip)))
             else:
                 assert progress[0] < 0.001
             assert progress == sorted(progress) and progress[-1] > 0.999
