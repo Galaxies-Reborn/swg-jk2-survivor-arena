@@ -462,7 +462,8 @@ def hurt(target, amount, now, reaction="stagger"):
                 reaction = "gunner-stride-hit"
             elif target["clip"] == "stagger" and target.get("damage_pose"):
                 reaction = target["damage_pose"][1]
-        if target.get("recovery_pose", [None])[0] == "rise":
+        recovery = target.get("recovery_pose")
+        if recovery and (recovery[0] == "rise" or (reaction == "saber-hit" and recovery[0].startswith("recover-"))):
             target.pop("recovery_pose")
         target["damage_pose"] = (now, reaction)
     else:

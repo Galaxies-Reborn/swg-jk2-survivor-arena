@@ -776,9 +776,9 @@ def damage_animation(k):
             assert (legs["clip"], legs["serial"]) == ("jump", takeoff)
             if age == 0:
                 resumed = json.loads(json.dumps(state))
-                _, attack = step(resumed, [dict(seat, inputs=[dict(jump, button="attack")])], k)
-                assert attack["actors"][0]["clip"] == ("fire" if style else "overhead")
-                assert attack["lower_poses"][0]["serial"] == takeoff
+                _, attack_frame = step(resumed, [dict(seat, inputs=[dict(jump, button="attack")])], k)
+                assert attack_frame["actors"][0]["clip"] == ("fire" if style else "overhead")
+                assert attack_frame["lower_poses"][0]["serial"] == takeoff
             state, frame = step(state, [seat], k)
         assert frame["actors"][0]["clip"] == "jump"
         fighter = state["players"]["1"]
@@ -816,6 +816,36 @@ def damage_animation(k):
                 assert frame["actors"][0]["clip"] == "fire" and state["bolts"]
             else:
                 assert frame["actors"][0]["clip"] == {-1: "cut-right", 0: "overhead", 1: "cut-left"}[side]
+    # A bolt landing as the saber winds down must be visible on that frame.
+    # Keep the movement and input windows live through the torso reaction.
+    for cut in ("cut-left", "cut-right"):
+        state = fresh()
+        seat = dict(slot=1, epoch=0, inputs=[])
+        state, _ = step(state, [seat], k)
+        fighter = state["players"]["1"]
+        attack(fighter, cut, 8, state["clock"])
+        for _ in range(10):
+            state, frame = step(state, [seat], k)
+            if frame["actors"][0]["clip"] == "recover-" + cut:
+                break
+        assert frame["actors"][0]["clip"] == "recover-" + cut
+        state.update(phase="fighting", wave=1, enemies=[actor(3, 0., 12., 2)])
+        state["bolts"] = [dict(pos=[fighter["x"], 1., fighter["z"] + .6], dir=[0., 0., -1.],
+                               hostile=True, damage=9, life=4)]
+        state, frame = step(state, [seat], k)
+        hit = state["clock"]
+        for age in range(7):
+            row = frame["actors"][0]
+            assert row["health"] == 91
+            if age < 6:
+                assert (row["clip"], row["serial"], row["elapsed_ms"]) == ("saber-hit", hit, age * 50), row
+            else:
+                assert row["clip"] == "idle"
+            if age == 0:
+                redirect = dict(forward=0, side=1, turn=0, look=0, pitch=0, button="attack")
+                _, resumed = step(json.loads(json.dumps(state)), [dict(seat, inputs=[redirect])], k)
+                assert resumed["actors"][0]["clip"] == "cut-right"
+            state, frame = step(json.loads(json.dumps(state)), [seat], k)
     # A bolt can land during the recovery from a staff hit. The new flinch
     # starts on the bolt contact frame without extending the player's stun.
     state = fresh()
