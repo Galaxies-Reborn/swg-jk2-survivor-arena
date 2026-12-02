@@ -342,6 +342,7 @@ def start(a, clip, ticks, now, *, carry_turn=False):
     a.pop("steer_until", None)
     if clip == "down":
         a.pop("drop_pose", None)
+        a.pop("drop_clip", None)
     if clip in ("stagger", "down"):
         if not carry_turn:
             a.pop("recovery_turn_rate", None)
@@ -580,6 +581,15 @@ def controls(s, p, seat, k):
         span = min(remaining, JUMP_FLIGHT // 2 + 1)
         scale = remaining / span
         p["drop_pose"] = (now, round((contact - span) * scale * 50), round(JUMP_TICKS * scale * 50))
+        # Carry the departing stride through the descent and foot plant.
+        # Releasing or reversing a key in midair must not restart the legs.
+        forward_speed = p["vx"] * math.sin(p["yaw"]) + p["vz"] * math.cos(p["yaw"])
+        if forward_speed >= 2.5:
+            p["drop_clip"] = "jump-run"
+        elif forward_speed <= -2.5:
+            p["drop_clip"] = "jump-back"
+        else:
+            p["drop_clip"] = "jump"
     elif "drop_pose" in p:
         pose = p["drop_pose"]
         if len(pose) == 2:  # A checkpoint from the original tick-based clock.
@@ -626,6 +636,8 @@ def controls(s, p, seat, k):
             p.pop("jump_clip", None)
             if p["clip"].startswith("jump"):
                 finish(p, now)
+    if "drop_pose" not in p:
+        p.pop("drop_clip", None)
     if "drop_pose" not in p or p["y"] > 0:
         p.pop("drop_landed", None)
     if now >= p.get("lift_tick", math.inf):
@@ -644,6 +656,7 @@ def controls(s, p, seat, k):
         elif p["forward"] < 0:
             jump = "jump-back"
         p.pop("drop_pose", None)
+        p.pop("drop_clip", None)
         p.pop("drop_landed", None)
         p.pop("jump_landing", None)
         p.update(lift_tick=now + JUMP_PREP, takeoff=now, jump_clip=jump)
@@ -2057,7 +2070,7 @@ def step(state, seats, k):
             continue
         tick, offset, duration = p["drop_pose"]
         elapsed = min(duration - 1, (s["clock"] - tick) * 50 + offset)
-        lower = dict(slot=p["slot"], clip="jump", serial=tick, elapsed_ms=elapsed, duration_ms=duration)
+        lower = dict(slot=p["slot"], clip=p.get("drop_clip", "jump"), serial=tick, elapsed_ms=elapsed, duration_ms=duration)
         lower_poses.append(lower)
         view = next(row for row in actors if row["slot"] == p["slot"])
         if view["clip"] in ("walk", "idle") or view["clip"].startswith("jump"):

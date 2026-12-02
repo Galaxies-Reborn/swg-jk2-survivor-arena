@@ -1912,6 +1912,25 @@ def rules(kernel):
         assert legs["clip"] == "jump" and legs["elapsed_ms"] >= JUMP_PREP * 50
         assert snapshot["actors"][0]["elapsed_ms"] == legs["elapsed_ms"]
         assert "takeoff" not in fighter
+        # The same world-space departure can be a forward run, backpedal
+        # or sidestep. Preserve its landing even if heading changes in air.
+        for yaw, expected in ((math.pi/2, "jump-run"), (-math.pi/2, "jump-back"), (0., "jump")):
+            state = fresh()
+            state.update(clock=100, wait=200)
+            state["players"]["1"] = dict(last_supported, vx=5.8, vz=0., yaw=yaw,
+                                          forward=0, side=0, last_input=100)
+            for i in range(24):
+                state, frame = step(state, [dict(slot=1, epoch=0, inputs=[])], k)
+                lower, = frame["lower_poses"]
+                assert (lower["clip"], lower["serial"]) == (expected, 101)
+                if i == 0:
+                    state = json.loads(json.dumps(state))
+                    state["players"]["1"]["yaw"] = -yaw
+                if state["players"]["1"]["y"] == 0:
+                    assert i > 0 and lower["elapsed_ms"] == (JUMP_PREP + JUMP_FLIGHT) * 50
+                    break
+            else:
+                raise AssertionError("Directional ledge fall did not land")
         # Leave the support during either kind of landing, including under a cut.
         for recovery in ("jump", "drop", "cut"):
             state = fresh()
