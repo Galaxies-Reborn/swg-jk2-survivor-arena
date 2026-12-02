@@ -385,6 +385,18 @@ def wall_reactions(kernel):
                 else:
                     assert row["clip"] == "idle"
                 state = json.loads(json.dumps(state))
+                if age >= ticks + 1:
+                    # A fresh click can arrive on either side of the last
+                    # visible recovery frame, including after a worker restore.
+                    for direction in (0, -side):
+                        replay = json.loads(json.dumps(state))
+                        press = dict(forward=0, side=direction, turn=0, look=0, pitch=0, button="attack")
+                        replay, clicked = step(replay, [dict(seat, inputs=[press])], kernel)
+                        settling = age + 1 < duration
+                        expected_cut = opening if direction else RETURN_CUT[opening] if settling else "overhead"
+                        row = clicked["actors"][0]
+                        assert row["clip"] == expected_cut and row["serial"] == 7 + age, (age, direction, row)
+                        assert bool(replay["players"]["1"].get("scrape_return")) == (settling and not direction)
         neutral = json.loads(json.dumps(fighter))
         for tick in range(7, 8 + ticks):
             controls(dict(fresh(), clock=tick), neutral, dict(epoch=0, inputs=[

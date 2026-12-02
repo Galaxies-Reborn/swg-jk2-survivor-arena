@@ -796,6 +796,8 @@ def controls(s, p, seat, k):
             taps.append("attack")
         elif last_attack_axes is not None:
             cut_axes = last_attack_axes
+    impact_sector = p.get("rebound_sector")
+    scrape_follow = SCRAPE_RETURN.get(p.get("rebound_pose"))
     requested = None
     if p["style"] == 0 and ("attack" in taps or p.get("queued") == "attack"):
         forward, side = (
@@ -809,6 +811,14 @@ def controls(s, p, seat, k):
             follow_until = max(follow_until, recovery[1] + recovery[2] - 1)
         following = follow_until >= now and p.get("last_cut") in RETURN_CUT
         natural_return = RETURN_CUT[p["last_cut"]] if following else None
+        # A scrape carries its contact serial through the unlock. An ordinary
+        # recovery starts on the idle serial. Honor the contact side only while
+        # that earlier pose is still playing and the new press is neutral.
+        if (current in ("idle", "walk") and recovery and not (forward or side)
+                and recovery[1] < p["serial"] and now < recovery[1] + recovery[2]
+                and recovery[0] in SCRAPE_RETURN):
+            natural_return = scrape_follow = SCRAPE_RETURN[recovery[0]]
+            impact_sector = QUADRANTS[natural_return][0]
         if current == "stagger":
             # A wall, clash or parry leaves the wrist at a known guard.
             # Legacy parry checkpoints can carry only the presentation cue.
@@ -845,8 +855,6 @@ def controls(s, p, seat, k):
         chained = False
     if chained or (counter and p["clip"] == "guard" and "attack" in taps):
         p["duration"] = 0
-    impact_sector = p.get("rebound_sector")
-    scrape_follow = SCRAPE_RETURN.get(p.get("rebound_pose"))
     if p["duration"] and p["clip"].startswith("jump") and "jump_landing" in p:
         elapsed, duration = jump_sample(p, now)
         p["age"] = elapsed * JUMP_TICKS // duration
