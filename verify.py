@@ -1316,6 +1316,39 @@ def rules(kernel):
             assert fighter["clip"] == (mirrored if natural else "ready-" + first)
     print("PASS neutral held attack and ordered steering survive buffered combo restore")
 
+    for side in (-1, 1):
+        held = dict(tap, side=side)
+        released = dict(held, button="")
+        for early_inputs, window_inputs, ready_inputs, expect_ready, expect_cut in (
+            ([held], [released], [released], False, False),
+            ([held], [held, released], [released], False, False),
+            ([held], [], [released], True, False),
+            ([held], [], [held], True, True),
+            ([held], [], [released, held, released], True, True),
+            ([held], [released, held, released], [released], True, True),
+            ([released, held, released], [released], [released], True, True),
+        ):
+            fighter = actor(1, 0., 0., 0)
+            cut = "cut-right" if side > 0 else "cut-left"
+            attack(fighter, cut, 8, 100)
+            fighter.update(age=3, stride_swing="return", primary_down=True)
+            for tick, inputs in enumerate(
+                ([held], [held], early_inputs, window_inputs, ready_inputs, [], [], [], [], []), 101
+            ):
+                controls(dict(fresh(), clock=tick), fighter, dict(epoch=0, inputs=inputs), k)
+                if tick == 103:
+                    assert (fighter.get("queued") == "attack") == (early_inputs != [held])
+                    fighter = json.loads(json.dumps(fighter))
+                if tick == 104:
+                    assert fighter["clip"] == ("ready-" + cut if expect_ready else cut)
+                    fighter = json.loads(json.dumps(fighter))
+                if tick > 104 and fighter["clip"] == cut and fighter["serial"] != 100:
+                    assert expect_cut
+                    break
+            else:
+                assert not expect_cut and fighter["clip"] in ("walk", "idle")
+    print("PASS releasing a held return stops the chain; a held or freshly clicked link survives restore")
+
     for clip in ("guard", "stagger"):
         for side in (-1, 1):
             for reverse_tick in (8, 9, 10, 11):

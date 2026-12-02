@@ -110,6 +110,7 @@ def prepared_attack(p, clip, now):
 
 
 def prepare_cut(p, origin, clip, now, steer_until=None):
+    held_preparation = p.get("held_preparation", False)
     distance = abs(sector_delta(origin, QUADRANTS[clip][0]))
     if distance:
         # A blade already preparing a cut can correct by one sector in a
@@ -119,6 +120,8 @@ def prepare_cut(p, origin, clip, now, steer_until=None):
         stride = p.get("stride_swing")
         redirected = (p["clip"], clip) in (("ready-down-left", "cut-right"), ("ready-down-right", "cut-left"))
         start(p, "ready-" + clip, ticks, now)
+        if held_preparation:
+            p["held_preparation"] = True
         if redirected:
             p["low_redirect"] = True
         # A diagonal preparation can still be steered back to a lateral cut.
@@ -321,6 +324,7 @@ def actor(slot, x, z, style):
 
 
 def start(a, clip, ticks, now, *, carry_turn=False):
+    a.pop("held_preparation", None)
     a.pop("rifle_interrupted", None)
     a.pop("aim_entry_yaw", None)
     a.pop("riposte_step", None)
@@ -472,6 +476,7 @@ def shoot(s, p, k, charge):
 def controls(s, p, seat, k):
     now = s["clock"]
     if p["epoch"] != seat["epoch"]:
+        p.pop("primary_down", None)
         p.pop("jump_until", None)
         p.pop("guard_press", None)
         p.pop("cut_guard", None)
@@ -501,9 +506,14 @@ def controls(s, p, seat, k):
     last_attack_axes = None
     release_axes = None
     follow_axes = None
+    new_primary_press = False
     switching = p.get("queued") == "switch"
     yaw_input = pitch_input = 0
     for i in seat["inputs"]:
+        primary_down = i["button"] == "attack"
+        if primary_down and not p.get("primary_down"):
+            new_primary_press = True
+        p["primary_down"] = primary_down
         axes = (i["forward"], i["side"])
         if cut_axes is not None and i["button"] != "attack":
             opening_press_ended = True
@@ -546,6 +556,7 @@ def controls(s, p, seat, k):
     p["yaw"] = math.remainder(p["yaw"] - math.radians(yaw_delta), math.tau)
     p["pitch"] = max(-1.28, min(1.28, p["pitch"] - math.radians(pitch_delta)))
     if now - p["last_input"] > 5:
+        p.pop("primary_down", None)
         p.update(forward=0, side=0, turn=0)
     if p["side"]:
         p.update(strafe_axes=(p["forward"], p["side"]), strafe_tick=now)
@@ -681,9 +692,16 @@ def controls(s, p, seat, k):
         p.pop("queued")
         p["cut_guard"] = True
     if current.startswith("ready-") and current[6:] in CUTS:
+        if new_primary_press:
+            p.pop("held_preparation", None)
         if ("guard" in taps and p["energy"] >= 8) or "switch" in taps:
             taps = [button for button in taps if button in ("guard", "switch")]
             start(p, "idle", 0, now)
+        elif p.get("held_preparation") and not p.get("primary_down"):
+            # The wrist has started preparing an automatic repeat. The
+            # damaging cut is still unpublished, so release can stop it.
+            finish(p, now)
+            taps = [button for button in taps if button != "attack"]
         else:
             dest = current[6:]
             redirect = (
@@ -710,6 +728,16 @@ def controls(s, p, seat, k):
                 prepared_attack(p, dest, now)
             taps.clear()
         current = p["clip"]
+    can_follow = current in CUTS and p["age"] >= math.ceil(p["duration"] * 0.72)
+    automatic_link = False
+    if current in CUTS and p.get("stride_swing") == "return" and not new_primary_press:
+        # Reserve an early follow-up for a fresh click. A repeated held
+        # sample can link on the release window only while primary is down.
+        taps = [button for button in taps if button != "attack"]
+        if p.get("primary_down") and can_follow and not taps:
+            automatic_link = p.get("queued") is None
+            taps.append("attack")
+            follow_axes = (p["forward"], p["side"])
     # A prepared diagonal is already published when the last steering tick
     # passes. Buffer a reverse-strike press for the next legal link even if
     # primary comes up before the usual attack buffer opens.
@@ -775,7 +803,6 @@ def controls(s, p, seat, k):
             if natural_return and not (forward or side)
             else directional_cut(k, p, s["enemies"], forward, side)
         )
-    can_follow = current in CUTS and p["age"] >= math.ceil(p["duration"] * 0.72)
     if (can_follow and p["style"] == 0 and p["energy"] >= 8
             and ("guard" in taps or p.get("cut_guard"))
             and "switch" not in taps and p.get("queued") != "switch"):
@@ -791,6 +818,8 @@ def controls(s, p, seat, k):
     )
     if chained and QUADRANTS[current][1] != QUADRANTS[requested][0]:
         prepare_cut(p, QUADRANTS[current][1], requested, now)
+        if automatic_link and p["clip"].startswith("ready-"):
+            p["held_preparation"] = True
         p.pop("queued", None)
         p.pop("queued_cut_axes", None)
         taps.clear()
