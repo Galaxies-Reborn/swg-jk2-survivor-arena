@@ -17,7 +17,7 @@
       "view_sleeve_fit": {"setback_m": 0.12, "radius_scale": 0.40},
       "label": "Jedi (male)",
       "clips": {
-        "sidestep-left": "appearance/animation/all_b_cbt_pistol_run_ready_left.ans",
+        "sidestep-left": "appearance/animation/all_b_cbt_rifle_run_ready_back_left.ans",
         "sidestep-right": "appearance/animation/all_b_loc_walking_side_step_right.ans"
       },
       "appearance": "appearance/hum_m.sat",
@@ -27,7 +27,7 @@
       "view_sleeve_fit": {"setback_m": 0.12, "radius_scale": 0.40},
       "label": "Jedi (female)",
       "clips": {
-        "sidestep-left": "appearance/animation/all_b_cbt_pistol_run_ready_left.ans",
+        "sidestep-left": "appearance/animation/all_b_cbt_rifle_run_ready_back_left.ans",
         "sidestep-right": "appearance/animation/all_b_loc_walking_side_step_right.ans"
       },
       "appearance": "appearance/hum_f.sat",
