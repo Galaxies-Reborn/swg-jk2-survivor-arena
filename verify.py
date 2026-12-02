@@ -1390,6 +1390,27 @@ def rules(kernel):
                 assert not expect_cut and fighter["clip"] in ("walk", "idle")
     print("PASS releasing a held return stops the chain; a held or freshly clicked link survives restore")
 
+    # A second click near the start of a moving return belongs to the next
+    # swing. Preserve it through key-up without shortening the active cut.
+    for side in (-1, 1):
+        clip = "cut-right" if side > 0 else "cut-left"
+        for press_age in (1, 2):
+            fighter = actor(1, 0., 0., 0)
+            attack(fighter, clip, 8, 100)
+            fighter.update(age=1, stride_swing="return", primary_down=True)
+            for age in range(1, 7):
+                commands = []
+                if age == press_age:
+                    commands = [dict(tap, button="", side=side), dict(tap, side=-side),
+                                dict(tap, button="", side=-side)]
+                controls(dict(fresh(), clock=100 + age), fighter, dict(epoch=0, inputs=commands), k)
+                if age == press_age:
+                    fighter = json.loads(json.dumps(fighter))
+                if age < 6:
+                    assert fighter["clip"] == clip and fighter["serial"] == 100
+            assert fighter["clip"] == RETURN_CUT[clip] and fighter["serial"] == 106, fighter["clip"]
+    print("PASS early re-press during a moving return commits a mirrored cut at the link window")
+
     for clip in ("guard", "stagger"):
         for side in (-1, 1):
             for reverse_tick in (8, 9, 10, 11):

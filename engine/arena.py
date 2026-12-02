@@ -747,9 +747,10 @@ def controls(s, p, seat, k):
         (current in ("up-left", "down-left") and last_attack_axes == (0, 1))
         or (current in ("up-right", "down-right") and last_attack_axes == (0, -1))
     )
+    fresh_return_press = p.get("stride_swing") == "return" and new_primary_press
     if (
         current in CUTS
-        and (early_reverse or p["age"] >= math.ceil(p["duration"] * 0.35))
+        and (early_reverse or fresh_return_press or p["age"] >= math.ceil(p["duration"] * 0.35))
         and "attack" in taps
         and p.get("queued") in (None, "attack")
     ):
