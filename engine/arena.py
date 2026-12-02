@@ -1018,7 +1018,14 @@ def blade(actor, frame_fraction):
         # The player's linked lateral cut carries its outgoing guard before
         # accelerating across the body. Keep both active-window boundaries.
         t *= 0.15 + 0.85 * t
-    yaw = actor["yaw"] - start_yaw - (end_yaw - start_yaw) * t
+    bearing = -start_yaw - (end_yaw - start_yaw) * t
+    if (linked_side and stride == "return" and actor["clip"] == "cut-right"
+            and not raised_return and not actor.get("short_preset") and bearing > 0.):
+        # The returning humanoid wrist stays in front of the shoulder. The
+        # displayed tip starts about 1.08 m to the side in both camera views.
+        # Ease the correction out at center without changing blade length.
+        bearing -= 0.38 * (bearing / start_yaw) ** 2
+    yaw = actor["yaw"] + bearing
     pitch = actor["pitch"]
     if linked_side and not stride and (reach := SHORT_RETURN_REACH.get(actor.get("short_preset"))):
         # The compact wrists dip through center and lift at the outer guard.

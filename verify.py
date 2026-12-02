@@ -937,12 +937,38 @@ def rules(kernel):
                 _, tip = blade(fighter, position % 1)
                 yaw = -math.atan2(tip[0], tip[2])
                 progress.append((yaw - start_yaw) / (end_yaw - start_yaw))
-            assert progress == sorted(progress) and progress[0] < 0.001 and progress[-1] > 0.999
+            if stage == "return" and clip == "cut-right":
+                # Both humanoid views carry this guard about 1.08 m to the side.
+                entry_yaw = start_yaw + progress[0] * (end_yaw - start_yaw)
+                assert 1.05 < -1.55 * math.sin(entry_yaw) < 1.10
+                start = start_phase * fighter["duration"]
+                for preset in ("jawa", "ewok"):
+                    short = dict(fighter, age=math.floor(start) + 1, short_preset=preset)
+                    _, tip = blade(short, start % 1)
+                    assert math.isclose(-math.atan2(tip[0], tip[2]), start_yaw)
+            else:
+                assert progress[0] < 0.001
+            assert progress == sorted(progress) and progress[-1] > 0.999
             if stage == "opening":
                 assert progress[2] < 0.5
             else:
                 assert progress[2] > 0.5
     print("PASS moving openers and returns reach both guards with distinct center timing")
+    # Reconstruct the first 150 ms after the held-attack reversal. The wide
+    # guard used to clear the previously struck body for one sample, then
+    # damage it again. A fresh target in front still meets the return.
+    fighter = actor(1, 2.3436, 8., 0)
+    fighter.update(clip="cut-right", duration=8, serial=126, stride_swing="return",
+                   overlap_from_cut=[3])
+    outside = actor(3, 3.7302, 9.3243, 2)
+    outside["health"] = 68
+    inside = actor(4, 2.25, 9.45, 2)
+    for age, x in enumerate((2.3239, 2.1867, 1.9576), 2):
+        path = [(xx, 8., 1, 0., 0., 0.) for xx in (fighter["x"], x)]
+        fighter.update(age=age, x=x)
+        melee(fighter, [outside, inside], 124 + age, paths={1: path})
+    assert (outside["health"], inside["health"]) == (68, 68)
+    print("PASS humanoid strafe reversal clears the previous contact and reaches a fresh target")
     pack = json.loads((ROOT / "action-pack.json").read_bytes())
     assert "gunner-stride-hit" in pack["moving_hit_clips"]
     for style in ("1", "4"):
