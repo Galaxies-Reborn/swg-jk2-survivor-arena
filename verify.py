@@ -329,11 +329,15 @@ def wall_reactions(kernel):
                      look=0, pitch=0, button="attack")]), kernel)
         assert p["clip"] == "ready-cut-right" and p["ready_origin"] == 0, p
     # The blade's bearing and its direction of travel disagree on these
-    # backhands. Both reach the panel on tick six of the returning cut.
-    for yaw, gap, expected, ticks in ((-120, .30, "wall-recoil-left", 5),
-                                      (-70, 1.40, "recover-cut-left", 3)):
+    # cuts. Each reaches the panel on tick six.
+    for opening, side, yaw, gap, expected, ticks in (
+        ("cut-left", 1, -120, .30, "wall-recoil-left", 5),
+        ("cut-left", 1, -70, 1.40, "recover-cut-left", 3),
+        ("cut-right", -1, 90, 1.30, "wall-recoil-right", 5),
+        ("cut-right", -1, 75, 1.50, "recover-cut-right", 3),
+    ):
         fighter = actor(1, 0., .45-gap, 0)
-        fighter.update(cell=1, clip="cut-left", duration=8, stride_swing="return", yaw=math.radians(yaw))
+        fighter.update(cell=1, clip=opening, duration=8, stride_swing="return", yaw=math.radians(yaw))
         for age in range(1, 7):
             fighter["age"] = age
             melee(fighter, [], age, nav)
@@ -343,20 +347,21 @@ def wall_reactions(kernel):
         state = fresh()
         for tick in range(7, 8 + ticks):
             state["clock"] = tick
-            controls(state, fighter, dict(epoch=0, inputs=[dict(forward=0, side=1, turn=0,
+            controls(state, fighter, dict(epoch=0, inputs=[dict(forward=0, side=side, turn=0,
                      look=0, pitch=0, button="attack")]), kernel)
-            if fighter["clip"] == "cut-right":
+            if fighter["clip"] == RETURN_CUT[opening]:
                 break
-        assert fighter["clip"] == "cut-right" and bool(fighter.get("scrape_return")) == (ticks == 3)
+        assert fighter["clip"] == RETURN_CUT[opening] and bool(fighter.get("scrape_return")) == (ticks == 3)
         if ticks == 3:
             pose = dict(fighter, x=0., y=0., z=0., ground=0., yaw=0., pitch=0., age=3)
-            assert blade(pose, 1.) is None
+            assert blade(pose, .5) is None
+            assert (blade(pose, 1.) is not None) == (pose["clip"] == "cut-left")
             pose["age"] = 4
             segment = blade(pose, .9)
             assert segment and math.isclose(math.dist(*segment), .99)
             for scrape, expected_side_health in ((True, 100), (False, 68)):
                 striker = dict(pose, scrape_return=scrape, landed=[])
-                outside, ahead = actor(3, 1.1, .65, 2), actor(4, -.25, 1., 2)
+                outside, ahead = actor(3, side * 1.1, .65, 2), actor(4, -side * .25, 1., 2)
                 for age in range(1, 9):
                     striker["age"] = age
                     melee(striker, [outside, ahead], age)

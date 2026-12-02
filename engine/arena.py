@@ -78,6 +78,7 @@ QUADRANTS = dict(
 )
 CONTACT_SECTORS = {"top": 0, "right": 2, "left": 6}
 PARRY_RETURN = {"blocked-right": "cut-left", "blocked-left": "cut-right", "blocked-top": "overhead"}
+SCRAPE_RETURN = {"recover-cut-left": "cut-right", "recover-cut-right": "cut-left"}
 
 
 def sector_delta(origin, target):
@@ -760,7 +761,7 @@ def controls(s, p, seat, k):
     if chained or (counter and p["clip"] == "guard" and "attack" in taps):
         p["duration"] = 0
     impact_sector = p.get("rebound_sector")
-    scrape_left = p.get("rebound_pose") == "recover-cut-left"
+    scrape_follow = SCRAPE_RETURN.get(p.get("rebound_pose"))
     if p["duration"] and p["clip"].startswith("jump") and "jump_landing" in p:
         elapsed, duration = jump_sample(p, now)
         p["age"] = elapsed * JUMP_TICKS // duration
@@ -807,7 +808,7 @@ def controls(s, p, seat, k):
                 clip = requested
                 if impact_sector is not None and not counter:
                     prepare_cut(p, impact_sector, clip, now)
-                    if scrape_left and p["clip"] == "cut-right" and p.get("short_preset") not in SHORT_RETURN_REACH:
+                    if scrape_follow == p["clip"] and p.get("short_preset") not in SHORT_RETURN_REACH:
                         p["scrape_return"] = True
                     break
                 if counter and forward > 0 and p["y"] == 0:
@@ -943,7 +944,7 @@ def blade(actor, frame_fraction):
     phase = (actor["age"] - 1 + frame_fraction) / (actor["duration"] or 9)
     linked_side = actor["slot"] in (1, 2, 31, 32) and actor["duration"] == 8 and actor["clip"] in ("cut-left", "cut-right")
     stride = actor.get("stride_swing")
-    if linked_side and not stride and actor["clip"] == "cut-left":
+    if linked_side and not stride and actor["clip"] == "cut-left" and not actor.get("scrape_return"):
         # The backhand carries across the body later in both camera views.
         # After the center crossing, ease out the delay so the outer edge
         # resolves by tick six, when a held attack can link to the next cut.
@@ -964,13 +965,17 @@ def blade(actor, frame_fraction):
     if not start_phase <= phase <= end_phase:
         return None
     t = (phase - start_phase) / (end_phase - start_phase)
-    if actor.get("scrape_return") and linked_side and actor["clip"] == "cut-right":
+    if actor.get("scrape_return") and linked_side:
         # After a shallow scrape the wrist starts near the centerline with
         # the blade raised. It never rewinds to the full outside guard.
-        if phase < 0.43:
+        backhand = actor["clip"] == "cut-left"
+        if phase < (0.34 if backhand else 0.43):
             return None
         ease = t * t * (3. - 2. * t)
-        yaw = actor["yaw"] - 0.15 - 0.90 * ease
+        # The backhand starts across the wrist and passes through center;
+        # the forehand travels outward from the same raised recovery.
+        bearing = -0.65 + 1.38 * ease if backhand else -0.15 - 0.90 * ease
+        yaw = actor["yaw"] + bearing
         reach = 0.48 + 0.20 * math.sin(math.pi * t)
         return compact_blade(actor, yaw, 1., reach, 0.68 * (1. - ease))
     # The wrist comes out of the diagonal with the tip above the hand.
