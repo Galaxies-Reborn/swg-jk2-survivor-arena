@@ -433,10 +433,10 @@ def hurt(target, amount, now, reaction="stagger"):
         return
     target["health"] = max(0, target["health"] - amount)
     if target["health"]:
-        if reaction == "stagger" and target["slot"] not in (1, 2, 31, 32) and target["style"] in (1, 4):
+        if reaction == "stagger" and target["style"] in (1, 4):
             # Retain the weapon grip for both blades and bolts. Only a
             # gunner already in stride should carry a step through the hit.
-            if target["clip"] in ("aim", "fire") or target.get("rifle_interrupted"):
+            if target["clip"] in ("idle", "aim", "fire") or target.get("rifle_interrupted"):
                 reaction = "planted-stagger"
             elif target["clip"] == "walk":
                 reaction = "gunner-stride-hit"

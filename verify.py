@@ -711,6 +711,22 @@ def simultaneous_cuts(k):
 
 
 def damage_animation(k):
+    for side in (-1, 0, 1):
+        state = fresh()
+        seat = dict(slot=2, epoch=0, inputs=[dict(forward=0, side=side, turn=0, look=0, pitch=0, button="")])
+        state, _ = step(state, [seat], k)
+        pistol = state["players"]["2"]
+        pistol["style"] = 1
+        state.update(phase="fighting", wave=1, enemies=[actor(3, 0., 9., 2)])
+        state["bolts"] = [dict(pos=[pistol["x"], 1., pistol["z"]+.6], dir=[0., 0., -1.],
+                               hostile=True, damage=9, life=4)]
+        state, frame = step(state, [seat], k)
+        row = frame["actors"][0]
+        assert (row["health"], row["clip"]) == (91, "gunner-stride-hit" if side else "planted-stagger")
+        state = json.loads(json.dumps(state))
+        seat["inputs"][0].update(side=-side, button="attack")
+        state, frame = step(state, [seat], k)
+        assert frame["actors"][0]["clip"] == "fire" and state["bolts"]
     # A bolt can land during the recovery from a staff hit. The new flinch
     # starts on the bolt contact frame without extending the player's stun.
     state = fresh()
