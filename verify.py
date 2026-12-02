@@ -774,6 +774,32 @@ def draw_strafe_release(kernel):
                     expected = ("cut-right" if wanted > 0 else "cut-left") if tick == 3 else "idle"
                     assert row["clip"] == expected, (side, click_tick, tick, resteer, row)
 
+    # A distinct second press during the first moving cut survives key-up.
+    for side in (-1, 1):
+        opening = "cut-right" if side > 0 else "cut-left"
+        for repress_age in (1, 2):
+            state = fresh()
+            seat = dict(slot=1, epoch=0, inputs=[])
+            state, _ = step(state, [seat], kernel)
+            state["players"]["1"]["style"] = 1
+            for inputs in ([packet("switch", side)], [packet("attack", side)],
+                           [packet("attack", side)], [packet("attack", side)]):
+                state, frame = step(state, [dict(seat, inputs=inputs)], kernel)
+            fighter = state["players"]["1"]
+            assert (fighter["clip"], fighter.get("stride_swing")) == (opening, "opening")
+            first_serial = fighter["serial"]
+            until_link = math.ceil(fighter["duration"] * 0.72) - fighter["age"] + 1
+            for age in range(1, until_link + 1):
+                inputs = [packet(side=-side)]
+                if age == repress_age:
+                    inputs.extend([packet("attack", -side), packet(side=-side)])
+                state, frame = step(state, [dict(seat, inputs=inputs)], kernel)
+                state = json.loads(json.dumps(state))
+                fighter = state["players"]["1"]
+                if age < until_link:
+                    assert (fighter["clip"], fighter["serial"]) == (opening, first_serial)
+            assert (fighter["clip"], fighter.get("stride_swing")) == (RETURN_CUT[opening], "return"), fighter["clip"]
+
     # Strafe memory expires at the click, even with the draw still running.
     state = fresh()
     seat = dict(slot=1, epoch=0, inputs=[])
