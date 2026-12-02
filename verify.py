@@ -1329,11 +1329,12 @@ def rules(kernel):
             assert "guard_lift_tick" not in fighter
             impact = pose["serial"]
             pack = json.loads((ROOT / "action-pack.json").read_bytes())
-            for button in ("attack", "guard"):
-                hint = pack["windups"]["0"][button]["interruptible_clips"]
+            for style, button, outcomes in ((0, "attack", CUTS), (0, "guard", {"guard"}), (1, "attack", {"fire"})):
+                hint = pack["windups"][str(style)][button]["interruptible_clips"]
                 assert "staff-impact" not in hint and "staff-impact-recovery" in hint
                 for press_age in (1, 5):
                     replay = json.loads(json.dumps(state))
+                    replay["players"]["1"]["style"] = style
                     for age in range(1, max(4, press_age) + 1):
                         inputs = [dict(tap, button=button)] if age == press_age else []
                         replay, sample = step(replay, [dict(seat, inputs=inputs)], k)
@@ -1344,7 +1345,7 @@ def rules(kernel):
                                 clip, impact, age * 50, 300
                             )
                         else:
-                            assert row["clip"] in (CUTS if button == "attack" else {"guard"}), row
+                            assert row["clip"] in outcomes, row
                             assert row["serial"] == impact + age
         else:
             assert (pose["clip"], pose["elapsed_ms"]) == ("guard-from-cut", 0)
