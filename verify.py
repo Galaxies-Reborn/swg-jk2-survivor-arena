@@ -764,7 +764,7 @@ def damage_animation(k):
         row = frame["actors"][0]
         assert p["clip"] == "idle" and p["health"] == 85
         if age < 6:
-            assert (row["clip"], row["elapsed_ms"], row["duration_ms"]) == ("staff-impact", age * 50, 300)
+            assert (row["clip"], row["elapsed_ms"], row["duration_ms"]) == ("staff-impact-recovery", age * 50, 300)
         else:
             assert row["clip"] == "idle"
     hurt(p, 85, state["clock"])
@@ -800,7 +800,7 @@ def damage_animation(k):
                                            pitch=0, button="attack" if event == "attack" else "")]
             state, frame = step(state, seats, k)
             row = frame["actors"][0]
-            assert row["clip"] == {"strafe": "walk", "attack": "overhead", "damage": "staff-impact"}[event], (event, row)
+            assert row["clip"] == {"strafe": "walk", "attack": "overhead", "damage": "staff-impact-recovery"}[event], (event, row)
             assert "recovery_pose" not in state["players"]["1"]
     print("PASS restored fighters can move, swing or take a fresh hit on the first tick of each rig's get-up")
 
@@ -1327,6 +1327,25 @@ def rules(kernel):
         if incoming:
             assert pose["health"] == 83 and pose["clip"] == "staff-impact"
             assert "guard_lift_tick" not in fighter
+            impact = pose["serial"]
+            pack = json.loads((ROOT / "action-pack.json").read_bytes())
+            for button in ("attack", "guard"):
+                hint = pack["windups"]["0"][button]["interruptible_clips"]
+                assert "staff-impact" not in hint and "staff-impact-recovery" in hint
+                for press_age in (1, 5):
+                    replay = json.loads(json.dumps(state))
+                    for age in range(1, max(4, press_age) + 1):
+                        inputs = [dict(tap, button=button)] if age == press_age else []
+                        replay, sample = step(replay, [dict(seat, inputs=inputs)], k)
+                        row = sample["actors"][0]
+                        if age < 4 or (age == 4 and press_age == 5):
+                            clip = "staff-impact" if age < 4 else "staff-impact-recovery"
+                            assert (row["clip"], row["serial"], row["elapsed_ms"], row["duration_ms"]) == (
+                                clip, impact, age * 50, 300
+                            )
+                        else:
+                            assert row["clip"] in (CUTS if button == "attack" else {"guard"}), row
+                            assert row["serial"] == impact + age
         else:
             assert (pose["clip"], pose["elapsed_ms"]) == ("guard-from-cut", 0)
             assert fighter["clip"] == "cut-right" and fighter["energy"] == 100
