@@ -1004,7 +1004,9 @@ def faces(actor, target):
 
 
 def move_recoil(actor, dx, dz, nav):
-    if nav:
+    if nav and actor["slot"] in versus.SLOTS and actor.get("saber_recoil"):
+        nav.slide(actor, dx, dz, player_clearance=True)
+    elif nav:
         nav.slide(actor, dx, dz)
     else:
         actor["x"] += dx
@@ -1443,7 +1445,9 @@ def melee(p, enemies, now, nav=None, paths=None, look_starts=None):
             if e["health"]:
                 start(e, "stagger", 4, now, carry_turn=e["style"] in (0, 2, 3))
                 e["follow_until"] = -1
-            recoil_tick = now if e["slot"] not in (1, 2, 31, 32) else None
+            # A player landing a cut carries the defender with the moving
+            # blade, including against another player in a versus round.
+            recoil_tick = now if p["slot"] in versus.SLOTS or e["slot"] not in versus.SLOTS else None
             velocity = None
             if recoil_tick is not None:
                 # Track the same point along the untrimmed blade across two
@@ -2078,6 +2082,10 @@ def step(state, seats, k):
                     ticks = {"ewok": 84, "jawa": 27}.get(p.get("short_preset"), 55)
                     p["recovery_pose"] = ["rise", s["clock"], ticks]
                 p["health"] = min(100, p["health"] + 35)
+    if mode:
+        for fighter in active:
+            if fighter.get("saber_recoil"):
+                advance_saber_recoil(fighter, s["clock"], k.navigation)
     enemies = [e for e in s["enemies"] if e["health"]]
     upcoming = s["phase"] == "intermission"
     wave = s["wave"] + int(upcoming)

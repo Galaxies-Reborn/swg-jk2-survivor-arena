@@ -341,6 +341,14 @@ def wall_reactions(kernel):
         path.write_text(json.dumps(dict(floors=tris(floor), walls=tris(panel), portals=[],
                                         entrances=[[1, doorway], [1, doorway]])))
         nav = Navigation(path)
+    # A struck player can slide along the panel, but the impulse must
+    # preserve the same camera clearance as player movement on every tick.
+    defender = actor(2, 0., .12, 0)
+    defender.update(cell=1, ground=0.)
+    push(defender, actor(1, -1., -.88, 0), .18, nav, saber_hit_tick=5)
+    for tick in (6, 7):
+        advance_saber_recoil(defender, tick, nav)
+    assert math.isclose(defender["z"], .12) and math.isclose(defender["x"], .18 / math.sqrt(2.))
     for yaw, expected, ticks in ((0., "wall-recoil-top", 5), (math.acos(.35), "recover-overhead", 3)):
         p = actor(1, 0, 0, 0)
         p.update(clip="overhead", age=4, duration=10, cell=1, yaw=yaw)
@@ -3738,6 +3746,34 @@ def versus_matches(endpoint, wasm, kernel):
                     assert expected in next(r["caption"] for r in rows if r["mine"])
             assert checkpoint()["phase"] == "dueling"
             if mode == "1v1":
+                # Bring the duelists within saber reach, then run ordinary
+                # peer input and the authoritative worker from this checkpoint.
+                job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+                state = json.loads(job["state"])
+                state["players"]["2"]["z"] = state["players"]["1"]["z"] + 1.15
+                state, scene = step(state, job["seats"], k)
+                time.sleep(.052)
+                worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(scene)])
+                origin = state["players"]["2"]
+                advance("attack")
+                for _ in range(18):
+                    if checkpoint()["players"]["2"]["health"] < 100:
+                        break
+                    advance()
+                for expected in (.036, .1224, .18):
+                    for client in seats:
+                        row = next(r for r in client.rows("action_scene") if r["slot"] == 2)
+                        assert row["health"] == 68, row
+                        if expected == .036:
+                            contact = next(r for r in client.rows("action_contact_scene") if r["slot"] == 2)
+                            assert contact["saber_source"] == 1
+                        assert math.isclose(math.hypot(row["x"] - origin["x"], row["z"] - origin["z"]),
+                                            expected, abs_tol=1e-5), row
+                    advance()
+                for _ in range(24):
+                    if checkpoint()["players"]["1"]["clip"] in ("idle", "walk"):
+                        break
+                    advance()
                 advance("switch")
                 for n in range(160):
                     advance("attack" if n % 2 == 0 else "")
