@@ -139,3 +139,5 @@ The optional `motion/character-return-phase-ms.json` overrides the linked-cut ti
 The optional motion/preparation-turn-rad-s.json file sets the preferred peak first-person turn speed for a named lateral preparation, in radians per second. A wider redirect gets more time to turn the wrist, up to 200 ms. The next authorized strike can take over immediately.
 
 The optional `fx/beam-light-range-m.json` sets the range in metres for each blade light. The arena uses a 1.0 m range and a 1.5 intensity scale to light nearby fighters and the floor while preserving robe colors farther from the blade. The optional `fx/beam-core-light-fraction.json` blends white core light into the colored spill in linear RGB. The arena uses 0.08. Omitting the file gives the spill the blade tint alone.
+
+The optional `fx/saber-hit-light-ms.json` sets the duration of the light on a fighter struck by a saber. The arena uses 95 ms. The flash starts at the age of the displayed blade contact, so a late hit reaches the screen with the light already cooling. Packs can specify 1–1000 ms. The client default is 180 ms.
