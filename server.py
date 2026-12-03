@@ -139,7 +139,18 @@ def provision(url, wasm, directory, level="cantina"):
         (pending / "module.sha256").write_text(
             hashlib.sha256(data).hexdigest(), encoding="ascii"
         )
-        pending.rename(directory)
+        # Windows can briefly hold a newly written profile open. Retry only
+        # the directory rename after publication and admission have succeeded.
+        deadline = time.monotonic() + 2.0
+        while True:
+            try:
+                pending.rename(directory)
+                break
+            except PermissionError as error:
+                if (getattr(error, "winerror", None) not in (5, 32)
+                        or directory.exists() or time.monotonic() >= deadline):
+                    raise
+                time.sleep(0.05)
     except Exception as e:
         raise RuntimeError(
             f"Provisioning {db} stopped. Recovery credentials are in {pending}"
