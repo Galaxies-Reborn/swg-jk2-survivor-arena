@@ -1,0 +1,5 @@
+{
+  "jawa": { "cut-left": 0.72, "cut-right": 0.72 },
+  "jedi-male": { "cut-left": 0.72, "cut-right": 0.72 },
+  "stormtrooper": { "cut-right": 0.72 }
+}
