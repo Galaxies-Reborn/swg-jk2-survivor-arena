@@ -2502,6 +2502,27 @@ def rules(kernel):
     s = fresh()
     spawn_wave(s)
     p = actor(1, 0, 0, 0)
+    # The overhead-to-forehand transition carries the extended wrist through
+    # both checkpoint boundaries. Redirects and interruptions clear the carry.
+    from engine.arena import QUADRANTS, prepare_cut, prepared_attack
+    pose = actor(32, 0., 0., 0)
+    attack(pose, "overhead", 10, 1)
+    prepare_cut(pose, QUADRANTS["overhead"][1], "cut-right", 9)
+    assert pose["clip"] == "ready-cut-right"
+    ready = json.loads(json.dumps(pose))
+    prepared_attack(pose, "cut-right", 11)
+    pose = json.loads(json.dumps(pose))
+    pose["age"] = 2
+    grip, tip = blade(pose, 1.)
+    assert 0.02 < grip[0] < 0.12 and grip[2] > 0.55 and tip[0] > grip[0] + 0.7
+    pose["age"] = 6
+    grip, tip = blade(pose, 0.)
+    assert grip[0] < -0.25 and grip[2] > 0.4 and tip[0] < grip[0]
+    assert abs(math.dist(grip, tip) - 0.99) < 1e-6
+    prepared_attack(ready, "down-left", 11)
+    assert "overhead_forehand" not in ready
+    start_action(pose, "stagger", 4, 15)
+    assert "overhead_forehand" not in pose
     # An equipped overhead rolls from a raised wrist to a low forward guard.
     # Exercise the fourth seat as well as the ordinary player slot.
     for slot in (1, 32):

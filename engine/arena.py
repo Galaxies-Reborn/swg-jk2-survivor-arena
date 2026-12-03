@@ -106,7 +106,10 @@ def prepared_attack(p, clip, now):
             # Rewinding to the same side guard starts a new moving sweep.
             stride = "opening"
     redirected = p.get("low_redirect", p.get("diagonal_right_return", False))
+    from_overhead = p.get("overhead_forehand", False)
     attack(p, clip, 8, now, lead=1)
+    if from_overhead and clip == "cut-right":
+        p["overhead_forehand"] = True
     if redirected and stride == "return":
         p["low_redirect"] = True
     if stride:
@@ -123,7 +126,10 @@ def prepare_cut(p, origin, clip, now, steer_until=None):
         ticks = math.ceil(distance / 2) + (0 if short_redirect else 1)
         stride = p.get("stride_swing")
         redirected = (p["clip"], clip) in (("ready-down-left", "cut-right"), ("ready-down-right", "cut-left"))
+        from_overhead = p["clip"] == "overhead" and clip == "cut-right" and not p.get("short_preset")
         start(p, "ready-" + clip, ticks, now)
+        if from_overhead:
+            p["overhead_forehand"] = True
         if held_preparation:
             p["held_preparation"] = True
         if redirected:
@@ -339,6 +345,7 @@ def start(a, clip, ticks, now, *, carry_turn=False):
     a.pop("aim_entry_yaw", None)
     a.pop("riposte_step", None)
     a.pop("stride_swing", None)
+    a.pop("overhead_forehand", None)
     a.pop("scrape_return", None)
     a.pop("wall_return", None)
     a.pop("wall_forehand", None)  # Earlier worker checkpoints.
@@ -1117,6 +1124,15 @@ def blade(actor, frame_fraction):
     if not start_phase <= phase <= end_phase:
         return None
     t = (phase - start_phase) / (end_phase - start_phase)
+    if linked_side and actor.get("overhead_forehand") and not (wall_return or actor.get("scrape_return")):
+        # From the low overhead recovery the wrist is already forward of
+        # the chest. The edge starts further outside and overtakes the hand.
+        carry = max(0., min(1., (phase - 0.32) / 0.54))
+        carry *= carry * (3. - 2. * carry)
+        wrist = actor["yaw"] + 0.12 - 1.21 * carry
+        edge = actor["yaw"] + 0.99 - 2.24 * carry
+        return compact_blade(actor, wrist, 1.03 - 0.09 * carry, 0.59 + 0.035 * carry,
+                             0.20 - 0.14 * carry, edge_yaw=edge)
     if wall_return:
         # The wrist leaves a square wall hit in front of the shoulder.
         # Rotate the blade about that moving grip through the return.
