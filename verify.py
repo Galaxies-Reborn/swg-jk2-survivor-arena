@@ -1127,7 +1127,48 @@ def versus_combat(kernel):
     print("PASS team saber damage and hostile bolt reflection")
 
 
+def verify_worker_retry_clock():
+    from io import BytesIO
+    from unittest.mock import Mock, patch
+    import server
+
+    clock = Mock()
+    now = 0.
+    accepted = []
+    rejected = []
+
+    def advance(seconds):
+        nonlocal now
+        now += seconds
+
+    def frame(client, kernel):
+        if len(accepted) == 12:
+            raise StopIteration
+        advance(0.028 if len(accepted) == 3 else 0.008)
+        if accepted and now - accepted[-1] < 0.040:
+            rejected.append(now)
+            raise HTTPError("", 530, "", {}, BytesIO(b"stale or early frame"))
+        accepted.append(now)
+        return True
+
+    clock.monotonic.side_effect = lambda: now
+    clock.sleep.side_effect = advance
+    profile = Mock()
+    profile.read_bytes.return_value = b"{}"
+    with (patch.object(server, "time", clock), patch.object(server, "tick", frame),
+          patch.object(server, "Client"), patch.object(server, "Kernel"),
+          patch("engine.navigation.Navigation")):
+        try:
+            server.serve(profile, None, None)
+        except StopIteration:
+            pass
+    assert len(accepted) == 12 and len(rejected) == 1
+    assert all(math.isclose(b - a, 0.050) for a, b in zip(accepted[4:], accepted[5:]))
+    print("PASS worker resumes 20 Hz after a rejected frame")
+
+
 def rules(kernel):
+    verify_worker_retry_clock()
     versus_combat(Kernel(kernel))
     crossfire()
     staff_counters()

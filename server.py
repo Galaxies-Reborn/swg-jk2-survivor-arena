@@ -195,6 +195,9 @@ def serve(profile, library, navigation):
                 # Keep the rejected inputs pending. Read the new revision and
                 # retry promptly instead of dropping a whole simulation tick.
                 time.sleep(0.005)
+                # Time the next interval from the retry. An old deadline can
+                # otherwise submit early on every tick after one late commit.
+                deadline = time.monotonic()
                 continue
             if isinstance(e, HTTPError) and (
                 e.code < 500 or "simulation identity required" in detail
