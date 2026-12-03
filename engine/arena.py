@@ -771,6 +771,12 @@ def controls(s, p, seat, k):
                 # stays fixed so fresh input cannot prolong recovery forever.
                 origin = p["ready_origin"]
                 fraction = p["age"] / p["duration"]
+                if p.get("held_preparation") and dest == p.get("last_cut") and dest in ("cut-left", "cut-right"):
+                    # The repeated lateral cut starts by winding the wrist
+                    # back from its finishing guard. Ease that rotation at
+                    # both ends when sampling a mid-windup direction change.
+                    t = fraction
+                    fraction = t ** 3 * (10 - 15 * t + 6 * t ** 2)
                 sector = (
                     origin + sector_delta(origin, QUADRANTS[dest][0]) * fraction
                 ) % 8

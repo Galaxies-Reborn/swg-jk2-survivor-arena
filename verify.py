@@ -1980,6 +1980,16 @@ def rules(kernel):
             if late["clip"].startswith("ready-"):
                 break
         assert late["clip"] == "ready-" + following and blade(late, 0.5) is None
+        # Reverse as soon as the automatic same-side windup appears. The
+        # wrist is still within one sector of the opposite cut's start.
+        early = json.loads(json.dumps(late))
+        change = dict(epoch=0, inputs=[dict(tap, side=side)])
+        controls(dict(late_state, clock=late_state["clock"] + 1), early, change, k)
+        assert early["clip"] == "ready-" + opening and early["duration"] == 1
+        assert blade(early, 0.5) is None
+        early = json.loads(json.dumps(early))
+        controls(dict(late_state, clock=late_state["clock"] + 2), early, change, k)
+        assert early["clip"] == opening and early.get("stride_swing") == "return"
         # A failed block during a hand change should leave the same cut
         # timeline as movement alone. An affordable block still takes over.
         for energy in (0, 7, 8):
