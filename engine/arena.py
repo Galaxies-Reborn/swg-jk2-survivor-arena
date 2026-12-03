@@ -1237,6 +1237,17 @@ def blade(actor, frame_fraction):
         reach = 0.48 + 0.20 * math.sin(math.pi * t)
         return compact_blade(actor, yaw, 1., reach, 0.68 * (1. - ease))
     if (linked_side and stride == "return" and actor["clip"] == "cut-left"
+            and actor.get("short_preset") == "jawa" and not actor.get("low_redirect")):
+        # Across the strafe reversal the short wrist stays low and forward.
+        # The edge overtakes the wrist as the arm opens into the outside guard.
+        turn = t * (0.80 + 0.20 * t)
+        middle = 4. * turn * (1. - turn)
+        wrist = actor["yaw"] - 1.22 + 1.69 * turn
+        edge = actor["yaw"] - 1.30 + 2.16 * turn
+        return compact_blade(actor, wrist, 0.65 - 0.059 * middle - 0.024 * turn,
+                             0.435 + 0.020 * middle - 0.015 * turn,
+                             0.055 - 0.14 * middle + 0.065 * turn, edge_yaw=edge)
+    if (linked_side and stride == "return" and actor["clip"] == "cut-left"
             and not actor.get("short_preset") and not actor.get("low_redirect")):
         # The striding backhand opens at shoulder height. The tip turns
         # faster than the wrist, and dips just below it through center.

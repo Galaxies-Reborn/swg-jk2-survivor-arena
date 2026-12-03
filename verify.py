@@ -1611,6 +1611,15 @@ def rules(kernel):
     assert math.isclose(math.dist(hilt, tip), .99)
     assert blade(dict(opener, age=3), .7) is None
     assert blade(dict(opener, age=9), .1) is None
+    backhand = dict(opener, stride_swing="return", clip="cut-left", duration=8, age=5, ground=1.5)
+    grip, end = blade(backhand, .96)
+    # At 62% the edge has overtaken the compact wrist. The crossing
+    # stays at the Jawa's waist even when the fight is on a raised floor.
+    assert grip[0] < 0. < end[0]
+    assert all(.48 < point[1] - backhand["ground"] < .67 for point in (grip, end))
+    assert math.isclose(math.dist(grip, end), .99)
+    assert blade(dict(backhand, age=3), .2) is None
+    assert blade(dict(backhand, age=7), .1) is None
     neutral_attack = dict(release, button="attack")
     hint = pack["windups"]["0"]["attack"]["recovery"]
     assert hint["neutral"] == {"recover-" + clip: RETURN_CUT[clip] for clip in RECOVERY_TICKS}
