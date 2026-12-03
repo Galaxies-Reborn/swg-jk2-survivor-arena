@@ -1,5 +1,5 @@
 {
   "jedi-male": { "cut-left": 0.3 },
-  "ewok": { "cut-right": 1.0 },
+  "ewok": { "cut-right": 0.65 },
   "jawa": { "cut-right": 1.0 }
 }
