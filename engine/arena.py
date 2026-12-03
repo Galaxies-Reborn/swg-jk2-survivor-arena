@@ -345,6 +345,7 @@ def start(a, clip, ticks, now, *, carry_turn=False):
     a.pop("aim_entry_yaw", None)
     a.pop("riposte_step", None)
     a.pop("stride_swing", None)
+    a.pop("backhand_forehand", None)
     a.pop("overhead_forehand", None)
     a.pop("scrape_return", None)
     a.pop("wall_return", None)
@@ -508,7 +509,8 @@ def shoot(s, p, k, charge):
 
 def controls(s, p, seat, k):
     now = s["clock"]
-    if p["epoch"] != seat["epoch"]:
+    round_over = s.get("phase") == "finished"
+    if p["epoch"] != seat["epoch"] or round_over:
         p.pop("primary_down", None)
         p.pop("jump_until", None)
         p.pop("guard_press", None)
@@ -524,6 +526,8 @@ def controls(s, p, seat, k):
         p.update(
             epoch=seat["epoch"], forward=0, side=0, turn=0, charge=0, last_input=-20
         )
+    if round_over and p["clip"].startswith("ready-"):
+        finish(p, now)
     if not p["health"]:
         coast_fallen(p, k)
         p.update(forward=0, side=0, turn=0, charge=0)
@@ -542,7 +546,9 @@ def controls(s, p, seat, k):
     new_primary_press = False
     switching = p.get("queued") == "switch"
     yaw_input = pitch_input = 0
-    for i in seat["inputs"]:
+    # Let committed strikes recover and airborne players land behind the
+    # results screen. The restart command is handled before this update.
+    for i in (() if round_over else seat["inputs"]):
         primary_down = i["button"] == "attack"
         if primary_down and not p.get("primary_down"):
             new_primary_press = True
@@ -970,6 +976,8 @@ def controls(s, p, seat, k):
                     p["stride_swing"] = "opening"
                 elif reversing:
                     p["stride_swing"] = "return"
+                elif chained and current == "cut-left" and clip == "cut-right" and not p.get("short_preset"):
+                    p["backhand_forehand"] = True
                 if previous_hits:
                     p["overlap_from_cut"] = previous_hits
             if p["duration"]:
@@ -993,7 +1001,7 @@ def controls(s, p, seat, k):
     if p["clip"] == "guard" and guard_attack is not None:
         p["guard_press"] = [now, *guard_attack]
     p["age"] += 1
-    if now % 4 == 0:
+    if not round_over and now % 4 == 0:
         p["energy"] = min(100, p["energy"] + 1)
     # This interval still resolves the final sweep. Once it is published,
     # the arm can start lifting into the queued block for the next interval.
@@ -1147,6 +1155,16 @@ def blade(actor, frame_fraction):
         edge = actor["yaw"] + 0.99 - 2.24 * carry
         return compact_blade(actor, wrist, 1.03 - 0.09 * carry, 0.59 + 0.035 * carry,
                              0.20 - 0.14 * carry, edge_yaw=edge)
+    if linked_side and actor.get("backhand_forehand"):
+        # Reverse from the backhand's outside grip. The tip crosses the
+        # aim line as the wrist dips and draws back toward the left guard.
+        turn = max(0., min(1., (phase - 0.27) / 0.54))
+        turn *= turn * (3. - 2. * turn)
+        center = 4. * turn * (1. - turn)
+        wrist = actor["yaw"] + 0.44 - 1.62 * turn
+        edge = actor["yaw"] + 0.87 - 2.22 * turn
+        return compact_blade(actor, wrist, 0.96 - 0.04 * turn - 0.03 * center,
+                             0.565 + 0.065 * turn, 0.12 - 0.20 * center, edge_yaw=edge)
     if wall_return:
         # The wrist leaves a square wall hit in front of the shoulder.
         # Rotate the blade about that moving grip through the return.
@@ -2058,7 +2076,7 @@ def step(state, seats, k):
         p["short_rig"] = seat.get("short_rig", False)
         p["short_preset"] = seat.get("short_preset")
         active.append(p)
-        if s["phase"] not in ("defeat", "waiting", "finished") or not p["health"]:
+        if s["phase"] not in ("defeat", "waiting") or not p["health"]:
             bearing = (p["yaw"], p["pitch"])
             path = controls(s, p, seat, k)
             if bearing != (p["yaw"], p["pitch"]):

@@ -1353,6 +1353,17 @@ def rules(kernel):
         assert math.isclose(trace[5], 0.42)
         assert all(e["health"] == (86 if e["z"] == 0.80 else 100) for e in state["enemies"])
     k = Kernel(kernel)
+    # An airborne teammate can be preparing another cut when the round
+    # ends. Land from the existing velocity and discard the buffered inputs.
+    teammate = actor(2, 0., 0., 0)
+    teammate.update(clip="ready-cut-right", duration=2, age=1, y=.5, vy=1., energy=80,
+                    primary_down=True, queued="switch", jump_until=8)
+    for tick in range(1, 25):
+        sample = dict(forward=1, side=1, turn=1, look=500, pitch=50, button="attack")
+        controls(dict(phase="finished", clock=tick), teammate, dict(epoch=0, inputs=[sample]), k)
+        assert teammate["clip"] == "idle" and teammate["style"] == 0 and teammate["energy"] == 80
+        assert (teammate["x"], teammate["z"], teammate["yaw"], teammate["pitch"]) == (0., 0., 0., 0.)
+    assert teammate["y"] == teammate["vy"] == 0.
     # Reverse strafe and turn against the moving blade mid-return. The first
     # target lies in the swept arc. Applying final aim to the whole interval
     # would strike the second instead.
@@ -1469,6 +1480,7 @@ def rules(kernel):
         controls(dict(clock=tick, enemies=[target]), fighter,
                  dict(epoch=0, inputs=[dict(tap, side=0)]), k)
         if tick == 7:
+            assert fighter["backhand_forehand"]
             fighter = json.loads(json.dumps(fighter))
             target["x"] = 4.
         elif tick == 8:
@@ -3851,6 +3863,38 @@ def versus_matches(endpoint, wasm, kernel):
             advance("restart")
             assert checkpoint()["phase"] == "dueling"
             assert all(p["health"] == 100 for p in checkpoint()["players"].values())
+            if mode == "1v1":
+                job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+                state = json.loads(job["state"])
+                winner, rival = state["players"]["1"], state["players"]["2"]
+                rival.update(x=winner["x"], z=winner["z"] + 1.15, health=32)
+                state, frame = step(state, job["seats"], k)
+                time.sleep(.052)
+                worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
+                for _ in range(16):
+                    advance("attack")
+                    if checkpoint()["phase"] == "finished":
+                        break
+                assert checkpoint()["winner"] == 1
+                strike = checkpoint()["players"]["1"]
+                assert strike["clip"] == "overhead" and strike["age"] < strike["duration"]
+                for age in range(strike["age"], strike["duration"] + 1):
+                    for client in seats:
+                        row = next(r for r in client.rows("action_scene") if r["slot"] == 1)
+                        assert (row["clip"], row["serial"], row["elapsed_ms"]) == ("overhead", strike["serial"], age * 50)
+                    advance("attack")
+                for elapsed in range(RECOVERY_TICKS["overhead"]):
+                    for client in seats:
+                        row = next(r for r in client.rows("action_scene") if r["slot"] == 1)
+                        assert (row["clip"], row["elapsed_ms"]) == ("recover-overhead", elapsed * 50)
+                    advance("attack")
+                for client in seats:
+                    rows = {r["slot"]: r for r in client.rows("action_scene")}
+                    assert rows[1]["clip"] == "idle" and rows[2]["health"] == 0
+                check_result("Result Red team wins")
+                advance("restart")
+                assert checkpoint()["phase"] == "dueling"
+                print("PASS both identities see the winning saber complete, recover and settle through held input", flush=True)
             for i in range(1, len(seats)):
                 seats[i].call("leave", [epochs[i]])
             time.sleep(.052)
