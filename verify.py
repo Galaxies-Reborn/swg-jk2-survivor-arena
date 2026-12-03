@@ -2551,6 +2551,20 @@ def rules(kernel):
     # The overhead-to-forehand transition carries the extended wrist through
     # both checkpoint boundaries. Redirects and interruptions clear the carry.
     from engine.arena import QUADRANTS, prepare_cut, prepared_attack
+    steered = dict(actor(2, 0., 0., 0), clip="ready-cut-left", last_cut="cut-left",
+                   stride_swing="return", side=1)
+    prepare_cut(steered, QUADRANTS["cut-left"][0], "cut-right", 9)
+    steered = json.loads(json.dumps(steered))
+    prepared_attack(steered, "cut-right", 12)
+    steered = json.loads(json.dumps(steered))
+    assert blade(dict(steered, age=2), 1.) is None
+    grip, tip = blade(dict(steered, age=3), 1.)
+    assert grip[1] > 1.4 and tip[1] > 2. and tip[0] > grip[0] + 0.6
+    grip, tip = blade(dict(steered, age=6), 1.)
+    assert grip[0] < -0.4 and tip[0] < -1.1 and tip[1] < 1.4
+    assert math.isclose(math.dist(grip, tip), 0.99)
+    start_action(steered, "stagger", 4, 19)
+    assert "high_forehand" not in steered
     pose = actor(32, 0., 0., 0)
     attack(pose, "overhead", 10, 1)
     prepare_cut(pose, QUADRANTS["overhead"][1], "cut-right", 9)

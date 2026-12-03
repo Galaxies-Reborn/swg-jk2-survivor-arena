@@ -107,11 +107,14 @@ def prepared_attack(p, clip, now):
             stride = "opening"
     redirected = p.get("low_redirect", p.get("diagonal_right_return", False))
     from_overhead = p.get("overhead_forehand", False)
+    high_forehand = p.get("high_forehand", False)
     attack(p, clip, 8, now, lead=1)
     if from_overhead and clip == "cut-right":
         p["overhead_forehand"] = True
     if redirected and stride == "return":
         p["low_redirect"] = True
+    if high_forehand and stride == "return" and clip == "cut-right":
+        p["high_forehand"] = True
     if stride:
         p["stride_swing"] = stride
 
@@ -126,6 +129,7 @@ def prepare_cut(p, origin, clip, now, steer_until=None):
         ticks = math.ceil(distance / 2) + (0 if short_redirect else 1)
         stride = p.get("stride_swing")
         redirected = (p["clip"], clip) in (("ready-down-left", "cut-right"), ("ready-down-right", "cut-left"))
+        high_forehand = p["clip"] == "ready-cut-left" and clip == "cut-right" and not p.get("short_preset")
         from_overhead = p["clip"] == "overhead" and clip == "cut-right" and not p.get("short_preset")
         start(p, "ready-" + clip, ticks, now)
         if from_overhead:
@@ -134,6 +138,8 @@ def prepare_cut(p, origin, clip, now, steer_until=None):
             p["held_preparation"] = True
         if redirected:
             p["low_redirect"] = True
+        if high_forehand:
+            p["high_forehand"] = True
         # A diagonal preparation can still be steered back to a lateral cut.
         # Keep the outgoing stride until prepared_attack resolves the choice.
         if stride:
@@ -346,6 +352,7 @@ def start(a, clip, ticks, now, *, carry_turn=False):
     a.pop("riposte_step", None)
     a.pop("stride_swing", None)
     a.pop("backhand_forehand", None)
+    a.pop("high_forehand", None)
     a.pop("overhead_forehand", None)
     a.pop("scrape_return", None)
     a.pop("wall_return", None)
@@ -1087,6 +1094,18 @@ def blade(actor, frame_fraction):
     linked_side = actor["slot"] in (1, 2, 31, 32) and actor["duration"] == 8 and actor["clip"] in ("cut-left", "cut-right")
     stride = actor.get("stride_swing")
     wall_return = linked_side and (actor.get("wall_return") or (actor["clip"] == "cut-right" and actor.get("wall_forehand")))
+    if linked_side and actor["clip"] == "cut-right" and actor.get("high_forehand"):
+        # Steering from the left preparation lifts the elbow. The wrist
+        # stays forward as the tip drops from above the defender's shoulder.
+        if not 0.36 <= phase <= 0.78:
+            return None
+        u = (phase - 0.36) / 0.42
+        turn = u * u * (3. - 2. * u)
+        wrist = actor["yaw"] + 0.12 - 1.01 * turn
+        edge = actor["yaw"] + 0.99 - 1.97 * turn
+        return compact_blade(actor, wrist, 1.43 - 0.24 * u,
+                             0.60 + 0.035 * math.sin(math.pi * u),
+                             0.09 + 0.64 * (1. - u) ** 1.2, edge_yaw=edge)
     if wall_return and actor["clip"] == "cut-left":
         # The backhand opens beside the shoulder and extends through the
         # centerline. The emitter and tip follow different bearings.
