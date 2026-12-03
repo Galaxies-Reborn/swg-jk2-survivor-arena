@@ -128,6 +128,8 @@ The optional `motion/return-grip-m.json` maps a linked cut to a grip offset in m
 
 `motion/return-phase-ms.json` lets each cut in `return_pairs` override the shared phase offset when one lateral strike links directly into another. Values are milliseconds between -80 and 80. A negative value holds the wrist longer near the outgoing guard before it crosses center. The adjustment tapers to zero at both ends of the clip. Preparations and omitted cuts use the shared timing.
 
+`motion/return-native-pose.json` sets how closely a linked first-person cut follows the equipped SWG saber's attachment on the character. Weights range from zero to one. The backhand uses 0.6 to carry the wrist across the body while keeping the tip in front of the camera. The client samples the socket from the locally retargeted character animation. Omitted cuts keep their existing view poses. The distributed file contains only the blend weight.
+
 The optional motion/preparation-turn-rad-s.json file sets the preferred peak first-person turn speed for a named lateral preparation, in radians per second. A wider redirect gets more time to turn the wrist, up to 200 ms. The next authorized strike can take over immediately.
 
 The optional `fx/beam-light-range-m.json` sets the range in metres for each blade light. The arena uses 1.7 m to keep opposing blade colors distinct on nearby surfaces. The optional `fx/beam-core-light-fraction.json` blends white core light into the colored spill in linear RGB. The arena uses 0.08. Omitting the file gives the spill the blade tint alone.

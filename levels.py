@@ -35,6 +35,7 @@ def presentation_files(level):
     yield "camera/character-pistol-grip-m.json", (ROOT / "camera/character-pistol-grip-m.json").read_bytes()
     yield "motion/character-clip-ranges.json", (ROOT / "motion/character-clip-ranges.json").read_bytes()
     yield "motion/switch-lift.json", (ROOT / "motion/switch-lift.json").read_bytes()
+    yield "motion/return-native-pose.json", (ROOT / "motion/return-native-pose.json").read_bytes()
     yield "action-pack.json", (json.dumps(manifest(level), indent=2) + "\n").encode("utf-8")
     interface = json.loads((ROOT / "ui/interface.json").read_bytes())
     if level != "cantina":
