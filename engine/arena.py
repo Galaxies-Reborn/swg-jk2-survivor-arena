@@ -1619,12 +1619,21 @@ def melee(p, enemies, now, nav=None, paths=None, look_starts=None):
                 ahead = (sample + 1) / intervals
                 neighbor = blade(sweep_pose(p, paths, ahead, look_starts), ahead)
                 dt = -dt
-            if neighbor:
+            sampled_recoil = neighbor is not None
+            basis = previous_blade
+            if neighbor is None and sample == intervals:
+                # A cut can first become active exactly at the tick boundary.
+                # Take its outgoing authored tangent at this root pose. The
+                # previous root sample includes the measured step and turn.
+                basis = blade(sweep_pose(p, paths, 1. - 1. / intervals, look_starts), 1.)
+                neighbor = blade(dict(attacker, age=attacker["age"] + 1), 1. / intervals)
+                dt = DT / intervals
+            if neighbor and basis:
                 grip, end = previous_blade
                 span = math.dist(grip, end)
                 u = min(1., math.dist(grip, contact) / span) if span else 0.
-                velocity = tuple(((1. - u) * (neighbor[0][i] - grip[i])
-                                  + u * (neighbor[1][i] - end[i])) / dt for i in range(3))
+                velocity = tuple(((1. - u) * (neighbor[0][i] - basis[0][i])
+                                  + u * (neighbor[1][i] - basis[1][i])) / dt for i in range(3))
             e["saber_velocity"] = velocity if velocity and max(map(abs, velocity)) <= 128. else None
             damage = p.get("strike_damage", 32 if p["slot"] in (1, 2, 31, 32) else 12)
             planted = (e["style"] == 2 and (
@@ -1642,8 +1651,8 @@ def melee(p, enemies, now, nav=None, paths=None, look_starts=None):
             # A player landing a cut carries the defender with the moving
             # blade, including against another player in a versus round.
             recoil_tick = now if p["slot"] in versus.SLOTS or e["slot"] not in versus.SLOTS else None
-            push(e, attacker, 0.18, nav, struck_pose=defender,
-                 saber_hit_tick=recoil_tick, blade_velocity=(velocity[0], velocity[2]) if recoil_tick is not None and velocity else None)
+            horizontal = (velocity[0], velocity[2]) if recoil_tick is not None and sampled_recoil and velocity else None
+            push(e, attacker, 0.18, nav, struck_pose=defender, saber_hit_tick=recoil_tick, blade_velocity=horizontal)
         if wall:
             point, incidence = wall
             side = contact_side(attacker, point[0], point[2])

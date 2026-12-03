@@ -2698,6 +2698,20 @@ def rules(kernel):
         assert high[0] < -.1 and abs(high[0] - low[0]) < 1e-6
         for grip, end in ((high, high_tip), (low, low_tip)):
             assert abs(math.dist(grip, end) - .99) < 1e-6 and end[2] > grip[2]
+    # The overhead first touches this target on the last substep of the tick.
+    # The old radial push still applies while the visible wound carries the cut.
+    tangents = []
+    for yaw in (0., math.pi / 2):
+        striker = actor(1, 0., 0., 0)
+        striker.update(clip="overhead", age=2, duration=8, yaw=yaw)
+        victim = actor(2, 1.05 * math.sin(yaw), 1.05 * math.cos(yaw), 0)
+        victim["yaw"] = yaw + math.pi
+        melee(striker, [victim], 20)
+        assert victim["saber_contact_fraction"] == 1. and victim["health"] == 68
+        assert math.dist(victim["saber_recoil"][0][1:], (.18 * math.sin(yaw), .18 * math.cos(yaw))) < 1e-7
+        tangents.append(victim["saber_velocity"])
+    x, y, z = tangents[0]
+    assert y < -1. and math.dist(tangents[1], (z, y, -x)) < 1e-7
     e = actor(3, -.15, 1.4, 2)
     p.update(clip="overhead", age=4)
     melee(p, [e], 5)
