@@ -1218,6 +1218,18 @@ def blade(actor, frame_fraction):
         yaw = actor["yaw"] + bearing
         reach = 0.48 + 0.20 * math.sin(math.pi * t)
         return compact_blade(actor, yaw, 1., reach, 0.68 * (1. - ease))
+    if (linked_side and stride == "return" and actor["clip"] == "cut-left"
+            and not actor.get("short_preset") and not actor.get("low_redirect")):
+        # The striding backhand opens at shoulder height. The tip turns
+        # faster than the wrist, and dips just below it through center.
+        turn = max(0., min(1., (phase - 0.30) / 0.54))
+        turn *= turn * (3. - 2. * turn)
+        turn += 0.16 * turn * (1. - turn)
+        middle = 4. * turn * (1. - turn)
+        wrist = actor["yaw"] - 1.06 + 1.65 * turn
+        edge = actor["yaw"] - 1.25 + 2.40 * turn
+        return compact_blade(actor, wrist, 1.105, 0.62 + 0.035 * middle - 0.095 * turn * turn,
+                             0.06 - 0.13 * middle + 0.11 * turn * turn, edge_yaw=edge)
     # The wrist comes out of the diagonal with the tip above the hand.
     # Level the blade through the return while the hand stays on its aim line.
     lift = 0.50 * (1. - t * t * (3. - 2. * t)) if raised_return else 0.

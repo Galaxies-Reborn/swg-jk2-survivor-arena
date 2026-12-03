@@ -361,11 +361,18 @@ def wall_reactions(kernel):
             controls(state, p, dict(epoch=0, inputs=[dict(forward=0, side=1, turn=0,
                      look=0, pitch=0, button="attack")]), kernel)
         assert p["clip"] == "ready-cut-right" and p["ready_origin"] == 0, p
+    # The backhand passes just short of the panel at this separation.
+    clear = actor(1, 0., .45 - 1.40, 0)
+    clear.update(cell=1, clip="cut-left", duration=8, stride_swing="return", yaw=math.radians(-70))
+    for age in range(1, 9):
+        clear["age"] = age
+        melee(clear, [], age, nav)
+        assert "rebound_pose" not in clear
     # The blade's bearing and its direction of travel disagree on these
     # cuts. Each reaches the panel on tick six.
     for opening, side, yaw, gap, expected, ticks in (
         ("cut-left", 1, -120, .30, "wall-recoil-left", 5),
-        ("cut-left", 1, -70, 1.40, "recover-cut-left", 3),
+        ("cut-left", 1, -70, 1.34, "recover-cut-left", 3),
         ("cut-right", -1, 90, 1.30, "wall-recoil-right", 5),
         ("cut-right", -1, 75, 1.50, "recover-cut-right", 3),
     ):
@@ -1229,6 +1236,20 @@ def rules(kernel):
                     assert 1.08 < hilt[1] < 1.21 and math.isclose(math.dist(hilt, tip), .99)
                 # The lower wrist on compact actors retains its earlier guard.
                 fighter["short_preset"] = "ewok"
+            if stage == "return" and clip == "cut-left":
+                # Actor-local SWG backhand samples at 120, 200, 240 and
+                # 300 ms. The tip overtakes the wrist across the aim line.
+                for phase, (lo, hi) in ((.30, (-1.52, -1.40)), (.50, (-.78, -.30)),
+                                        (.60, (-.14, .32)), (.75, (.89, 1.14))):
+                    position = phase * fighter["duration"]
+                    fighter["age"] = math.floor(position) + 1
+                    grip, tip = blade(fighter, position % 1.)
+                    assert 1.08 <= grip[1] <= 1.13 and lo <= tip[0] <= hi
+                    assert math.isclose(math.dist(grip, tip), .99)
+                    if phase == .50:
+                        assert tip[1] < grip[1] and grip[2] > .55
+                # Compact rigs keep the earlier side guards.
+                fighter["short_preset"] = "ewok"
             progress = []
             for u in (0.0001, 0.25, 0.5, 0.75, 0.9999):
                 position = (start_phase + u * (end_phase - start_phase)) * fighter["duration"]
@@ -1378,7 +1399,7 @@ def rules(kernel):
     # target lies in the swept arc. Applying final aim to the whole interval
     # would strike the second instead.
     for clip, sign, age, inside, outside in (
-        ("cut-left", 1, 4, (.28, 1.4), (-.63, 1.4)),
+        ("cut-left", 1, 5, (.85, 1.4), (-.63, 1.4)),
         ("cut-right", -1, 5, (-1.4, .9), (.14, 1.)),
     ):
         fighter = actor(1, 0., 0., 0)
@@ -1852,12 +1873,15 @@ def rules(kernel):
                                 assert math.isclose(tip[0], -1.05)
                                 direct = dict(probe, low_redirect=False)
                                 direct_hilt, direct_tip = blade(direct, 0.28)
-                                assert direct_hilt == hilt and direct_tip[0] < -1.4
+                                assert direct_hilt[2] > hilt[2] and direct_tip[0] < -1.4
                                 tilted = dict(probe, yaw=math.pi / 2, pitch=0.35)
                                 _, tilted_tip = blade(tilted, 0.28)
                                 assert math.isclose(tilted_tip[2], 1.05)
                                 probe["age"] = direct["age"] = 5
-                                assert blade(probe, 0.5) == blade(direct, 0.5)
+                                # The low redirect crosses center sooner than
+                                # the direct stroke carried from the outside guard.
+                                assert blade(probe, 0.5)[1][0] > .25
+                                assert blade(direct, 0.5)[1][0] < 0.
                         else:
                             assert fighter["clip"] not in ("cut-left", "cut-right")
                             assert "stride_swing" not in fighter
@@ -2045,7 +2069,7 @@ def rules(kernel):
             assert chain.get("stride_swing") == profile, (expected, chain.get("stride_swing"), profile)
         fighter["age"] = 4
         hilt, tip = blade(fighter, 0.5)
-        assert math.isclose(math.dist(hilt, tip), .99 if following == "cut-right" else 1.07)
+        assert math.isclose(math.dist(hilt, tip), .99)
         attack(fighter, opening, 10, tick + 1)
         fighter["age"] = 4
         hilt, tip = blade(fighter, 0.5)
@@ -2651,8 +2675,11 @@ def rules(kernel):
     for offset, clashes in ((0., True), (.25, False)):
         returning = actor(1, 0., 0., 0)
         returning.update(clip="cut-left", age=4, duration=8, pitch=.518, stride_swing="return")
-        diagonal = actor(3, -1.319, 2.587 + offset, 0)
-        diagonal.update(clip="down-left", age=5, duration=9, y=.087, pitch=.38, yaw=2.331)
+        diagonal = actor(3, -2.229, 1.915 + offset, 0)
+        diagonal.update(clip="down-left", age=5, duration=9, y=.232, pitch=.38, yaw=2.331)
+        for sample in range(9):
+            a, b = blade(returning, sample / 8), blade(diagonal, sample / 8)
+            assert not (a and b and blade_contact(a, b))
         melee(returning, [diagonal], 10)
         assert returning["health"] == diagonal["health"] == 100
         assert (returning["clip"] == diagonal["clip"] == "stagger") == clashes
@@ -3208,7 +3235,7 @@ def verify_backhand_finish(worker, a, b, kernel, *, final_enemy=False):
 
 
 def verify_pitched_return(worker, a, b, kernel):
-    for clip, x, z in (("cut-left", -0.8, 0.6), ("cut-right", -0.45, 0.7)):
+    for clip, x, z in (("cut-left", -0.90, 0.60), ("cut-right", -0.45, 0.7)):
         for pitch in (-0.85, 0.85):
             state = fresh()
             fighter = actor(1, 0., 0., 0)
@@ -3270,8 +3297,8 @@ def verify_moving_sweep(worker, a, b, kernel):
     # At 5.8 m/s, reversing input brakes through five distinct root positions.
     # The old tick-end origin missed the first pair and hit the second pair.
     for clip, old_side, x, z, health in (
-        ("cut-right", 1, 1.0, 1.05, 68), ("cut-left", -1, -1.25, 0.7, 68),
-        ("cut-right", -1, 0.85, 1.85, 100), ("cut-left", 1, -1.45, 1.35, 100),
+        ("cut-right", 1, 1.0, 1.05, 68), ("cut-left", -1, -1.45, 0.40, 68),
+        ("cut-right", -1, 0.85, 1.85, 100), ("cut-left", 1, -1.60, 1.475, 100),
     ):
         fighter = actor(1, 0., 0., 0)
         fighter.update(epoch=a.epoch, vx=-5.8 * old_side, clip=clip, duration=8, age=3, stride_swing="return")
