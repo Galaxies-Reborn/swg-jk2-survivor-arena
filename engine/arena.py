@@ -1161,6 +1161,18 @@ def blade(actor, frame_fraction):
     )
     if stride:
         start_phase, end_phase, start_yaw, end_yaw = STRIDE_SWEEPS[stride][actor["clip"]]
+        if (stride == "opening" and actor["clip"] == "cut-right"
+                and actor.get("short_preset") == "jawa" and actor["duration"] == 10):
+            if not start_phase <= phase <= end_phase:
+                return None
+            # The grip passes the centerline before the edge. The Jawa's
+            # shoulder stays low as the striding forehand levels out.
+            u = (phase - start_phase) / (end_phase - start_phase)
+            wrist = actor["yaw"] + 0.12 - 1.12 * u
+            edge = actor["yaw"] + 0.69 - 1.80 * u
+            return compact_blade(actor, wrist, 0.65 - 0.04 * u * u,
+                                 0.405 + 0.035 * (1. - (1. - u) ** 3),
+                                 0.16 * (1. - u) ** 2 - 0.015 * u, edge_yaw=edge)
         if (stride == "opening" and actor["clip"] == "cut-right" and not actor.get("short_preset")
                 and actor["duration"] == 10):
             # On the running forehand the tip first travels outward into

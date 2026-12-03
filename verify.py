@@ -1602,6 +1602,15 @@ def rules(kernel):
                             contacts.append(contact)
             assert contacts and all(.45 < point[1] - base < .70 for point in contacts)
     print("PASS elevated Jawa and Ewok saber boundaries, projectile caps and committed rifle aim")
+    opener = actor(1, 0., 0., 0)
+    opener.update(short_preset="jawa", stride_swing="opening", clip="cut-right", duration=10, age=5)
+    hilt, tip = blade(opener, .2)
+    # At 42% of the running forehand the grip has crossed center, while
+    # the tip is still on the other side. The saber passes below chest height.
+    assert hilt[0] < 0. < tip[0] and .60 < hilt[1] < tip[1] < .80
+    assert math.isclose(math.dist(hilt, tip), .99)
+    assert blade(dict(opener, age=3), .7) is None
+    assert blade(dict(opener, age=9), .1) is None
     neutral_attack = dict(release, button="attack")
     hint = pack["windups"]["0"]["attack"]["recovery"]
     assert hint["neutral"] == {"recover-" + clip: RETURN_CUT[clip] for clip in RECOVERY_TICKS}
