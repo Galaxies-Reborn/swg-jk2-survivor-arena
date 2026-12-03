@@ -14,6 +14,8 @@ For local co-op, install the player profiles for the same realm. Choose **Local 
 
 When the whole party falls, all participating windows show the team's final score, wave and sector. Any seat can restart the shared run. **Return to menu** and **Exit game** apply to the window that selected them.
 
+The third-person saber camera moves closer as fighters enter melee range and pulls back to show the room between encounters. The optional `camera/saber-chase-spacing.json` controls the transition. The close shoulder position comes from `camera/saber-chase-boom.json`. The spacing values set the near and far distances to the nearest living fighter and the extra rearward travel at full distance, all in metres.
+
 The standalone pack owns its lobby copy, fighter descriptions, ordering, control guide, colors and fonts under `ui/`. Installing a venue copies this directory beside its manifest. The compatible client discovers the interface at runtime, uses it for fighter selection and the combat HUD. The roster keeps the selected fighter and deployment controls visible while scrolling through imported characters. The optional `ui/deployment.json` enables this layout. The pack includes Orbitron Bold for titles and Inter for controls and body text. Both fonts ship with their SIL Open Font License notices.
 
 The pack enables `preload_roster` so the client prepares the preset character rigs while opening the level. Both seats can use the same prepared rig. Imported Studio designs are built from the selected appearance recipe.
