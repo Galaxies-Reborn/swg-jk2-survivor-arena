@@ -1397,7 +1397,7 @@ def hit_volume(target):
 
 
 def saber_body_contact(hilt, tip, target):
-    """Intersect the finite blade with the sides and caps of the melee cylinder."""
+    """Find the finite blade's contact with the target's current melee volume."""
     dx, dy, dz = tip[0] - hilt[0], tip[1] - hilt[1], tip[2] - hilt[2]
     x, z = target["x"] - hilt[0], target["z"] - hilt[2]
     y = hilt[1] - target["y"] - target.get("ground", 0.)
@@ -1440,6 +1440,29 @@ def saber_body_contact(hilt, tip, target):
         return None
     if max(0., entry) > min(1., leave):
         return None
+    if resting_duelist:
+        # The hood narrows above the shoulders. A half ellipsoid shares the
+        # torso's cross section and tangent at the shoulder line.
+        shoulder = 1.51
+        above_entry = y + dy * max(0., entry) > shoulder
+        above_leave = y + dy * min(1., leave) > shoulder
+        if above_entry or above_leave:
+            height = (y - shoulder) / (crown - shoulder)
+            rise = dy / (crown - shoulder)
+            a = horizontal + rise * rise
+            b = height * rise - x * axis_x - z * axis_z
+            c = x * x + z * z + height * height - 1.
+            disc = b * b - a * c
+            if disc < 0. or (a == 0. and c > 0.):
+                return None
+            if a:
+                root = math.sqrt(disc)
+                if above_entry:
+                    entry = max(entry, (-b - root) / a)
+                if above_leave:
+                    leave = min(leave, (-b + root) / a)
+                if max(0., entry) > min(1., leave):
+                    return None
     # If the hilt is inside, prefer the exposed exit when the blade reaches it.
     t = leave if entry < 0. and leave <= 1. else max(0., entry)
     return hilt[0] + t * dx, hilt[1] + t * dy, hilt[2] + t * dz

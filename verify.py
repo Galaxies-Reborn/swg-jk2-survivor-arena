@@ -1512,6 +1512,15 @@ def rules(kernel):
     # This forehand tip clipped the circular envelope outside the visible sleeve.
     opening = ((-1.163, 1.19, 8.911), (-.442, 1.432, 9.545))
     assert saber_body_contact(*opening, duelist) is None
+    high_cut = ((-.484, 1.413, 8.955), (.150, 2.031, 9.398))
+    assert saber_body_contact(*high_cut, duelist) is None
+    for start, end, crown_y in ((2., 1.4, 1.88), (1.45, 2., 1.88)):
+        hit = saber_body_contact((0., start, 9.5), (0., end, 9.5), duelist)
+        assert hit and math.isclose(hit[1], crown_y)
+    # A level pass enters and exits the same outline whichever way it sweeps.
+    for direction in (-1, 1):
+        hit = saber_body_contact((direction * .4, 1.84, 9.5), (-direction * .4, 1.84, 9.5), duelist)
+        assert hit and .14 < direction * hit[0] < .15
     for yaw in (0., math.pi / 2, -0.8):
         duelist["yaw"] = yaw
         def at(x, z):
