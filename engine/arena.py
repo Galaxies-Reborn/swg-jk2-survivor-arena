@@ -1094,6 +1094,20 @@ def blade(actor, frame_fraction):
         tilt = 0.09 + 0.22 * math.sin(0.8 * math.pi * u)
         return compact_blade(actor, wrist_yaw, 1.17, reach, tilt, edge_yaw=edge_yaw)
     if linked_side and not stride and actor["clip"] == "cut-left" and not actor.get("scrape_return"):
+        if not actor.get("short_preset"):
+            # The outside guard keeps the grip near the left shoulder.
+            # The tip overtakes the wrist as the hand sweeps across the chest.
+            if not 0.295 <= phase <= 0.75:
+                return None
+            turn = max(0., min(1., (phase - 0.37) / 0.49))
+            turn *= turn * (3. - 2. * turn)
+            extension = 4. * turn * (1. - turn)
+            wrist = actor["yaw"] - 1.14 + 1.80 * turn + 0.13 * extension
+            edge = actor["yaw"] - 1.30 + 2.60 * turn
+            height = 0.95 - 0.033 * extension
+            reach = 0.63 - 0.13 * turn * turn + 0.036 * extension
+            tilt = 0.12 + 0.10 * turn * turn - 0.185 * extension
+            return compact_blade(actor, wrist, height, reach, tilt, edge_yaw=edge)
         # The backhand carries across the body later in both camera views.
         # After the center crossing, ease out the delay so the outer edge
         # resolves by tick six, when a held attack can link to the next cut.

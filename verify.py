@@ -1202,6 +1202,18 @@ def rules(kernel):
         delay = 0.075 if clip == "cut-left" else 0.
         assert at(0.21 + delay) is None and at(0.73 + delay) is None
         assert at(0.54 + delay)[1][0] * sign < 0 < at(0.58 + delay)[1][0] * sign
+        if clip == "cut-left":
+            outside, outside_tip = at(.30)
+            center, center_tip = at(.63)
+            across, across_tip = at(.75)
+            assert outside[0] < -.55 and outside_tip[0] < outside[0] - .90
+            assert center[2] > .55 and center[1] < outside[1]
+            assert across[0] > .20 and across_tip[0] > across[0] + .78
+            # The edge has already crossed the aim line while the wrist
+            # is still on the incoming side.
+            assert center[0] < 0. < center_tip[0]
+            for grip, end in ((outside, outside_tip), (center, center_tip), (across, across_tip)):
+                assert math.isclose(math.dist(grip, end), .99)
     print("PASS linked saber sweeps cross forward during the displayed return cut")
     for stage, sweeps in STRIDE_SWEEPS.items():
         for clip, (start_phase, end_phase, start_yaw, end_yaw) in sweeps.items():
@@ -1452,7 +1464,7 @@ def rules(kernel):
     # moves clear and enters the return sweep can take the second hit.
     fighter = actor(1, 0., 0., 0)
     attack(fighter, "cut-left", 8, 0, lead=1)
-    target = actor(3, 1.63 * math.sin(1.35), 1.63 * math.cos(1.35), 2)
+    target = actor(3, 1.20, 0.75, 2)  # Outer guard shared by the two blades.
     for tick in range(1, 9):
         controls(dict(clock=tick, enemies=[target]), fighter,
                  dict(epoch=0, inputs=[dict(tap, side=0)]), k)
@@ -3088,7 +3100,8 @@ def verify_backhand_finish(worker, a, b, kernel, *, final_enemy=False):
     fighter = actor(1, 0., 0., 0)
     fighter["epoch"] = a.epoch
     attack(fighter, "cut-left", 8, 0, lead=1)
-    target = actor(3, 1.63 * math.sin(1.35), 1.63 * math.cos(1.35), 2)
+    target = actor(3, 1.20, 0.75, 2)  # Outer guard shared by the two blades.
+    initial_position = (target["x"], target["z"])
     start_action(target, "stagger", 12, 0)
     state.update(players={"1": fighter}, enemies=[target], phase="fighting", wave=1)
     if final_enemy:
@@ -3125,12 +3138,12 @@ def verify_backhand_finish(worker, a, b, kernel, *, final_enemy=False):
             if final_enemy and tick >= 5:
                 caption = next(row["caption"] for row in rows.values() if row["mine"])
                 assert "Score 100" in caption and "Next wave" in caption
-            displacement = math.hypot(rows[3]["x"] - 1.63 * math.sin(1.35), rows[3]["z"] - 1.63 * math.cos(1.35))
+            displacement = math.dist((rows[3]["x"], rows[3]["z"]), initial_position)
             expected = {5: .036, 6: .1224, 7: .18}.get(tick, 0.)
             assert math.isclose(displacement, expected, abs_tol=1e-5), (tick, displacement)
             if tick == 5:
                 x, _, z = rows[3]["contact_point"]
-                assert math.isclose(math.hypot(x - 1.63 * math.sin(1.35), z - 1.63 * math.cos(1.35)), 0.45, abs_tol=1e-5)
+                assert math.isclose(math.dist((x, z), initial_position), 0.45, abs_tol=1e-5)
     if final_enemy:
         print("PASS lethal backhand carries into the held return during wave clear, with replicated fall, score and revive")
     else:
