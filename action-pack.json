@@ -24,7 +24,7 @@
       "template": "object/mobile/shared_dressed_dark_jedi_human_male_01.iff"
     },
     "jedi-female": {
-      "view_sleeve_fit": {"setback_m": 0.12, "radius_scale": 0.40},
+      "view_sleeve_fit": {"setback_m": 0.082, "radius_scale": 0.40},
       "label": "Jedi (female)",
       "clips": {
         "sidestep-left": "appearance/animation/all_b_cbt_rifle_run_ready_back_left.ans",
