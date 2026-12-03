@@ -1136,6 +1136,20 @@ def blade(actor, frame_fraction):
     )
     if stride:
         start_phase, end_phase, start_yaw, end_yaw = STRIDE_SWEEPS[stride][actor["clip"]]
+        if (stride == "opening" and actor["clip"] == "cut-right" and not actor.get("short_preset")
+                and actor["duration"] == 10):
+            # On the running forehand the tip first travels outward into
+            # guard. Start the damaging sweep when the edge turns inward.
+            if not 0.36 <= phase <= end_phase:
+                return None
+            u = (phase - 0.36) / (end_phase - 0.36)
+            turn = u * u * (2.55 - 1.55 * u)
+            wrist = actor["yaw"] + 0.02 - 0.83 * turn
+            edge = actor["yaw"] + 0.85 - 1.77 * turn
+            extension = 4. * u * (1. - u)
+            return compact_blade(actor, wrist, 1.19 - 0.09 * turn,
+                                 0.56 + 0.05 * turn + 0.05 * extension,
+                                 0.25 * (1. - u) ** 2, edge_yaw=edge)
         # Redirecting through the low diagonal brings the wrist forward
         # before the right return begins. The direct return starts wider.
         if raised_return:
@@ -1369,15 +1383,33 @@ def saber_body_contact(hilt, tip, target):
     x, z = target["x"] - hilt[0], target["z"] - hilt[2]
     y = hilt[1] - target["y"] - target.get("ground", 0.)
     radius, crown, _ = hit_volume(target)
+    # An idle humanoid duelist presents the broad side of the shoulders
+    # across the aim line, with a shallower chest front to back.
+    resting_duelist = (
+        target["slot"] in versus.SLOTS and target["style"] == 0 and target["clip"] == "idle"
+        and not target.get("short_preset") and target["y"] == 0.
+        and math.hypot(target["vx"], target["vz"]) < 0.1
+    )
+    if resting_duelist:
+        sine, cosine = math.sin(target["yaw"]), math.cos(target["yaw"])
+
+        def in_stance(x, z):
+            return ((cosine * x - sine * z) / 0.32, (sine * x + cosine * z) / 0.24)
+
+        x, z = in_stance(x, z)
+        axis_x, axis_z = in_stance(dx, dz)
+        radius = 1.
+    else:
+        axis_x, axis_z = dx, dz
     radius_sq = radius * radius
-    horizontal = dx * dx + dz * dz
+    horizontal = axis_x * axis_x + axis_z * axis_z
     entry, leave = -math.inf, math.inf
     if horizontal:
-        cross = x * dz - z * dx
+        cross = x * axis_z - z * axis_x
         discriminant = radius_sq * horizontal - cross * cross
         if discriminant < 0.:
             return None
-        center = x * dx + z * dz
+        center = x * axis_x + z * axis_z
         half = math.sqrt(discriminant)
         entry, leave = (center - half) / horizontal, (center + half) / horizontal
     elif x * x + z * z > radius_sq:

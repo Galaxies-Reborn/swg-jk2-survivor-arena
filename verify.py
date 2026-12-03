@@ -1219,6 +1219,16 @@ def rules(kernel):
         for clip, (start_phase, end_phase, start_yaw, end_yaw) in sweeps.items():
             fighter = actor(1, 0., 0., 0)
             fighter.update(clip=clip, duration=10 if stage == "opening" else 8, stride_swing=stage)
+            if stage == "opening" and clip == "cut-right":
+                fighter["age"] = 3
+                assert blade(fighter, 1.) is None
+                for position, bounds in ((4., (.60, .85)), (5.5, (-.05, .35)), (7.8, (-1.25, -.96))):
+                    fighter["age"] = math.floor(position) + 1
+                    hilt, tip = blade(fighter, position % 1.)
+                    assert bounds[0] <= tip[0] <= bounds[1], (position, tip)
+                    assert 1.08 < hilt[1] < 1.21 and math.isclose(math.dist(hilt, tip), .99)
+                # The lower wrist on compact actors retains its earlier guard.
+                fighter["short_preset"] = "ewok"
             progress = []
             for u in (0.0001, 0.25, 0.5, 0.75, 0.9999):
                 position = (start_phase + u * (end_phase - start_phase)) * fighter["duration"]
@@ -1498,6 +1508,18 @@ def rules(kernel):
     ):
         assert math.isclose(saber_body_contact(hilt, tip, body)[1], hit_y)
     assert saber_body_contact((0.46, 0., 0.), (0.46, 2., 0.), body) is None
+    duelist = actor(2, 0., 9.5, 0)
+    # This forehand tip clipped the circular envelope outside the visible sleeve.
+    opening = ((-1.163, 1.19, 8.911), (-.442, 1.432, 9.545))
+    assert saber_body_contact(*opening, duelist) is None
+    for yaw in (0., math.pi / 2, -0.8):
+        duelist["yaw"] = yaw
+        def at(x, z):
+            return (x * math.cos(yaw) + z * math.sin(yaw), 1.4,
+                    9.5 - x * math.sin(yaw) + z * math.cos(yaw))
+        for start, boundary in ((at(0., .6), at(0., .24)), (at(.6, 0.), at(.32, 0.))):
+            hit = saber_body_contact(start, at(0., 0.), duelist)
+            assert hit and math.dist(hit, boundary) < 1e-6
     for preset, radius, crown, aim in (("jawa", .30, 1.05, .66), ("ewok", .40, 1.35, .83)):
         body = actor(1, 0., 3., 0)
         body.update(short_preset=preset, ground=.4, y=.25)
