@@ -36,6 +36,7 @@ def presentation_files(level):
     yield "motion/character-clip-ranges.json", (ROOT / "motion/character-clip-ranges.json").read_bytes()
     yield "motion/switch-lift.json", (ROOT / "motion/switch-lift.json").read_bytes()
     yield "motion/character-return-elevation-deg.json", (ROOT / "motion/character-return-elevation-deg.json").read_bytes()
+    yield "motion/character-return-reach-m.json", (ROOT / "motion/character-return-reach-m.json").read_bytes()
     yield "motion/character-return-framing.json", (ROOT / "motion/character-return-framing.json").read_bytes()
     yield "motion/character-return-native-pose.json", (ROOT / "motion/character-return-native-pose.json").read_bytes()
     yield "motion/return-native-pose.json", (ROOT / "motion/return-native-pose.json").read_bytes()

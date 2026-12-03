@@ -132,6 +132,8 @@ The optional `motion/return-grip-m.json` maps a linked cut to a grip offset in m
 
 The optional `motion/character-return-elevation-deg.json` steers the first-person blade through a specified elevation at mid-cut. Negative values lower the tip relative to the aim line. The male Jedi backhand uses a -12 degree target to bring the animated tip through the level of the hit sweep. The correction eases out toward the finish.
 
+The optional `motion/character-return-reach-m.json` sets a horizontal wrist reach in metres for a linked first-person cut. The male Jedi backhand draws the grip inward through mid-cut, then releases it toward the next swing.
+
 The optional motion/preparation-turn-rad-s.json file sets the preferred peak first-person turn speed for a named lateral preparation, in radians per second. A wider redirect gets more time to turn the wrist, up to 200 ms. The next authorized strike can take over immediately.
 
 The optional `fx/beam-light-range-m.json` sets the range in metres for each blade light. The arena uses a 1.0 m range and a 1.5 intensity scale to light nearby fighters and the floor while preserving robe colors farther from the blade. The optional `fx/beam-core-light-fraction.json` blends white core light into the colored spill in linear RGB. The arena uses 0.08. Omitting the file gives the spill the blade tint alone.
