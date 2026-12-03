@@ -212,6 +212,25 @@ pub fn set_venue(ctx: &ReducerContext, pack: String) -> Result<(), String> {
 
 #[spacetimedb::reducer]
 pub fn enter(ctx: &ReducerContext, pack: String) -> Result<(), String> {
+    enter_session(ctx, pack, None)
+}
+
+#[spacetimedb::reducer]
+pub fn enter_versus(ctx: &ReducerContext, pack: String, format: String) -> Result<(), String> {
+    let capacity = match format.as_str() {
+        "1v1" => 2,
+        "ffa3" => 3,
+        "2v2" | "1v3" | "ffa4" => 4,
+        _ => return Err("Unknown versus format".into()),
+    };
+    let seat = ctx.db.seat().owner().find(ctx.sender()).ok_or("unassigned identity")?;
+    if !PLAYER_SLOTS[..capacity].contains(&seat.slot) {
+        return Err("Seat outside this match roster".into());
+    }
+    enter_session(ctx, pack, Some(&format))
+}
+
+fn enter_session(ctx: &ReducerContext, pack: String, format: Option<&str>) -> Result<(), String> {
     let venue = ctx.db.venue().id().find(0);
     if pack != venue.as_ref().map_or("jk2-survivor-v1", |v| v.pack.as_str()) {
         return Err("wrong pack".into());
@@ -222,6 +241,21 @@ pub fn enter(ctx: &ReducerContext, pack: String) -> Result<(), String> {
         .owner()
         .find(ctx.sender())
         .ok_or("unassigned identity")?;
+    expire_sessions(ctx, ctx.timestamp.to_micros_since_unix_epoch());
+    let mut arena = ctx.db.arena().id().find(0).ok_or("missing arena")?;
+    let state: serde_json::Value = serde_json::from_str(&arena.state).map_err(|_| "invalid checkpoint")?;
+    let previous = state.get("versus").and_then(|v| v.as_str());
+    let occupied = ctx.db.seat().iter().any(|seat| seat.online);
+    if occupied && previous != format {
+        return Err("A different match is already running in this venue".into());
+    }
+    if !occupied && (format.is_some() || previous.is_some()) {
+        arena.state = format.map_or_else(|| "{}".into(), |id| json!({"versus": id}).to_string());
+        arena.actors.clear();
+        arena.trails.clear();
+        arena.caption = "Waiting for players".into();
+        ctx.db.arena().id().update(arena);
+    }
     p.epoch = p.epoch.checked_add(1).ok_or("epoch exhausted")?;
     p.seen = ctx.timestamp.to_micros_since_unix_epoch();
     p.seq = 0;

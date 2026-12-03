@@ -2,5 +2,32 @@
   "defeat": "Party defeated",
   "restart": "Restart run",
   "menu": "Return to menu",
-  "exit": "Exit game"
+  "exit": "Exit game",
+  "versus": [
+    {
+      "id": "1v1",
+      "label": "1v1",
+      "players": 2
+    },
+    {
+      "id": "2v2",
+      "label": "2v2",
+      "players": 4
+    },
+    {
+      "id": "1v3",
+      "label": "1v3",
+      "players": 4
+    },
+    {
+      "id": "ffa3",
+      "label": "3-player FFA",
+      "players": 3
+    },
+    {
+      "id": "ffa4",
+      "label": "4-player FFA",
+      "players": 4
+    }
+  ]
 }

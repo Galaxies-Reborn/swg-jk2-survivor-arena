@@ -1082,7 +1082,37 @@ def damage_animation(k):
     print("PASS airborne defeat carries momentum to ground, ignores steering and settles across checkpoint restore")
 
 
+def versus_combat(kernel):
+    from engine.versus import opponents
+    mode = "2v2"
+    fighter = actor(1, 0., 0., 0)
+    fighter.update(clip="cut-left", duration=8)
+    ally = actor(2, 0., 1., 0)
+    enemy = actor(31, 0., 1., 0)
+    for age in range(1, 9):
+        fighter["age"] = age
+        melee(fighter, opponents(mode, 1, [fighter, ally, enemy]), age)
+    assert ally["health"] == 100 and enemy["health"] == 68 and enemy["saber_source"] == 1
+
+    # The defender becomes the source on a parry. The reflected shot can
+    # hit the original shooter while the defender's teammates stay safe.
+    state = dict(fresh(), versus=mode)
+    fighter.update(style=1, clip="idle")
+    enemy.update(clip="guard", age=1, yaw=math.pi)
+    enemy["z"] = 1.
+    ally["x"] = 2.
+    defender_ally = actor(32, 0., 1.1, 0)
+    shoot(state, fighter, kernel, 0)
+    for _ in range(6):
+        state["clock"] += 1
+        projectiles(state, None, [fighter, ally, enemy, defender_ally])
+    assert fighter["health"] == 86 and ally["health"] == 100 and enemy["health"] == 68
+    assert defender_ally["health"] == 100
+    print("PASS team saber damage and hostile bolt reflection")
+
+
 def rules(kernel):
+    versus_combat(Kernel(kernel))
     crossfire()
     staff_counters()
     # Two hits in one tick push toward a wall and along it. A checkpoint
@@ -3667,6 +3697,89 @@ def verify_venue(endpoint, wasm, kernel, level):
         print(f"PASS installed {level}, two authorized seats, wrong venue rejection")
 
 
+def versus_matches(endpoint, wasm, kernel):
+    from engine.versus import SLOTS, TEAMS
+    from server import tick
+
+    with tempfile.TemporaryDirectory() as directory:
+        profiles = Path(directory) / "profiles"
+        provision(endpoint, wasm, profiles)
+        read = lambda name: json.loads((profiles / (name + ".json")).read_bytes())
+        clients = [Client(read(f"player-{n}")) for n in range(1, 5)]
+        worker = Client(read("worker"))
+        k = Kernel(kernel)
+        ruleset = "jk2-survivor-v1"
+        denied(lambda: clients[0].call("enter_versus", [ruleset, "invalid"]))
+        for mode, teams in TEAMS.items():
+            seats = clients[:len(teams)]
+            epochs, seq = [], [0] * len(seats)
+            for i, client in enumerate(seats):
+                client.call("enter_versus", [ruleset, mode])
+                epochs.append(next(r["epoch"] for r in client.rows("action_scene") if r["mine"]))
+                time.sleep(.052)
+                assert tick(worker, k)
+                if i + 1 < len(seats):
+                    assert "Waiting for players" in next(r["caption"] for r in client.rows("action_scene") if r["mine"])
+            denied(lambda: seats[0].call("enter", [ruleset]))
+            if len(seats) < 4:
+                denied(lambda: clients[-1].call("enter_versus", [ruleset, mode]))
+            def advance(button=""):
+                for i, client in enumerate(seats):
+                    seq[i] += 1
+                    client.call("input", [epochs[i], seq[i], 0, 0, 0, 0, 0, button if i == 0 else ""])
+                time.sleep(.052)
+                assert tick(worker, k)
+            def checkpoint():
+                return json.loads(json.loads(worker.rows("simulation_work")[0]["snapshot"])["state"])
+            def check_result(expected):
+                for client in seats:
+                    rows = client.rows("action_scene")
+                    assert {r["slot"] for r in rows} == set(SLOTS[:len(seats)])
+                    assert expected in next(r["caption"] for r in rows if r["mine"])
+            assert checkpoint()["phase"] == "dueling"
+            if mode == "1v1":
+                advance("switch")
+                for n in range(160):
+                    advance("attack" if n % 2 == 0 else "")
+                    if checkpoint()["phase"] == "finished":
+                        break
+                check_result("Result Red team wins")
+            else:
+                # Keep the real roster and checkpoint; stage low-health opponents
+                # along one live shot, with an ally in front in the 2v2 fixture.
+                job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+                state = json.loads(job["state"])
+                for i, team_id in enumerate(teams):
+                    fighter = state["players"][str(SLOTS[i])]
+                    fighter.update(x=0., z=.7*i, yaw=0., health=100 if team_id==1 else 1)
+                state["players"]["1"]["style"] = 1
+                state, scene = step(state, job["seats"], k)
+                time.sleep(.052)
+                worker.call("commit_frame", [job["revision"], seq if len(seq)!=3 else seq+[0], json.dumps(state), json.dumps(scene)])
+                for n in range(150):
+                    advance("attack" if n % 2 == 0 else "")
+                    if checkpoint()["phase"] == "finished":
+                        break
+                check_result("Result P1 wins" if mode.startswith("ffa") else "Result Red team wins")
+                if mode == "2v2":
+                    assert checkpoint()["players"]["2"]["health"] == 100
+            advance("restart")
+            assert checkpoint()["phase"] == "dueling"
+            assert all(p["health"] == 100 for p in checkpoint()["players"].values())
+            for i in range(1, len(seats)):
+                seats[i].call("leave", [epochs[i]])
+            time.sleep(.052)
+            assert tick(worker, k)
+            assert checkpoint()["phase"] == "finished" and checkpoint()["winner"] == 1
+            assert all(p["health"] == 0 and p["clip"] == "down" for slot, p in checkpoint()["players"].items() if slot != "1")
+            seats[0].call("leave", [epochs[0]])
+            print("PASS live versus roster, elimination, result, rematch and forfeit", mode, flush=True)
+        clients[0].call("enter", [ruleset])
+        time.sleep(.052)
+        assert tick(worker, k)
+        assert "Wave 1" in next(r["caption"] for r in clients[0].rows("action_scene") if r["mine"])
+
+
 def four_player_party(endpoint, wasm, kernel):
     from server import tick
     with tempfile.TemporaryDirectory() as temp:
@@ -4066,5 +4179,6 @@ if __name__ == "__main__":
     if args.wasm:
         for level in ("starport", "infirmary"):
             verify_venue(args.endpoint, args.wasm, args.kernel, level)
+        versus_matches(args.endpoint, args.wasm, args.kernel)
         four_player_party(args.endpoint, args.wasm, args.kernel)
         live(args.endpoint, args.wasm, args.kernel)

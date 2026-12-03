@@ -1,5 +1,7 @@
 """GPL-2.0-only. Deterministic 20 Hz survivor simulation. All state is JSON checkpointable."""
 
+from . import versus
+
 import ctypes
 import json
 import math
@@ -135,6 +137,12 @@ def prepare_cut(p, origin, clip, now, steer_until=None):
         p.update(ready_origin=origin, steer_until=now + ticks if steer_until is None else steer_until)
     else:
         prepared_attack(p, clip, now)
+
+
+def cut_targets(state, fighter):
+    if state.get("versus"):
+        return versus.opponents(state["versus"], fighter["slot"], state["players"].values())
+    return state["enemies"]
 
 
 def directional_cut(k, p, enemies, forward, side):
@@ -483,6 +491,7 @@ def shoot(s, p, k, charge):
             dir=direction,
             cell=p.get("cell"),
             ground=p.get("floor_ground", p.get("ground", 0.0)),
+            owner=p["slot"],
             damage=k.lib.bryar_damage(14, charge),
             life=15,
         )
@@ -735,7 +744,7 @@ def controls(s, p, seat, k):
             )
             desired = dest
             if redirect:
-                desired = (directional_cut(k, p, s["enemies"], *follow_axes) if any(follow_axes)
+                desired = (directional_cut(k, p, cut_targets(s, p), *follow_axes) if any(follow_axes)
                            else RETURN_CUT.get(p.get("last_cut"), dest))
             if desired != dest:
                 # Turn from the current blade sector; the original deadline
@@ -838,7 +847,7 @@ def controls(s, p, seat, k):
         requested = (
             natural_return
             if natural_return and not (forward or side)
-            else directional_cut(k, p, s["enemies"], forward, side)
+            else directional_cut(k, p, cut_targets(s, p), forward, side)
         )
     if (can_follow and p["style"] == 0 and p["energy"] >= 8
             and ("guard" in taps or p.get("cut_guard"))
@@ -1561,7 +1570,9 @@ def projectiles(s, nav=None, players=()):
                     end = [x, y, z] if surface else [a + d * wall for a, d in zip(origin, direction)]
                     break
                 b["cell"], b["ground"] = surface
-        for e in (players if b.get("hostile") else s["enemies"]):
+        targets = versus.opponents(s["versus"], b["owner"], players) if s.get("versus") else (
+            players if b.get("hostile") else s["enemies"])
+        for e in targets:
             if not e["health"]:
                 continue
             t = bolt_body_entry(origin, direction, length, e)
@@ -1569,7 +1580,7 @@ def projectiles(s, nav=None, players=()):
                 nearest, best = e, t
         if nearest is not None:
             end = [a + d * best for a, d in zip(origin, direction)]
-            guarding = (b.get("hostile") and nearest["style"] == 0 and nearest["clip"] == "guard"
+            guarding = ((s.get("versus") or b.get("hostile")) and nearest["style"] == 0 and nearest["clip"] == "guard"
                         and math.sin(nearest["yaw"]) * direction[0] + math.cos(nearest["yaw"]) * direction[2] < -0.45)
             if guarding:
                 nearest["clash"] = [s["clock"], *end]
@@ -1578,7 +1589,7 @@ def projectiles(s, nav=None, players=()):
                     # A fresh guard sends the shot back along its incoming path.
                     # The return is an ordinary friendly bolt and can miss a moving shooter.
                     timed_parry(nearest, s["clock"], end[0], end[2])
-                    returned = dict(b, pos=end, dir=[-d for d in direction], hostile=False, reflected=True, life=15)
+                    returned = dict(b, pos=end, dir=[-d for d in direction], hostile=False, reflected=True, life=15, owner=nearest["slot"])
                     if nav:
                         surface = nav.locate(end[0], end[2], nearest.get("cell"), nearest.get("floor_ground", nearest.get("ground", 0.)))
                         if surface:
@@ -1963,13 +1974,20 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
 
 def step(state, seats, k):
     s = state or fresh()
-    if s["phase"] == "defeat" and any(
+    mode = s.get("versus")
+    if mode and "phase" not in s:
+        s = dict(fresh(), versus=mode, phase="waiting")
+    if s["phase"] in ("defeat", "finished") and any(
         i["button"] == "restart" for seat in seats for i in seat["inputs"]
     ):
         old = s["clock"]
         s = fresh()
         s["clock"] = old
+        if mode:
+            s.update(versus=mode, phase="waiting")
     s["clock"] += 1
+    if mode and s["phase"] == "waiting" and len(seats) == len(versus.TEAMS[mode]):
+        s["phase"] = "dueling"
     active = []
     paths = {}
     look_starts = {}
@@ -1977,14 +1995,22 @@ def step(state, seats, k):
         n = seat["slot"]
         if str(n) not in s["players"]:
             x, z = k.navigation.deployment if k.navigation else (0., 0.)
-            s["players"][str(n)] = actor(n, x + (-0.55 if n in (1,31) else 0.55), z - (1.1 if n >= 31 else 0.), 0)
+            if mode:
+                sx, sz, yaw = versus.spawn(mode, n, x, z)
+                fighter = actor(n, sx, sz, 0)
+                fighter["yaw"] = yaw
+                if k.navigation and (spot := k.navigation.locate(sx, sz)):
+                    fighter["cell"], fighter["ground"] = spot
+                s["players"][str(n)] = fighter
+            else:
+                s["players"][str(n)] = actor(n, x + (-0.55 if n in (1,31) else 0.55), z - (1.1 if n >= 31 else 0.), 0)
         p = s["players"][str(n)]
         if k.navigation:
             k.navigation.recover_floor(p)
         p["short_rig"] = seat.get("short_rig", False)
         p["short_preset"] = seat.get("short_preset")
         active.append(p)
-        if s["phase"] != "defeat" or not p["health"]:
+        if s["phase"] not in ("defeat", "waiting", "finished") or not p["health"]:
             bearing = (p["yaw"], p["pitch"])
             path = controls(s, p, seat, k)
             if bearing != (p["yaw"], p["pitch"]):
@@ -1992,6 +2018,16 @@ def step(state, seats, k):
             if path:
                 paths[n] = path
     trails = []
+    if s["phase"] == "dueling":
+        online = {p["slot"] for p in active}
+        for p in s["players"].values():
+            if p["health"] and p["slot"] not in online:
+                hurt(p, p["health"], s["clock"])
+        for p in active:
+            if p["health"]:
+                melee(p, versus.opponents(mode, p["slot"], active), s["clock"], k.navigation, paths, look_starts)
+        trails = projectiles(s, k.navigation, active)
+        versus.resolve(s, active)
     if s["phase"] == "intermission":
         if k.navigation:
             for p in active:
@@ -2060,6 +2096,8 @@ def step(state, seats, k):
         caption += f"  |  Next wave in {math.ceil(s['wait'] * DT)}s"
     if s["phase"] == "defeat":
         caption += "  |  Party defeated. Press R to restart."
+    if mode:
+        caption = versus.caption(s, active)
     actors = []
     falling = [
         e
