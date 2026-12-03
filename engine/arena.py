@@ -1609,6 +1609,23 @@ def melee(p, enemies, now, nav=None, paths=None, look_starts=None):
             e["clash"] = [now, *contact]
             e["contact_kind"] = "saber-hit"
             e["saber_source"] = p["slot"]
+            e["saber_contact_fraction"] = fraction
+            velocity = None
+            # Track the same point along the untrimmed blade across two
+            # samples, including when contact starts at the active boundary.
+            neighbor = incoming_blade
+            dt = -DT / intervals
+            if neighbor is None and sample < intervals:
+                ahead = (sample + 1) / intervals
+                neighbor = blade(sweep_pose(p, paths, ahead, look_starts), ahead)
+                dt = -dt
+            if neighbor:
+                grip, end = previous_blade
+                span = math.dist(grip, end)
+                u = min(1., math.dist(grip, contact) / span) if span else 0.
+                velocity = tuple(((1. - u) * (neighbor[0][i] - grip[i])
+                                  + u * (neighbor[1][i] - end[i])) / dt for i in range(3))
+            e["saber_velocity"] = velocity if velocity and max(map(abs, velocity)) <= 128. else None
             damage = p.get("strike_damage", 32 if p["slot"] in (1, 2, 31, 32) else 12)
             planted = (e["style"] == 2 and (
                 (e["clip"] == "overhead" and 4 <= e["age"] < 7)
@@ -1625,24 +1642,8 @@ def melee(p, enemies, now, nav=None, paths=None, look_starts=None):
             # A player landing a cut carries the defender with the moving
             # blade, including against another player in a versus round.
             recoil_tick = now if p["slot"] in versus.SLOTS or e["slot"] not in versus.SLOTS else None
-            velocity = None
-            if recoil_tick is not None:
-                # Track the same point along the untrimmed blade across two
-                # samples, including when contact starts at the active boundary.
-                neighbor = incoming_blade
-                dt = -DT / intervals
-                if neighbor is None and sample < intervals:
-                    ahead = (sample + 1) / intervals
-                    neighbor = blade(sweep_pose(p, paths, ahead, look_starts), ahead)
-                    dt = -dt
-                if neighbor:
-                    grip, end = previous_blade
-                    span = math.dist(grip, end)
-                    u = min(1., math.dist(grip, contact) / span) if span else 0.
-                    velocity = tuple(((1. - u) * (neighbor[0][i] - grip[i])
-                                      + u * (neighbor[1][i] - end[i])) / dt for i in (0, 2))
             push(e, attacker, 0.18, nav, struck_pose=defender,
-                 saber_hit_tick=recoil_tick, blade_velocity=velocity)
+                 saber_hit_tick=recoil_tick, blade_velocity=(velocity[0], velocity[2]) if recoil_tick is not None and velocity else None)
         if wall:
             point, incidence = wall
             side = contact_side(attacker, point[0], point[2])
@@ -2309,6 +2310,10 @@ def step(state, seats, k):
             elif a.get("contact_kind") in ("clash", "saber-guard"):
                 source = a.get("clash_source", 0)
             contact = dict(slot=a["slot"], tick=tick, x=x, y=y, z=z, saber_source=source)
+            if a.get("contact_kind") == "saber-hit" and a.get("saber_velocity") is not None:
+                contact["saber_velocity"] = a["saber_velocity"]
+                age_ticks = s["clock"] - tick + 1. - a.get("saber_contact_fraction", 1.)
+                contact["saber_age_ms"] = round(1000. * DT * age_ticks)
             if a.get("contact_kind") == "bolt-hit" and tick == s["clock"]:
                 contact["bolt_direction"] = a["bolt_direction"]
             contacts.append(contact)

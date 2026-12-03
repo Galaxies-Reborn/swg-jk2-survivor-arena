@@ -3751,10 +3751,12 @@ def verify_contact_publication(worker, a, b, kernel):
         state, frame = step(state, job["seats"], kernel)
         time.sleep(0.05)
         if age == 1:
-            invalid = dict(frame, contacts=[dict(frame["contacts"][0], slot=32)])
-            denied(lambda: worker.call("commit_frame", [
-                job["revision"], acks, json.dumps(state), json.dumps(invalid)
-            ]))
+            for invalid_fields in (dict(slot=32), dict(saber_source=0, saber_velocity=[1., 0., 0.]),
+                                   dict(saber_velocity=[0., 129., 0.]), dict(saber_velocity=[1., 0., 0.], saber_age_ms=151)):
+                invalid = dict(frame, contacts=[dict(frame["contacts"][0], **invalid_fields)])
+                denied(lambda: worker.call("commit_frame", [
+                    job["revision"], acks, json.dumps(state), json.dumps(invalid)
+                ]))
         worker.call("commit_frame", [job["revision"], acks, json.dumps(state), json.dumps(frame)])
         for seat in (a, b):
             rows = seat.rows()
@@ -3798,6 +3800,13 @@ def verify_contact_publication(worker, a, b, kernel):
         for seat in (a, b):
             rows = seat.client.rows("action_contact_scene")
             assert next(r for r in rows if r["slot"] == 3)["saber_source"] == source
+            strike = next(r for r in seat.client.rows("action_strike_scene") if r["slot"] == 3)
+            if kind == "saber-hit":
+                assert math.dist(strike["saber_velocity"], target["saber_velocity"]) < 1e-4
+                assert math.dist(strike["saber_velocity"], (0., 0., 0.)) > 0.01
+                assert strike["saber_age_ms"] == round(50 * (state["clock"] - target["clash"][0] + 1 - target["saber_contact_fraction"]))
+            else:
+                assert strike["saber_velocity"] == [] and strike["saber_age_ms"] == 0
     # Resolve an actual held guard and a timed parry. Both observers need the
     # attacking blade even when the defender stays in its guard animation.
     for guard_age in (6, 2):
@@ -4138,6 +4147,7 @@ def live(endpoint, wasm, kernel):
         denied(lambda: a.client.call("commit_frame", [0, [0, 0], "{}", "{}"]))
         denied(lambda: outsider.rows("arena"))
         assert outsider.rows("action_impact_scene") == []
+        assert outsider.rows("action_strike_scene") == []
         denied(lambda: outsider.rows("last_bolt_hit"))
         denied(lambda: outsider.rows("contact"))
         denied(lambda: a.client.rows("contact"))

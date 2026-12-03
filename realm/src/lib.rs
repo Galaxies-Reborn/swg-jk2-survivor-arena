@@ -262,6 +262,7 @@ fn enter_session(ctx: &ReducerContext, pack: String, format: Option<&str>) -> Re
     ctx.db.lower_pose().slot().delete(p.slot);
     ctx.db.contact().slot().delete(p.slot);
     ctx.db.saber_source().slot().delete(p.slot);
+    ctx.db.saber_velocity().slot().delete(p.slot);
     ctx.db.last_bolt_hit().slot().delete(p.slot);
     p.inputs.clear();
     p.online = true;
@@ -391,12 +392,23 @@ struct FrameContact {
     saber_source: u8,
     #[serde(default)]
     bolt_direction: Option<[f32; 3]>,
+    #[serde(default)]
+    saber_velocity: Option<[f32; 3]>,
+    #[serde(default)]
+    saber_age_ms: u16,
 }
 #[spacetimedb::table(accessor=saber_source,private)]
 pub struct SaberSource {
     #[primary_key]
     slot: u8,
     source: u8,
+}
+#[spacetimedb::table(accessor=saber_velocity,private)]
+pub struct SaberVelocity {
+    #[primary_key]
+    slot: u8,
+    velocity: Vec<f32>,
+    age_ms: u16,
 }
 #[spacetimedb::table(accessor=last_bolt_hit,private)]
 pub struct LastBoltHit {
@@ -481,7 +493,7 @@ pub fn commit_frame(
         }
     }
     let mut contact_slots = std::collections::BTreeSet::new();
-    for FrameContact { contact, saber_source, bolt_direction } in frame.contacts {
+    for FrameContact { contact, saber_source, bolt_direction, saber_velocity, saber_age_ms } in frame.contacts {
         if !ids.contains(&contact.slot) || !contact_slots.insert(contact.slot)
             || saber_source > 32 || saber_source == contact.slot
             || [contact.x, contact.y, contact.z].iter().any(|v| !v.is_finite() || v.abs() > 128.) {
@@ -513,6 +525,20 @@ pub fn commit_frame(
                 ctx.db.last_bolt_hit().insert(LastBoltHit { slot: contact.slot, segment });
             }
         }
+        let prior_velocity = ctx.db.saber_velocity().slot().find(contact.slot);
+        if let Some(velocity) = saber_velocity {
+            if saber_source == 0 || saber_age_ms > 150 || velocity.iter().any(|v| !v.is_finite() || v.abs() > 128.) {
+                return Err("invalid saber velocity".into());
+            }
+            let row = SaberVelocity { slot: contact.slot, velocity: velocity.to_vec(), age_ms: saber_age_ms };
+            match prior_velocity {
+                Some(old) if old.velocity != velocity || old.age_ms != saber_age_ms => { ctx.db.saber_velocity().slot().update(row); }
+                None => { ctx.db.saber_velocity().insert(row); }
+                _ => {}
+            }
+        } else if prior_velocity.is_some() {
+            ctx.db.saber_velocity().slot().delete(contact.slot);
+        }
         let prior = ctx.db.saber_source().slot().find(contact.slot);
         if saber_source == 0 {
             if prior.is_some() { ctx.db.saber_source().slot().delete(contact.slot); }
@@ -531,6 +557,7 @@ pub fn commit_frame(
         if !contact_slots.contains(&old.slot) {
             ctx.db.contact().slot().delete(old.slot);
             ctx.db.saber_source().slot().delete(old.slot);
+            ctx.db.saber_velocity().slot().delete(old.slot);
         }
     }
     let mut lower_slots = std::collections::BTreeSet::new();
@@ -599,6 +626,26 @@ pub fn impact_scene(ctx: &ViewContext) -> Vec<ImpactSceneRow> {
     contact_scene(ctx).into_iter().map(|ContactSceneRow { slot, actor, saber_source }| {
         let bolt = ctx.db.last_bolt_hit().slot().find(slot).map_or_else(Vec::new, |hit| hit.segment);
         ImpactSceneRow { slot, actor, saber_source, bolt }
+    }).collect()
+}
+
+#[derive(SpacetimeType)]
+pub struct StrikeSceneRow {
+    slot: u8,
+    actor: Avatar,
+    saber_source: u8,
+    bolt: Vec<f32>,
+    saber_velocity: Vec<f32>,
+    saber_age_ms: u16,
+}
+
+#[spacetimedb::view(accessor=action_strike_scene,public,primary_key=slot)]
+pub fn strike_scene(ctx: &ViewContext) -> Vec<StrikeSceneRow> {
+    impact_scene(ctx).into_iter().map(|ImpactSceneRow { slot, actor, saber_source, bolt }| {
+        let (saber_velocity, saber_age_ms) = if saber_source == 0 { (Vec::new(), 0) } else {
+            ctx.db.saber_velocity().slot().find(slot).map_or_else(|| (Vec::new(), 0), |v| (v.velocity, v.age_ms))
+        };
+        StrikeSceneRow { slot, actor, saber_source, bolt, saber_velocity, saber_age_ms }
     }).collect()
 }
 
