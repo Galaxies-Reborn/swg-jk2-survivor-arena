@@ -492,7 +492,8 @@ def wall_reactions(kernel):
     for x, blocked in ((0., True), (5.5, False)):
         attacker = actor(1, x, -1.15, 0)
         attacker.update(cell=1, clip="overhead", age=4, duration=10)
-        defender = actor(3, x, .95, 0)
+        # Align the opposing edge with the humanoid wrist on this vertical cut.
+        defender = actor(3, x - .15, .95, 0)
         defender.update(cell=1, clip="overhead", age=4, duration=10, yaw=math.pi)
         assert nav.clear(attacker, defender)
         melee(attacker, [defender], 10, nav)
@@ -500,7 +501,7 @@ def wall_reactions(kernel):
         assert attacker["health"] == defender["health"] == 100
     # The far end of the defender's blade touches the panel, while the
     # exposed part still crosses the attacker's blade in front of it.
-    attacker = actor(1, -.3, -1.2, 0)
+    attacker = actor(1, -.6, -1.4, 0)
     defender = actor(3, .3, -.7, 0)
     for fighter, yaw in ((attacker, .6), (defender, -.6)):
         fighter.update(cell=1, clip="overhead", age=4, duration=10, yaw=yaw)
@@ -2501,7 +2502,20 @@ def rules(kernel):
     s = fresh()
     spawn_wave(s)
     p = actor(1, 0, 0, 0)
-    e = actor(3, 0, 1.1, 2)
+    # An equipped overhead rolls from a raised wrist to a low forward guard.
+    # Exercise the fourth seat as well as the ordinary player slot.
+    for slot in (1, 32):
+        pose = actor(slot, 0., 0., 0)
+        pose.update(clip="overhead", age=2, duration=8)
+        high, high_tip = blade(pose, 1.)
+        pose["age"] = 6
+        low, low_tip = blade(pose, .5)
+        assert high_tip[1] > high[1] + .5 and low_tip[1] < low[1] - .3
+        assert high[1] > low[1] + .4 and high[2] > low[2] > 0.
+        assert high[0] < -.1 and abs(high[0] - low[0]) < 1e-6
+        for grip, end in ((high, high_tip), (low, low_tip)):
+            assert abs(math.dist(grip, end) - .99) < 1e-6 and end[2] > grip[2]
+    e = actor(3, -.15, 1.4, 2)
     p.update(clip="overhead", age=4)
     melee(p, [e], 5)
     melee(p, [e], 5)
@@ -2510,10 +2524,10 @@ def rules(kernel):
     assert len(contact_traces(e, 5)) == 3
     assert contact_traces(e, 6) != contact_traces(e, 5) and not contact_traces(e, 8)
     assert e["health"] == 68
-    assert abs(e["clash"][3] - (1.1 - 0.45)) < 1e-6
-    inside = actor(5, 0., 0.3, 2)
+    assert abs(e["clash"][3] - (1.4 - 0.45)) < 1e-6
+    inside = actor(5, -.15, 0.65, 2)
     melee(p, [inside], 5)
-    assert abs(inside["clash"][3] - (0.3 + 0.45)) < 1e-6
+    assert abs(inside["clash"][3] - (0.65 + 0.45)) < 1e-6
     rear = actor(4, 0, -1.0, 2)
     melee(p, [rear], 5)
     assert rear["health"] == 100 and not contact_traces(rear, 5)
@@ -2525,7 +2539,7 @@ def rules(kernel):
     duel = fresh()
     spawn_wave(duel)
     assert duel["enemies"][0]["style"] == 0
-    attacker = actor(3, 0, 1, 0)
+    attacker = actor(3, -.15, 2.1, 0)
     attacker.update(yaw=math.pi, clip="overhead", age=4, duration=10)
     crossed = actor(1, 0, 0, 0)
     crossed.update(clip="overhead", age=4, duration=10)
@@ -2556,7 +2570,7 @@ def rules(kernel):
             assert diagonal["contact_kind"] == "clash" and diagonal["clash"][0] == 10
             assert returning["rebound_pose"].startswith("rebound-")
             assert diagonal["rebound_pose"].startswith("clash-")
-    attacker.update(clip="overhead", age=4, duration=10, landed=[])
+    attacker.update(x=0., z=1., clip="overhead", age=4, duration=10, landed=[])
     defender = actor(1, 0, 0, 0)
     defender.update(clip="guard", age=2, duration=10)
     melee(attacker, [defender], 10)
@@ -3535,11 +3549,12 @@ def verify_contact_publication(worker, a, b, kernel):
     # Resolve a real blade clash before stepping the normal scene publisher.
     state = fresh()
     state["clock"] = 9
-    target = actor(3, 0, 1, 0)
+    target = actor(3, -.15, 2.1, 0)
     target.update(yaw=math.pi, clip="overhead", age=4, duration=10)
     striker = actor(1, 0, 0, 0)
     striker.update(clip="overhead", age=4, duration=10)
     melee(striker, [target], state["clock"])
+    assert target["contact_kind"] == "clash" and target["health"] == 100
     tick, *point = target["clash"]
     state["enemies"] = [target]
     state.update(phase="fighting", bolts=[dict(pos=[3., 1.4, 0.], dir=[1., 0., 0.], damage=14, life=15)])
@@ -3619,11 +3634,11 @@ def verify_contact_publication(worker, a, b, kernel):
     for dodge in (False, True):
         defender = actor(3, 0., 0., 0)
         defender.update(clip="guard", age=2, duration=10)
-        striker = actor(2, 0., 1., 0)
+        striker = actor(2, -.15, 1., 0)
         striker.update(yaw=math.pi, clip="overhead", age=4, duration=10)
         tick = state["clock"]
         melee(striker, [defender], tick)
-        striker["z"] = 2.15
+        striker.update(x=0., z=2.15)
         state["players"] = {"1": actor(1, 0., -0.8, 0), "2": striker}
         state.update(enemies=[defender], phase="fighting", bolts=[], arrivals=[])
         for age in range(1, 9):

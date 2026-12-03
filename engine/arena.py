@@ -1182,6 +1182,16 @@ def blade(actor, frame_fraction):
         reach = near + (extended - near) * t
         height = high + (low - high) * t
         return compact_blade(actor, yaw, height, reach, angle + (-0.44 - angle) * t)
+    if actor["clip"] == "overhead" and actor["slot"] in versus.SLOTS:
+        # The humanoid wrist extends above the chest, then draws back as
+        # the blade rolls through level. The grip stays left of the aim line.
+        descent = min(1., t / 0.80)
+        descent *= descent * (3. - 2. * descent)
+        height = 1.22 - 0.53 * descent
+        reach = 0.77 - 0.28 * descent
+        grip_yaw = yaw - math.atan2(OVERHEAD_GRIP_OFFSET, reach)
+        return compact_blade(actor, grip_yaw, height, math.hypot(reach, OVERHEAD_GRIP_OFFSET),
+                             0.65 - 1.08 * descent, edge_yaw=yaw)
     y = actor["y"] + actor.get("ground", 0.0) + top + (bottom - top) * t
 
     def point(distance):
@@ -1271,6 +1281,9 @@ def contact_side(fighter, x, z):
     lateral = (x - fighter["x"]) * math.cos(fighter["yaw"]) - (
         z - fighter["z"]
     ) * math.sin(fighter["yaw"])
+    if fighter["clip"] == "overhead" and fighter["slot"] in versus.SLOTS and not fighter.get("short_preset"):
+        # The humanoid vertical stroke is centered on the grip line.
+        lateral += OVERHEAD_GRIP_OFFSET
     if abs(lateral) < 0.10:
         return "top"
     return "left" if lateral > 0 else "right"
@@ -1294,6 +1307,7 @@ SHORT_OVERHEAD = {"ewok": (0.60, 0.43, 0.38, 0.48, 0.55),
 SHORT_RETURN_REACH = {"ewok": (0.56, 0.54), "jawa": (0.58, 0.43)}
 # Local retail incapacitation clips span 15 and 22 frames at 30 Hz.
 SHORT_FALL_MS = {"ewok": 500, "jawa": 733}
+OVERHEAD_GRIP_OFFSET = 0.15
 HUMANOID_HIT_VOLUME = (0.45, 1.88, 1.05)
 
 
@@ -1421,8 +1435,8 @@ def melee(p, enemies, now, nav=None, paths=None, look_starts=None):
                     # cut. Its visual recovery can be interrupted by a riposte.
                     _, x, _, z = e["clash"]
                     timed_parry(e, now, x, z, defender)
-                    start(p, "stagger", 7, now)
                     side = contact_side(attacker, x, z)
+                    start(p, "stagger", 7, now)
                     p["rebound_pose"] = "blocked-" + side
                     p["rebound_sector"] = CONTACT_SECTORS[side]
                     p["follow_until"] = -1
