@@ -1681,6 +1681,14 @@ def rules(kernel):
     assert tip[0] < wrist[0] < 0. and tip[1] > wrist[1]
     assert math.isclose(math.dist(wrist, tip), .99)
     assert blade(dict(standing, age=3), .5) is None
+    forehand = dict(standing, clip="cut-right")
+    assert blade(dict(forehand, age=3), .75) is None
+    wrist, tip = blade(dict(forehand, age=4), 0.)
+    assert wrist[0] < 0. < tip[0] and tip[1] > wrist[1]
+    wrist, tip = blade(dict(forehand, age=6), .25)
+    assert tip[0] < wrist[0] < 0. and 1.07 < wrist[1] - forehand["ground"] < 1.13
+    assert math.isclose(math.dist(wrist, tip), .99)
+    assert blade(dict(forehand, age=7), .5) is None
     neutral_attack = dict(release, button="attack")
     hint = pack["windups"]["0"]["attack"]["recovery"]
     assert hint["neutral"] == {"recover-" + clip: RETURN_CUT[clip] for clip in RECOVERY_TICKS}
@@ -2114,8 +2122,7 @@ def rules(kernel):
                 assert blade(pose, 1.) is None
                 pose["age"] = 4
                 segment = blade(pose, 1.)
-                expected_length = .99 if following == "cut-left" else 1.07
-                assert math.isclose(math.dist(*segment), expected_length)
+                assert math.isclose(math.dist(*segment), .99)
                 tip = segment[1]
                 in_reach = actor(3, tip[0], tip[2], 2)
                 melee(pose, [in_reach], turn_state["clock"])

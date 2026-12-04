@@ -1243,6 +1243,20 @@ def blade(actor, frame_fraction):
                                  0.64 - 0.028 * middle, 0.409 + 0.030 * middle,
                                  0.27 - 0.10 * u - 0.09 * middle,
                                  edge_yaw=actor["yaw"] - 0.65 + 1.50 * turn)
+        if (linked_side and stride == "opening" and actor["clip"] == "cut-right"
+                and full_height and not wall_return and not actor.get("scrape_return")
+                and not actor.get("overhead_forehand")):
+            # The prepared forehand starts with the wrist already across the
+            # chest. The edge turns inward only after the outward pickup.
+            if not 0.36 <= phase <= end_phase:
+                return None
+            u = (phase - 0.36) / (end_phase - 0.36)
+            turn = u * u * (2.4 - 1.4 * u)
+            middle = 4. * u * (1. - u)
+            return compact_blade(actor, actor["yaw"] - 0.21 - 0.84 * turn,
+                                 1.17 - 0.055 * u - 0.035 * middle, 0.62,
+                                 0.25 * (1. - u) ** 2 + 0.035 * u * u,
+                                 edge_yaw=actor["yaw"] + 0.27 - 1.45 * turn)
         if (stride == "opening" and actor["clip"] == "cut-right"
                 and actor.get("short_preset") == "jawa" and actor["duration"] == 10):
             if not start_phase <= phase <= end_phase:
