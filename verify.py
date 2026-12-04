@@ -3473,9 +3473,11 @@ def verify_strafe_pivot(worker, a, b, kernel):
 
 def verify_moving_sweep(worker, a, b, kernel):
     # At 5.8 m/s, reversing input brakes through five distinct root positions.
-    # The old tick-end origin missed the first pair and hit the second pair.
+    # The moving tip grazes the forward pair during braking. Sampling only
+    # the final root loses those hits and adds contacts beyond the sweep.
     for clip, old_side, x, z, health in (
-        ("cut-right", 1, 1.0, 1.05, 68), ("cut-left", -1, -1.45, 0.40, 68),
+        ("cut-right", 1, 0.45, 1.925, 68), ("cut-left", -1, -1.45, 0.40, 68),
+        ("cut-right", 1, 1.0, 1.05, 100),
         ("cut-right", -1, 0.85, 1.85, 100), ("cut-left", 1, -1.60, 1.475, 100),
     ):
         fighter = actor(1, 0., 0., 0)
