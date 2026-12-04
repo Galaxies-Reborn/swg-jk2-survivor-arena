@@ -3415,14 +3415,18 @@ def verify_pitched_return(worker, a, b, kernel):
             fighter.update(epoch=a.epoch, clip=clip, age=3, duration=8, pitch=pitch, stride_swing="return")
             target, clear = (actor(slot, x, z, 2) for slot in (3, 4))
             # Stage the downward swing above the floor on the same relative geometry.
-            fighter["y"] = target["y"] = 0.5
+            fighter["y"] = target["y"] = 1.1
             clear["y"] = target["y"] - math.copysign(0.35, pitch)
             enemies = [target, clear]
             if clip == "cut-right":
-                # At this tick the pitched forehand clears the outer target.
-                outside = actor(5, -0.6, z, 2)
-                outside["y"] = target["y"]
-                enemies.append(outside)
+                # Both chase views show the striding forehand crossing the
+                # outer shoulder. Keep the original probes and also test
+                # clear space beyond the wrist's horizontal and vertical arc.
+                for slot, lateral, elevation in ((5, -0.6, 0.), (6, -1.25, 0.),
+                        (7, x, -math.copysign(1., pitch))):
+                    probe = actor(slot, lateral, z, 2)
+                    probe["y"] = target["y"] + elevation
+                    enemies.append(probe)
             for enemy in enemies:
                 start_action(enemy, "stagger", 12, 0)
             state.update(players={"1": fighter}, enemies=enemies, phase="fighting", wave=1)
@@ -3435,9 +3439,10 @@ def verify_pitched_return(worker, a, b, kernel):
             worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
             for observer in (a, b):
                 rows = {row["slot"]: row for row in observer.rows()}
-                assert rows[3]["health"] == 68 and rows[4]["health"] == 100
+                assert rows[3]["health"] == 68
+                assert rows[4]["health"] == (68 if clip == "cut-right" and pitch < 0 else 100)
                 if clip == "cut-right":
-                    assert rows[5]["health"] == 100
+                    assert [rows[slot]["health"] for slot in (5, 6, 7)] == [68, 100, 100]
                 cx, cy, cz = rows[3]["contact_point"]
                 assert 0.1 <= cy - target["y"] <= 1.88
                 assert math.isclose(math.hypot(cx - x, cz - z), 0.45, abs_tol=1e-5)
