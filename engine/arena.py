@@ -1006,6 +1006,13 @@ def controls(s, p, seat, k):
             elif b == "guard" and p["style"] == 0 and p["energy"] >= 8:
                 p["energy"] -= 8
                 start(p, "guard", PLAYER_GUARD_TICKS, now)
+                incoming = (enemy for enemy in cut_targets(s, p)
+                            if enemy["health"] and enemy["style"] == 0
+                            and enemy["clip"] in ("cut-left", "cut-right")
+                            and distance(p, enemy) <= 2. and faces(p, enemy) and faces(enemy, p))
+                striker = min(incoming, key=lambda enemy: (distance(p, enemy), enemy["slot"]), default=None)
+                if striker:
+                    p["guard_stance"] = striker["clip"].replace("cut-", "guard-low-", 1)
             elif b == "guard" and p["style"] == 1:
                 p["charge"] = now or 1
             elif b == "attack" and p["style"] == 1:

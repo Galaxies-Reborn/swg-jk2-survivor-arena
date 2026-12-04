@@ -2853,6 +2853,19 @@ def rules(kernel):
         assert duelist["clip"] == expected
     assert duelist["guard_ready"] == 40
     assert duelist["guard_stance"] == "guard-low-left"
+    for cut, z, facing, stance in (("cut-left", 1., math.pi, "guard-low-left"),
+                                    ("cut-right", 1., math.pi, "guard-low-right"),
+                                    ("overhead", 1., math.pi, None),
+                                    ("cut-right", -1., 0., None),
+                                    ("cut-left", 1., 0., None)):
+        player = actor(1, 0., 0., 0)
+        ally = actor(2, 0., 0.5, 0)
+        foe = actor(31, 0., z, 0)
+        ally.update(clip="cut-left", yaw=math.pi)
+        foe.update(clip=cut, yaw=facing)
+        match = dict(duel, versus="2v2", players={str(f["slot"]): f for f in (player, ally, foe)})
+        controls(match, player, dict(epoch=0, inputs=[dict(tap, button="guard")]), k)
+        assert player["clip"] == "guard" and player.get("guard_stance") == stance
     start_action(duelist, "stagger", 1, 14)
     assert "guard_stance" not in duelist
     pursue({"clock": 15}, duelist, [striker])
