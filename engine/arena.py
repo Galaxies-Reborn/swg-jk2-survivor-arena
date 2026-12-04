@@ -1299,8 +1299,6 @@ def blade(actor, frame_fraction):
         # before the right return begins. The direct return starts wider.
         if raised_return:
             start_yaw, end_yaw = -0.32, 0.90
-        elif direct_right_return:
-            start_yaw = -0.77
         top = bottom = 1.
     if not start_phase <= phase <= end_phase:
         return None
@@ -1370,9 +1368,19 @@ def blade(actor, frame_fraction):
     # The wrist comes out of the diagonal with the tip above the hand.
     # Level the blade through the return while the hand stays on its aim line.
     lift = 0.50 * (1. - t * t * (3. - 2. * t)) if raised_return else 0.
+    if direct_right_return and not actor.get("short_rig"):
+        # The wrist leads the edge on the striding forehand. The arm
+        # extends through center before folding into the opposite guard.
+        t -= 0.15 * t * (1. - t)
+        middle = 4. * t * (1. - t)
+        wrist = actor["yaw"] + 0.51 - 1.42 * t - 0.14 * middle
+        turn = t * (0.42 + 0.58 * t * (3. - 2. * t))
+        edge = actor["yaw"] + 1.02 - 2.10 * turn
+        return compact_blade(actor, wrist, 1.115 + 0.025 * middle,
+                             0.54 + 0.07 * t + 0.09 * middle,
+                             0.16 * (1. - t) ** 2 - 0.055 * middle, edge_yaw=edge)
     if direct_right_return:
-        # The carried wrist first brakes at the guard. On the 400 ms
-        # return both views cross the body's centerline near 200 ms.
+        start_yaw = -0.77
         t = t * t * (1.6 - 0.6 * t)
     elif stride:
         # A moving opening spends longer at the side guard. Its direct return

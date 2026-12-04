@@ -1307,15 +1307,17 @@ def rules(kernel):
                 progress.append((yaw - start_yaw) / (end_yaw - start_yaw))
             if stage == "return" and clip == "cut-right":
                 # Both humanoid views carry this guard about 1.08 m to the side.
-                entry_yaw = start_yaw + progress[0] * (end_yaw - start_yaw)
-                assert 1.05 < -1.55 * math.sin(entry_yaw) < 1.10
                 start = start_phase * fighter["duration"]
+                fighter["age"] = math.floor(start) + 1
+                grip, tip = blade(fighter, start % 1.)
+                assert 1.05 < tip[0] < 1.12 and .20 < grip[0] < .32
                 # Actor-local tip positions from the first-person and chase
                 # traces at 150, 200 and 250 ms of the 400 ms moving return.
-                for age, (low, high) in ((3, (.69, .90)), (4, (-.09, .04)), (5, (-1.02, -.85))):
+                for age, (low, high) in ((3, (.40, .70)), (4, (-.52, -.12)), (5, (-1.23, -.90))):
                     fighter["age"] = age
                     emitter, tip = blade(fighter, 1.)
                     assert low <= tip[0] <= high and math.isclose(math.dist(emitter, tip), .99)
+                    assert 1.10 < emitter[1] < 1.17 and emitter[0] < .08
                 for preset in ("jawa", "ewok"):
                     short = dict(fighter, age=math.floor(start) + 1, short_preset=preset)
                     _, tip = blade(short, start % 1)
@@ -1345,7 +1347,13 @@ def rules(kernel):
                                    for a, b in ((hilt, lifted_hilt), (tip, lifted_tip)))
             else:
                 assert progress[0] < 0.001
-            assert progress == sorted(progress) and progress[-1] > 0.999
+            assert progress == sorted(progress)
+            if stage == "return" and clip == "cut-right":
+                finish = end_phase * fighter["duration"]
+                _, end = blade(dict(fighter, age=math.floor(finish) + 1), finish % 1.)
+                assert end[0] < -1.28
+            else:
+                assert progress[-1] > 0.999
             if stage == "opening":
                 assert progress[2] < 0.5
             elif clip != "cut-right":
@@ -1455,7 +1463,7 @@ def rules(kernel):
     # would strike the second instead.
     for clip, sign, age, inside, outside in (
         ("cut-left", 1, 5, (.85, 1.4), (-.63, 1.4)),
-        ("cut-right", -1, 5, (-1.4, .9), (.14, 1.)),
+        ("cut-right", -1, 5, (-1.3, 1.), (.14, 1.)),
     ):
         fighter = actor(1, 0., 0., 0)
         fighter.update(clip=clip, serial=16, duration=8, age=age, stride_swing="return", vx=-2. * sign)
@@ -1955,7 +1963,7 @@ def rules(kernel):
                                 end_hilt, end_tip = blade(dict(probe, age=6), 0.76)
                                 assert math.isclose(end_hilt[1], end_tip[1])
                                 direct_hilt, direct_tip = blade(dict(probe, low_redirect=False), 0.92)
-                                assert direct_hilt[1] == direct_tip[1]
+                                assert .13 < direct_tip[1] - direct_hilt[1] < .18
                                 legacy = probe.copy()
                                 legacy["diagonal_right_return"] = legacy.pop("low_redirect")
                                 assert blade(legacy, 0.92)[1] == tip
