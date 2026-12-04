@@ -2855,6 +2855,10 @@ def rules(kernel):
     assert duelist["guard_stance"] == "guard-low-left"
     for cut, z, facing, stance in (("cut-left", 1., math.pi, "guard-low-left"),
                                     ("cut-right", 1., math.pi, "guard-low-right"),
+                                    ("up-left", 1., math.pi, "guard-high-right"),
+                                    ("down-left", 1., math.pi, "guard-high-right"),
+                                    ("up-right", 1., math.pi, None),
+                                    ("down-right", 1., math.pi, None),
                                     ("overhead", 1., math.pi, None),
                                     ("cut-right", -1., 0., None),
                                     ("cut-left", 1., 0., None)):

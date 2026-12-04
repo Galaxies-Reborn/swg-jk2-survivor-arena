@@ -10,6 +10,10 @@ from pathlib import Path
 DT = 0.05
 EYE_HEIGHTS = json.loads((Path(__file__).resolve().parents[1] / "camera/character-eye-height-m.json").read_bytes())
 PLAYER_GUARD_TICKS = 10
+# The diagonal guard carries the hilt at the defending shoulder, with the
+# blade forward across the incoming cut. Other cuts use the normal guard.
+GUARD_STANCE = {"cut-left": "guard-low-left", "cut-right": "guard-low-right",
+                "up-left": "guard-high-right", "down-left": "guard-high-right"}
 VOLLEY_GAP_TICKS = 5
 VOLLEY_RECOVERY_TICKS = 18
 RIPOSTE_DAMAGE = 44
@@ -1008,11 +1012,11 @@ def controls(s, p, seat, k):
                 start(p, "guard", PLAYER_GUARD_TICKS, now)
                 incoming = (enemy for enemy in cut_targets(s, p)
                             if enemy["health"] and enemy["style"] == 0
-                            and enemy["clip"] in ("cut-left", "cut-right")
+                            and enemy["clip"] in GUARD_STANCE
                             and distance(p, enemy) <= 2. and faces(p, enemy) and faces(enemy, p))
                 striker = min(incoming, key=lambda enemy: (distance(p, enemy), enemy["slot"]), default=None)
                 if striker:
-                    p["guard_stance"] = striker["clip"].replace("cut-", "guard-low-", 1)
+                    p["guard_stance"] = GUARD_STANCE[striker["clip"]]
             elif b == "guard" and p["style"] == 1:
                 p["charge"] = now or 1
             elif b == "attack" and p["style"] == 1:
@@ -2213,12 +2217,8 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
     # duelist can now see the next incoming cut before committing to an attack.
     if e["style"] == 0 and incoming_cut and faces(e, p):
         start(e, "guard", 7, now)
-        if p["clip"] in ("cut-left", "cut-right"):
-            e["guard_stance"] = p["clip"].replace("cut-", "guard-low-", 1)
-        elif p["clip"] in ("up-left", "down-left"):
-            # Meet the incoming diagonal with the hilt on the defending
-            # shoulder and the blade angled forward across the cut.
-            e["guard_stance"] = "guard-high-right"
+        if p["clip"] in GUARD_STANCE:
+            e["guard_stance"] = GUARD_STANCE[p["clip"]]
         e["guard_ready"] = now + 28
         return
     if ranged:
