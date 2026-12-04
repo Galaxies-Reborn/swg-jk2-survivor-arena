@@ -2925,6 +2925,13 @@ def rules(kernel):
         pose = frame["actors"][0]
         assert (pose["clip"], pose["serial"], pose["elapsed_ms"]) == (clip, 10, 50)
         assert pose["health"] == 100 and guard["clip"] == "guard"
+        neutral_cut = {"parry-right": "down-left", "parry-top": "overhead", "parry-left": "down-right"}[clip]
+        for forward, side, expected in ((0, 0, neutral_cut), (1, -1, "up-left")):
+            countering_guard = json.loads(json.dumps(guard))
+            controls(dict(duel, clock=12), countering_guard,
+                     dict(epoch=0, inputs=[dict(tap, forward=forward, side=side)]), k)
+            assert (countering_guard["clip"], countering_guard["duration"],
+                    countering_guard["strike_damage"]) == (expected, 6, 44)
     # The worker handles controls before resolving blade contact in the same tick.
     for response, expected in [
         ([], "up-left"),

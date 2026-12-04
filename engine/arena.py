@@ -86,6 +86,7 @@ QUADRANTS = dict(
 CONTACT_SECTORS = {"top": 0, "right": 2, "left": 6}
 CONTACT_RETURN = {QUADRANTS[clip][0]: clip for clip in ("overhead", "cut-left", "cut-right")}
 PARRY_RETURN = {"blocked-right": "cut-left", "blocked-left": "cut-right", "blocked-top": "overhead"}
+PARRY_COUNTER = {"parry-left": "down-right", "parry-right": "down-left", "parry-top": "overhead"}
 WALL_RETURN = {"wall-recoil-left": "cut-right", "wall-recoil-right": "cut-left"}
 SCRAPE_RETURN = {"recover-cut-left": "cut-right", "recover-cut-right": "cut-left"}
 
@@ -892,10 +893,10 @@ def controls(s, p, seat, k):
     if p.get("queued") == "attack" and steering is not None:
         p["queued_cut_axes"] = steering
     counter = p.get("riposte_until", -1) >= now
+    parry = p.get("parry_pose") if current == "guard" and counter else None
     if current == "guard" and counter:
         # Contact resolves after controls. Honor the press from that exact
         # contact tick on the next update, after publishing the parry pose.
-        parry = p.get("parry_pose")
         if (previous_guard_press and parry and p.get("queued") not in ("switch", "guard")
                 and not any(button in ("attack", "guard", "switch") for button in taps)
                 and previous_guard_press[0] == parry[0] == now - 1):
@@ -935,6 +936,10 @@ def controls(s, p, seat, k):
                 natural_return = PARRY_RETURN.get(p.get("rebound_pose"))
         if not (forward or side) and natural_return is None and release_axes is not None:
             forward, side = release_axes
+        if parry:
+            # The incoming side supplies the start quadrant of a neutral
+            # riposte. Directional input still chooses the player's cut.
+            natural_return = PARRY_COUNTER.get(parry[1], natural_return)
         requested = (
             natural_return
             if natural_return and not (forward or side)
