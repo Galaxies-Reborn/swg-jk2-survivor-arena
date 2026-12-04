@@ -138,11 +138,11 @@ The optional `motion/return-grip-m.json` maps a linked cut to a grip offset in m
 
 The optional `motion/character-opening-native-pose.json` sets the attachment weight for lateral first-person cuts started from locomotion or rest. The Jawa forehand follows the locally retargeted wrist at full weight through its opening sweep.
 
-The optional `motion/character-return-elevation-deg.json` steers the first-person blade through a specified elevation at mid-cut. Negative values lower the tip relative to the aim line. Both Jedi presets use a -12 degree backhand target to bring the animated tip through the level of the hit sweep. The correction eases out toward the finish.
+The optional `motion/character-return-elevation-deg.json` steers the first-person blade through a specified elevation at mid-cut. Negative values lower the tip relative to the aim line. Both Jedi presets use a -6 degree backhand target to bring the animated tip through the level of the hit sweep. The correction eases out toward the finish.
 
 The optional `motion/character-return-reach-m.json` sets a horizontal wrist reach in metres for a linked first-person cut. Both Jedi presets draw the backhand grip inward toward a 0.56 m radius through mid-cut, then release it toward the next swing.
 
-The optional `motion/character-return-phase-ms.json` overrides the linked-cut timing offset for an individual character and cut. Both Jedi presets use a −32 ms backhand offset through the middle of the cut. The timing adjustment eases to zero at both ends.
+The optional `motion/character-return-phase-ms.json` overrides the linked-cut timing offset for an individual character and cut. Both Jedi presets use a 48 ms backhand lead through the middle of the cut. The timing adjustment eases to zero at both ends.
 
 The optional motion/preparation-turn-rad-s.json file sets the preferred peak first-person turn speed for a named lateral preparation, in radians per second. A wider redirect gets more time to turn the wrist, up to 200 ms. The next authorized strike can take over immediately.
 
