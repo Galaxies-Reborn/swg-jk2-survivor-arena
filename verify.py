@@ -17,6 +17,7 @@ from engine.arena import (
     JUMP_FLIGHT,
     RECOVERY_TICKS,
     RETURN_CUT,
+    SABER_CORE_RADIUS,
     STRIDE_SWEEPS,
     Kernel,
     controls,
@@ -1614,6 +1615,8 @@ def rules(kernel):
         assert math.isclose(saber_body_contact(hilt, tip, body)[1], hit_y)
     assert saber_body_contact((0.46, 0., 0.), (0.46, 2., 0.), body) is None
     duelist = actor(2, 0., 9.5, 0)
+    weapon = next(p for p in json.loads((ROOT / "action-pack.json").read_bytes())["props"] if 0 in p["styles"])
+    assert weapon["beams"][0]["radius"] == SABER_CORE_RADIUS
     # This forehand tip clipped the circular envelope outside the visible sleeve.
     opening = ((-1.163, 1.19, 8.911), (-.442, 1.432, 9.545))
     assert saber_body_contact(*opening, duelist) is None
@@ -1634,6 +1637,21 @@ def rules(kernel):
         for start, boundary in ((at(0., .6), at(0., .24)), (at(.6, 0.), at(.32, 0.))):
             hit = saber_body_contact(start, at(0., 0.), duelist)
             assert hit and math.dist(hit, boundary) < 1e-6
+        for side in (-1, 1):
+            along = side * (.24 + .0165)
+            shaft = (at(-.4, along), at(.4, along))
+            assert saber_body_contact(*shaft, duelist) is None
+            hit = saber_body_contact(*shaft, duelist, core_radius=SABER_CORE_RADIUS)
+            assert hit and math.dist(hit, at(0., side * .24)) < 1e-6
+            class ThinPanel:
+                def blade_wall(self, cell, axis, surface):
+                    assert math.dist(axis, at(0., along)) < 1e-6
+                    assert math.dist(surface, hit) < 1e-6
+                    return True
+            assert saber_body_contact(*reversed(shaft), duelist, core_radius=SABER_CORE_RADIUS, nav=ThinPanel()) is None
+            outside = side * (.24 + SABER_CORE_RADIUS + .001)
+            assert saber_body_contact(at(-.4, outside), at(.4, outside), duelist, core_radius=SABER_CORE_RADIUS) is None
+            assert saber_body_contact(at(.2, along), at(.4, along), duelist, core_radius=SABER_CORE_RADIUS) is None
     for preset, radius, crown, aim in (("jawa", .30, 1.05, .66), ("ewok", .40, 1.35, .83)):
         body = actor(1, 0., 3., 0)
         body.update(short_preset=preset, ground=.4, y=.25)

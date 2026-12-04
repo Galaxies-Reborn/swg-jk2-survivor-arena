@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 
 DT = 0.05
+SABER_CORE_RADIUS = 0.018  # Metres, matching the arena saber in action-pack.json.
 EYE_HEIGHTS = json.loads((Path(__file__).resolve().parents[1] / "camera/character-eye-height-m.json").read_bytes())
 PLAYER_GUARD_TICKS = 10
 # The diagonal guard carries the hilt at the defending shoulder, with the
@@ -1573,7 +1574,7 @@ def hit_volume(target):
     return SHORT_HIT_VOLUMES.get(target.get("short_preset"), HUMANOID_HIT_VOLUME)
 
 
-def saber_body_contact(hilt, tip, target):
+def saber_body_contact(hilt, tip, target, *, core_radius=0., nav=None):
     """Find the finite blade's contact with the target's current melee volume."""
     dx, dy, dz = tip[0] - hilt[0], tip[1] - hilt[1], tip[2] - hilt[2]
     x, z = target["x"] - hilt[0], target["z"] - hilt[2]
@@ -1589,8 +1590,10 @@ def saber_body_contact(hilt, tip, target):
     if resting_duelist:
         sine, cosine = math.sin(target["yaw"]), math.cos(target["yaw"])
 
+        width, depth, shoulder = 0.32, 0.24, 1.51
+
         def in_stance(x, z):
-            return ((cosine * x - sine * z) / 0.32, (sine * x + cosine * z) / 0.24)
+            return ((cosine * x - sine * z) / width, (sine * x + cosine * z) / depth)
 
         x, z = in_stance(x, z)
         axis_x, axis_z = in_stance(dx, dz)
@@ -1604,7 +1607,31 @@ def saber_body_contact(hilt, tip, target):
         cross = x * axis_z - z * axis_x
         discriminant = radius_sq * horizontal - cross * cross
         if discriminant < 0.:
-            return None
+            if not resting_duelist or core_radius <= 0.:
+                return None
+            # The side of a finite blade can touch the torso while its
+            # centre line still misses. Find the ellipse's supporting
+            # point facing the shaft, in metres in the defender's stance.
+            hx, hz = -x * width, -z * depth
+            sx, sz = axis_x * width, axis_z * depth
+            length = math.hypot(sx, sz)
+            nx, nz = -sz / length, sx / length
+            distance = nx * hx + nz * hz
+            if distance < 0.:
+                nx, nz, distance = -nx, -nz, -distance
+            support = math.hypot(width * nx, depth * nz)
+            if distance - support > core_radius:
+                return None
+            wx, wz = width**2 * nx / support, depth**2 * nz / support
+            t = ((wx - hx) * sx + (wz - hz) * sz) / (length * length)
+            if not (0. <= t <= 1. and .1 <= y + t * dy <= shoulder):
+                return None
+            point = (target["x"] + cosine * wx + sine * wz,
+                     hilt[1] + t * dy, target["z"] - sine * wx + cosine * wz)
+            axis_point = (hilt[0] + t * dx, point[1], hilt[2] + t * dz)
+            if nav and nav.blade_wall(target.get("cell"), axis_point, point):
+                return None
+            return point
         center = x * axis_x + z * axis_z
         half = math.sqrt(discriminant)
         entry, leave = (center - half) / horizontal, (center + half) / horizontal
@@ -1620,7 +1647,6 @@ def saber_body_contact(hilt, tip, target):
     if resting_duelist:
         # The hood narrows above the shoulders. A half ellipsoid shares the
         # torso's cross section and tangent at the shoulder line.
-        shoulder = 1.51
         above_entry = y + dy * max(0., entry) > shoulder
         above_leave = y + dy * min(1., leave) > shoulder
         if above_entry or above_leave:
@@ -1713,7 +1739,7 @@ def melee(p, enemies, now, nav=None, paths=None, look_starts=None):
                     e["contact_kind"] = "clash"
                     e["clash_source"] = p["slot"]
                     return
-            contact = saber_body_contact(hilt, tip, defender)
+            contact = saber_body_contact(hilt, tip, defender, core_radius=0. if wall else SABER_CORE_RADIUS, nav=nav)
             if contact is None:
                 if e["slot"] in overlap:
                     overlap.remove(e["slot"])
@@ -1766,8 +1792,12 @@ def melee(p, enemies, now, nav=None, paths=None, look_starts=None):
                 dt = DT / intervals
             if neighbor and basis:
                 grip, end = previous_blade
-                span = math.dist(grip, end)
-                u = min(1., math.dist(grip, contact) / span) if span else 0.
+                shaft = tuple(b - a for a, b in zip(grip, end))
+                span_sq = sum(v * v for v in shaft)
+                # A side graze reports a point on the clothing. Follow the
+                # nearest shaft point when computing its recoil velocity.
+                along = sum((c - a) * v for c, a, v in zip(contact, grip, shaft))
+                u = max(0., min(1., along / span_sq)) if span_sq else 0.
                 velocity = tuple(((1. - u) * (neighbor[0][i] - basis[0][i])
                                   + u * (neighbor[1][i] - basis[1][i])) / dt for i in range(3))
             e["saber_velocity"] = velocity if velocity and max(map(abs, velocity)) <= 128. else None
