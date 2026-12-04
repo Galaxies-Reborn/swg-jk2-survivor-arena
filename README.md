@@ -138,6 +138,8 @@ The optional `motion/return-grip-m.json` maps a linked cut to a grip offset in m
 
 The optional `motion/character-opening-native-pose.json` sets the attachment weight for lateral first-person cuts started from locomotion or rest. The Jawa forehand follows the locally retargeted wrist at full weight through its opening sweep.
 
+Packaging also writes `motion/character-return-bearing.json`. For the two Jedi presets it samples nine horizontal blade directions from the simulation's 400 ms strafe backhand. The first-person client blends toward those directions with a visual lead that grows from 30 to 70 ms through the sweep, then releases the wrist into recovery. The realm still resolves each hit.
+
 The optional `motion/character-return-elevation-deg.json` steers the first-person blade through a specified elevation at mid-cut. Negative values lower the tip relative to the aim line. Both Jedi presets use a -6 degree backhand target to bring the animated tip through the level of the hit sweep. The correction eases out toward the finish.
 
 The optional `motion/character-return-reach-m.json` sets a horizontal wrist reach in metres for a linked first-person cut. Both Jedi presets draw the backhand grip inward toward a 0.56 m radius through mid-cut, then release it toward the next swing.

@@ -1,6 +1,7 @@
 """Build a location-specific presentation from the shared arena pack."""
 import argparse
 import json
+import math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -27,6 +28,25 @@ def pack_name(level):
     return "swg-jk2-survivor-arena" if level == "cantina" else f"swg-jk2-survivor-{level}"
 
 
+def moving_backhand_bearings():
+    from engine.arena import DT, STRIDE_SWEEPS, blade
+
+    actor = dict(slot=1, duration=8, clip="cut-left", stride_swing="return",
+                 x=0., y=0., z=0., yaw=0., pitch=0.)
+    start, end, *_ = STRIDE_SWEEPS["return"][actor["clip"]]
+    angles = []
+    for i in range(9):
+        tick = (start + (end - start) * i / 8) * actor["duration"]
+        actor["age"] = int(tick) + 1
+        hilt, tip = blade(actor, tick % 1)
+        angles.append(round(math.degrees(math.atan2(tip[0] - hilt[0], tip[2] - hilt[2])), 4))
+    duration_ms = round(actor["duration"] * DT * 1000)
+    # Give the filtered first-person wrist more lead as the strike accelerates.
+    guide = {"duration_ms": duration_ms, "start_phase": start - 30 / duration_ms,
+             "end_phase": end - 70 / duration_ms, "degrees": angles}
+    return {preset: {actor["clip"]: guide} for preset in ("jedi-male", "jedi-female")}
+
+
 def presentation_files(level):
     if level == "cantina":
         yield "ui/campaign/atlas.json", (ROOT / "career/atlas.json").read_bytes()
@@ -39,6 +59,7 @@ def presentation_files(level):
     yield "motion/switch-lift.json", (ROOT / "motion/switch-lift.json").read_bytes()
     yield "motion/character-return-elevation-deg.json", (ROOT / "motion/character-return-elevation-deg.json").read_bytes()
     yield "motion/character-return-reach-m.json", (ROOT / "motion/character-return-reach-m.json").read_bytes()
+    yield "motion/character-return-bearing.json", json.dumps(moving_backhand_bearings()).encode("utf-8")
     yield "motion/character-return-phase-ms.json", (ROOT / "motion/character-return-phase-ms.json").read_bytes()
     yield "motion/character-return-framing.json", (ROOT / "motion/character-return-framing.json").read_bytes()
     yield "motion/character-return-native-pose.json", (ROOT / "motion/character-return-native-pose.json").read_bytes()
