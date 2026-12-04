@@ -2350,6 +2350,8 @@ def step(state, seats, k):
         s["wait"] -= 1
         if s["wait"] <= 0:
             spawn_wave(s, k.navigation)
+        else:
+            trails = projectiles(s, k.navigation, active)
     if s["phase"] == "fighting":
         if s.get("arrivals") and s["clock"] >= s["next_arrival"]:
             encounter = ENCOUNTERS[(s["wave"] - 1) % len(ENCOUNTERS)]

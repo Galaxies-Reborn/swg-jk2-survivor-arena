@@ -1169,6 +1169,19 @@ def verify_worker_retry_clock():
 
 def rules(kernel):
     verify_worker_retry_clock()
+    # A shot fired between waves travels one segment per tick, including
+    # the tick that opens the doors for the next wave.
+    blaster = Kernel(kernel)
+    state = dict(fresh(), wait=2)
+    state["players"]["1"] = actor(1, 0., 0., 1)
+    shoot(state, state["players"]["1"], blaster, 0)
+    origin = state["bolts"][0]["pos"]
+    for phase in ("intermission", "fighting"):
+        state, scene = step(state, [dict(slot=1, epoch=0, inputs=[])], blaster)
+        assert state["phase"] == phase and scene["bolt_trail_count"] == 1
+        trace = scene["trails"][0]
+        assert trace[:3] == origin and math.isclose(math.dist(origin, trace[3:]), 18 * DT)
+        origin = trace[3:]
     versus_combat(Kernel(kernel))
     crossfire()
     staff_counters()
@@ -3034,11 +3047,13 @@ def verify_weapon_draw(worker, a, b, kernel):
                 # A worker may resume the draw from its persisted checkpoint.
                 state = json.loads(json.dumps(state))
                 for observer in (a, b):
-                    row = next(r for r in observer.rows() if r["slot"] == 1)
+                    rows = observer.rows()
+                    row = next(r for r in rows if r["slot"] == 1)
                     if tick <= 3:
                         assert row["clip"] == "idle", (tick, row)
                     if tick == 4:
                         assert row["clip"] == ("fire" if initial_style == 0 else "cut-left"), row
+                        assert next(r for r in rows if r["mine"])["bolt_trail_count"] == int(initial_style == 0)
                     if row["clip"] in ("fire", "cut-left"):
                         attacks.add(row["serial"])
             assert len(attacks) == 1 and len(state["bolts"]) == int(initial_style == 0)
