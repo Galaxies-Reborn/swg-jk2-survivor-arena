@@ -1668,6 +1668,13 @@ def rules(kernel):
     assert math.isclose(math.dist(grip, end), .99)
     assert blade(dict(backhand, age=3), .2) is None
     assert blade(dict(backhand, age=7), .1) is None
+    repeat = dict(backhand, stride_swing="opening")
+    grip, end = blade(repeat, 0.)
+    assert .58 < grip[1] - repeat["ground"] < .67
+    assert grip[1] < end[1] and end[0] < grip[0] < 0.
+    assert math.isclose(math.dist(grip, end), .99)
+    assert blade(dict(repeat, age=3), .5) is None
+    assert blade(dict(repeat, age=7), .5) is None
     neutral_attack = dict(release, button="attack")
     hint = pack["windups"]["0"]["attack"]["recovery"]
     assert hint["neutral"] == {"recover-" + clip: RETURN_CUT[clip] for clip in RECOVERY_TICKS}

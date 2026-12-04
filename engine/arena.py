@@ -1222,6 +1222,19 @@ def blade(actor, frame_fraction):
     )
     if stride:
         start_phase, end_phase, start_yaw, end_yaw = STRIDE_SWEEPS[stride][actor["clip"]]
+        if (linked_side and stride == "opening" and actor["clip"] == "cut-left"
+                and actor.get("short_preset") == "jawa" and not wall_return and not actor.get("scrape_return")):
+            if not start_phase <= phase <= end_phase:
+                return None
+            # The prepared repeat settles in the outside guard, then the tip
+            # overtakes the hand. Both stay near the short fighter's chest.
+            u = (phase - start_phase) / (end_phase - start_phase)
+            turn = (u * u / 0.52 if u < 0.26 else u - 0.13) / 0.87
+            middle = 4. * u * (1. - u)
+            return compact_blade(actor, actor["yaw"] - 0.69 + 1.15 * turn,
+                                 0.64 - 0.028 * middle, 0.409 + 0.030 * middle,
+                                 0.27 - 0.10 * u - 0.09 * middle,
+                                 edge_yaw=actor["yaw"] - 0.65 + 1.50 * turn)
         if (stride == "opening" and actor["clip"] == "cut-right"
                 and actor.get("short_preset") == "jawa" and actor["duration"] == 10):
             if not start_phase <= phase <= end_phase:
