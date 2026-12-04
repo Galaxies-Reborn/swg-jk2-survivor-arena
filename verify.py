@@ -1267,6 +1267,13 @@ def rules(kernel):
         for clip, (start_phase, end_phase, start_yaw, end_yaw) in sweeps.items():
             fighter = actor(1, 0., 0., 0)
             fighter.update(clip=clip, duration=10 if stage == "opening" else 8, stride_swing=stage)
+            if stage == "opening" and clip == "cut-left":
+                assert blade(dict(fighter, age=4), .25) is None
+                for age, limits in ((4, (-1.18, -.92)), (6, (-.10, .14)), (8, (.87, 1.08))):
+                    grip, tip = blade(dict(fighter, age=age), 1.)
+                    assert limits[0] < tip[0] < limits[1] and 1.09 < grip[1] < 1.21
+                    assert math.isclose(math.dist(grip, tip), .99)
+                fighter["short_preset"] = "ewok"
             if stage == "opening" and clip == "cut-right":
                 fighter["age"] = 3
                 assert blade(fighter, 1.) is None

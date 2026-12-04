@@ -1224,6 +1224,18 @@ def blade(actor, frame_fraction):
         start_phase, end_phase, start_yaw, end_yaw = STRIDE_SWEEPS[stride][actor["clip"]]
         jawa = actor.get("short_preset") == "jawa"
         full_height = not actor.get("short_rig") and not actor.get("short_preset")
+        if (full_height and stride == "opening" and actor["clip"] == "cut-left"
+                and actor["duration"] == 10 and actor["slot"] in (1, 2, 31, 32)):
+            if not start_phase <= phase <= end_phase:
+                return None
+            # In the running backhand the elbow stays forward while the blade
+            # crosses the aim line. The grip draws inward at the far guard.
+            u = (phase - start_phase) / (end_phase - start_phase)
+            wrist = actor["yaw"] - 0.74 + 1.16 * u
+            edge = actor["yaw"] - 1.02 + 1.82 * u
+            return compact_blade(actor, wrist, 1.19 - 0.08 * u * u,
+                                 0.65 - 0.07 * u ** 3,
+                                 0.05 - 0.12 * u + 0.15 * u ** 3, edge_yaw=edge)
         if (linked_side and stride == "opening" and actor["clip"] == "cut-left"
                 and (jawa or full_height) and not wall_return and not actor.get("scrape_return")):
             if not start_phase <= phase <= end_phase:
