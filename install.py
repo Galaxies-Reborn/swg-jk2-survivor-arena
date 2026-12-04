@@ -6,7 +6,7 @@ from pathlib import Path
 from levels import LEVELS, pack_name, presentation_files
 
 
-def install(client, profile, level=None):
+def install(client, profile, level=None, campaign_art=None):
     if not client.is_dir():
         raise ValueError("Client root must exist")
     if profile.name not in tuple(f"player-{n}.json" for n in range(1,5)):
@@ -31,6 +31,9 @@ def install(client, profile, level=None):
             destination = pack / name
             destination.parent.mkdir(exist_ok=True, parents=True)
             destination.write_bytes(data)
+    if level == "cantina" and campaign_art is not None:
+        from career.install_atlas import install as install_atlas
+        install_atlas(campaign_art, pack)
     if not target.exists():
         with target.open("xb") as f:
             f.write(profile.read_bytes())
@@ -42,5 +45,6 @@ if __name__ == "__main__":
     ap.add_argument("client", type=Path)
     ap.add_argument("profile", type=Path)
     ap.add_argument("--level", choices=LEVELS)
+    ap.add_argument("--campaign-art", type=Path, help="Local directory with the port and room art plates")
     args = ap.parse_args()
-    install(args.client, args.profile, args.level)
+    install(args.client, args.profile, args.level, args.campaign_art)

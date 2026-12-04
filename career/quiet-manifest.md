@@ -10,9 +10,9 @@ The final opponents belong to a clandestine Sith sect on the frontier. Its maste
 
 ## The twelve duels
 
-The interactive atlas uses an illustrated port district and twelve interior floor plans. Select a numbered seal to inspect the entrance, approach and dueling ground. In the local art preview, advancing a chapter moves the player's token along the port route. A portrait can replace the token's hooded face. The preview's controls do not write career outcomes to the realm.
+The native Bevy lobby displays an illustrated port district and twelve interior floor plans. Choose **Campaign map** and select a numbered seal to inspect the opponent, approach and dueling ground. The portrait follows the route to the selected briefing. Browsing the atlas does not award a victory.
 
-Build the standalone HTML from this directory with `python build_atlas.py ART_DIRECTORY OUTPUT.html`. The two original local art plates are `port.webp` and `rooms.webp`. The latter contains four columns and three rows in chapter order. The output embeds both plates and opens offline.
+Install the campaign into a local cantina pack using `python install_atlas.py ART_DIRECTORY PACK_DIRECTORY` from this directory, or pass `--campaign-art ART_DIRECTORY` to the mod installer. The two original local art plates are `port.webp` and `rooms.webp`. The latter contains four columns and three rows in chapter order.
 
 Each exchange below plays before control passes to the fighter. “You” uses the selected or created avatar. Each victory changes what the Jedi knows or can do next.
 

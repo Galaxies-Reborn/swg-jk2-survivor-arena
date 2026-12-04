@@ -1,4 +1,5 @@
 .local/
+/ui/campaign/
 build/
 target/
 __pycache__/

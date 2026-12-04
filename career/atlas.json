@@ -1,0 +1,389 @@
+{
+  "title": "The Quiet Manifest",
+  "missions": [
+    {
+      "title": "Cantina back room",
+      "opponent": "Nemi Pell",
+      "line": "“Count the seals before you tell me I did well.”",
+      "briefing": "A friendly practice-staff bout to first disarm. She plants her front heel before one committed overhead. Step off line and touch her exposed glove.",
+      "point": [
+        19.833,
+        84.5
+      ],
+      "bend": [
+        29.5,
+        90.5
+      ],
+      "approach": [
+        [
+          0,
+          52
+        ],
+        [
+          15,
+          53
+        ],
+        [
+          17,
+          77
+        ],
+        [
+          50,
+          76
+        ]
+      ]
+    },
+    {
+      "title": "Infirmary receiving bay",
+      "opponent": "Daro Sinn",
+      "line": "“That solvent took the serial off. How'd you find me?”",
+      "briefing": "A vibroknife rush followed by a short return slash. One retreat invites the follow-up. Let it pass before closing.",
+      "point": [
+        39.167,
+        85.25
+      ],
+      "bend": [
+        29.5,
+        90.5
+      ],
+      "approach": [
+        [
+          0,
+          52
+        ],
+        [
+          18,
+          53
+        ],
+        [
+          27,
+          64
+        ],
+        [
+          60,
+          63
+        ]
+      ]
+    },
+    {
+      "title": "Starport baggage lane",
+      "opponent": "Vessa Taal",
+      "line": "“The case is insured. My hands aren't.”",
+      "briefing": "A blaster pistol dictates range. Its sight rises for a single deliberate shot. Time a deflection and advance during the holster-side recovery.",
+      "point": [
+        54.5,
+        79.5
+      ],
+      "bend": [
+        47.0,
+        88.0
+      ],
+      "approach": [
+        [
+          0,
+          51
+        ],
+        [
+          13,
+          51
+        ],
+        [
+          21,
+          73
+        ],
+        [
+          69,
+          74
+        ]
+      ]
+    },
+    {
+      "title": "Cantina kitchen",
+      "opponent": "Orun Bek",
+      "line": "“The first buyer paid me. The second knew my daughter's name.”",
+      "briefing": "A hooked polearm catches a straight retreat. Read the change of lead hand, slip inside the hook and take the shaft with the guard.",
+      "point": [
+        72.333,
+        76.25
+      ],
+      "bend": [
+        63.0,
+        82.25
+      ],
+      "approach": [
+        [
+          0,
+          50
+        ],
+        [
+          17,
+          50
+        ],
+        [
+          18,
+          72
+        ],
+        [
+          72,
+          72
+        ]
+      ]
+    },
+    {
+      "title": "Infirmary records room",
+      "opponent": "Iri Venn",
+      "line": "“A Jedi took my brother through that door. He never wrote.”",
+      "briefing": "Paired short blades alternate high and low. A crossed guard signals a delayed third cut. Hold distance through the pause and counter her recovery.",
+      "point": [
+        88.5,
+        64.0
+      ],
+      "bend": [
+        87.5,
+        77.5
+      ],
+      "approach": [
+        [
+          50,
+          98
+        ],
+        [
+          50,
+          84
+        ],
+        [
+          29,
+          83
+        ],
+        [
+          29,
+          47
+        ]
+      ]
+    },
+    {
+      "title": "Starport loading bridge",
+      "opponent": "Lio Kest",
+      "line": "“When the ship clears the tower, that record clears with it.”",
+      "briefing": "A carbine burst pins the approach while Lio circles toward the switch. Cross between bursts and use Force push to separate him from the controls.",
+      "point": [
+        72.667,
+        55.5
+      ],
+      "bend": [
+        83.833,
+        55.0
+      ],
+      "approach": [
+        [
+          0,
+          49
+        ],
+        [
+          22,
+          49
+        ],
+        [
+          39,
+          48
+        ],
+        [
+          65,
+          48
+        ]
+      ]
+    },
+    {
+      "title": "Cantina service passage",
+      "opponent": "Sava Rinn",
+      "line": "“You heard the shot before I drew.”",
+      "briefing": "A pistol feint hides a shock baton. The baton hand closes before the muzzle rises. Deflecting too early concedes the inside lane. Pivot and punish the baton swing.",
+      "point": [
+        54.0,
+        56.5
+      ],
+      "bend": [
+        62.167,
+        52.0
+      ],
+      "approach": [
+        [
+          100,
+          50
+        ],
+        [
+          78,
+          51
+        ],
+        [
+          74,
+          66
+        ],
+        [
+          43,
+          66
+        ]
+      ]
+    },
+    {
+      "title": "Infirmary isolation ward",
+      "opponent": "Brak Olan",
+      "line": "“One door behind you. One in front. Pick.”",
+      "briefing": "A wrist launcher denies floor space while a scattergun covers the gap. A wrist lamp precedes the arming pulse. Force leap over the marked strip during the reload.",
+      "point": [
+        42.167,
+        48.5
+      ],
+      "bend": [
+        43.667,
+        59.0
+      ],
+      "approach": [
+        [
+          1,
+          51
+        ],
+        [
+          16,
+          51
+        ],
+        [
+          45,
+          53
+        ],
+        [
+          62,
+          53
+        ]
+      ]
+    },
+    {
+      "title": "Starport customs hall",
+      "opponent": "Captain Eda Voshen",
+      "line": "“Those names bought eleven exit visas.”",
+      "briefing": "A cortosis-weave dueling blade lets her bind a saber. She turns her wrist inward before the bind and follows with a sidearm shot. Break contact sideways and counter the draw.",
+      "point": [
+        26.667,
+        43.25
+      ],
+      "bend": [
+        29.5,
+        52.25
+      ],
+      "approach": [
+        [
+          50,
+          98
+        ],
+        [
+          50,
+          80
+        ],
+        [
+          49,
+          64
+        ],
+        [
+          49,
+          48
+        ]
+      ]
+    },
+    {
+      "title": "Cantina cellar",
+      "opponent": "Tovan Rusk",
+      "line": "“I taught your courier to sign. I could have taught her to live.”",
+      "briefing": "A fallen guardian uses a single saber, familiar counters and a Force pull against habitual retreats. His free palm opens before the pull. Step across the line and change the timing of the return cut.",
+      "point": [
+        41.5,
+        33.75
+      ],
+      "bend": [
+        27.833,
+        32.5
+      ],
+      "approach": [
+        [
+          0,
+          50
+        ],
+        [
+          21,
+          50
+        ],
+        [
+          33,
+          64
+        ],
+        [
+          58,
+          65
+        ]
+      ]
+    },
+    {
+      "title": "Starport relay room",
+      "opponent": "Sith initiate Senra Vaul",
+      "line": "“My master asked for one name. I brought him eleven.”",
+      "briefing": "A saberstaff controls both exits. Senra feints the trailing blade, then pushes when the Jedi braces for a cut. Watch her rear hand release and re-enter along the vacated flank.",
+      "point": [
+        68.5,
+        30.5
+      ],
+      "bend": [
+        56.167,
+        37.0
+      ],
+      "approach": [
+        [
+          50,
+          99
+        ],
+        [
+          50,
+          82
+        ],
+        [
+          31,
+          77
+        ],
+        [
+          32,
+          58
+        ]
+      ]
+    },
+    {
+      "title": "Freighter boarding lock",
+      "opponent": "Sith Master Oth Marrek",
+      "line": "“Cut me down. Someone will pay a fortune to know why.”",
+      "briefing": "A precise single saber, delayed riposte, Force pull and short lightning channel. His response follows the player's last committed approach. Draw the riposte, angle away from the pull and close when his saber lowers to channel. A decisive disarm ends the duel.",
+      "point": [
+        88.0,
+        25.25
+      ],
+      "bend": [
+        79.0,
+        34.75
+      ],
+      "approach": [
+        [
+          49,
+          96
+        ],
+        [
+          49,
+          78
+        ],
+        [
+          49,
+          60
+        ],
+        [
+          50,
+          46
+        ]
+      ]
+    }
+  ]
+}
