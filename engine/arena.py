@@ -432,10 +432,37 @@ def fresh():
 
 
 ENCOUNTERS = ("Door breach", "Crossfire", "Imperial assault", "Pincer raid", "Hunter ambush")
+MISSIONS = json.loads((Path(__file__).resolve().parents[1] / "career/atlas.json").read_bytes())["missions"]
+
+
+def career_start(chapter, seat, clock=0):
+    state = fresh()
+    state.update(campaign=chapter, career_seat=seat, clock=clock, wait=15, wave=chapter-1)
+    return state
 
 
 def spawn_wave(s, nav=None):
     s["wave"] += 1
+    if chapter := s.get("campaign"):
+        mission = MISSIONS[chapter-1]
+        enemy = actor(3, 0., SPAWN_RADIUS, mission["style"])
+        if nav:
+            enemy.update(nav.entrances[(chapter-1) % len(nav.entrances)])
+            fighter = s["players"][str(s["career_seat"])]
+            for eighth in (0, 1, -1, 2, -2, 3, -3, 4):
+                angle = fighter["yaw"] + eighth * math.pi / 4
+                x = fighter["x"] + 3.1 * math.sin(angle)
+                z = fighter["z"] + 3.1 * math.cos(angle)
+                floor = nav.locate(x, z)
+                if floor and floor[0] == fighter.get("cell"):
+                    candidate = dict(enemy, x=x, z=z, cell=floor[0], ground=floor[1])
+                    if nav.clear(fighter, candidate):
+                        enemy = candidate
+                        enemy["yaw"] = math.remainder(angle + math.pi, math.tau)
+                        break
+        enemy.update(health=min(100, 30 + chapter*6), cut_index=chapter % 4)
+        s.update(enemies=[enemy], arrivals=[], phase="fighting")
+        return
     encounter = (s["wave"] - 1) % len(ENCOUNTERS)
     count = min(2 + s["wave"], 12)
     s["enemies"] = []
@@ -472,6 +499,40 @@ def spawn_wave(s, nav=None):
 
 def distance(a, b):
     return math.hypot(a["x"] - b["x"], a["z"] - b["z"])
+
+
+def career_force(state, enemy, fighter, nav):
+    """Late duelists telegraph a directional Force attack with their free hand."""
+    chapter = state.get("campaign", 0)
+    if chapter < 10 or not enemy["health"] or not fighter["health"]:
+        return False
+    now = state["clock"]
+    release = enemy.get("force_release")
+    if release is None:
+        if (now < enemy.get("force_ready", 45) or enemy["clip"] not in ("idle","walk")
+                or not 1.4 < distance(enemy, fighter) < 6.0 or (nav and not nav.clear(enemy, fighter))):
+            return False
+        start(enemy, "guard", 14, now)
+        enemy["force_release"] = now + 10
+        enemy["force_ready"] = now + 95 - chapter*2
+        enemy["yaw"] = math.atan2(fighter["x"]-enemy["x"],fighter["z"]-enemy["z"])
+        return True
+    if enemy["clip"] != "guard":
+        enemy.pop("force_release")
+        return False
+    enemy["age"] = now - enemy["serial"]
+    if now >= release:
+        enemy.pop("force_release")
+        dx,dz = fighter["x"]-enemy["x"],fighter["z"]-enemy["z"]
+        along = dx*math.sin(enemy["yaw"]) + dz*math.cos(enemy["yaw"])
+        side = dx*math.cos(enemy["yaw"]) - dz*math.sin(enemy["yaw"])
+        if 0.2 < along < 6.0 and abs(side)<0.9 and fighter["clip"]!="guard" and (not nav or nav.clear(enemy,fighter)):
+            outward = chapter==11 or (chapter==12 and enemy.get("reverse_force",False))
+            push(fighter,enemy,min(0.85,along-0.2)*(1 if outward else -1),nav)
+            if chapter==12:
+                hurt(fighter,10,now)
+                enemy["reverse_force"]=not outward
+    return True
 
 
 def hurt(target, amount, now, reaction="stagger"):
@@ -2170,13 +2231,16 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
 def step(state, seats, k):
     s = state or fresh()
     mode = s.get("versus")
+    chapter = s.get("campaign")
+    if chapter and "phase" not in s:
+        s = career_start(chapter, s["career_seat"])
     if mode and "phase" not in s:
         s = dict(fresh(), versus=mode, phase="waiting")
     if s["phase"] in ("defeat", "finished") and any(
         i["button"] == "restart" for seat in seats for i in seat["inputs"]
     ):
         old = s["clock"]
-        s = fresh()
+        s = career_start(chapter, s["career_seat"]) if chapter else fresh()
         s["clock"] = old
         if mode:
             s.update(versus=mode, phase="waiting")
@@ -2257,12 +2321,15 @@ def step(state, seats, k):
         for e in s["enemies"]:
             if k.navigation:
                 k.navigation.recover_floor(e)
-            pursue(s, e, [p for p in active if p["health"]], k.navigation, paths,
-                   advanced_cuts.get(e["slot"]), look_starts)
+            if not (chapter and active and career_force(s,e,active[0],k.navigation)):
+                pursue(s, e, [p for p in active if p["health"]], k.navigation, paths,
+                       advanced_cuts.get(e["slot"]), look_starts)
         remaining = sum(e["health"] > 0 for e in s["enemies"])
         s["score"] += 100 * (before - remaining)
         if not any(p["health"] for p in active):
             s["phase"] = "defeat"
+        elif not remaining and chapter:
+            s.update(phase="finished", bolts=[])
         elif not remaining and not s.get("arrivals"):
             s.update(phase="intermission", wait=50, bolts=[])
             for p in s["players"].values():
@@ -2297,6 +2364,9 @@ def step(state, seats, k):
         caption += "  |  Party defeated. Press R to restart."
     if mode:
         caption = versus.caption(s, active)
+    if chapter:
+        result = {"finished": "Victory", "defeat": "Defeat", "intermission": "Prepare"}.get(s["phase"], "Duel")
+        caption = f"Campaign {chapter}/12 | {MISSIONS[chapter-1]['opponent']} | {result}"
     actors = []
     falling = [
         e

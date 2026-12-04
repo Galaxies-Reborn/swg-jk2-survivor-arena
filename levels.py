@@ -29,6 +29,7 @@ def pack_name(level):
 
 def presentation_files(level):
     if level == "cantina":
+        yield "ui/campaign/atlas.json", (ROOT / "career/atlas.json").read_bytes()
         for light in ("fx/interior-key-light.json", "fx/interior-fill-light.json"):
             yield light, (ROOT / light).read_bytes()
     yield "camera/character-eye-height-m.json", (ROOT / "camera/character-eye-height-m.json").read_bytes()
@@ -68,6 +69,13 @@ def manifest(level):
 def write_manifest(level, target):
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(manifest(level), indent=2) + "\n", encoding="utf-8")
+
+
+def install_presentation(level, target):
+    for name, content in presentation_files(level):
+        path = target / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
 
 
 if __name__ == "__main__":

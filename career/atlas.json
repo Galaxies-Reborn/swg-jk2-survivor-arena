@@ -31,7 +31,24 @@
           50,
           76
         ]
-      ]
+      ],
+      "venue": "swg-jk2-survivor-arena",
+      "style": 2,
+      "dialogue": [
+        [
+          "Nemi",
+          "Count the seals before you tell me I did well."
+        ],
+        [
+          "You",
+          "Twelve. Who was the last passenger?"
+        ],
+        [
+          "Nemi",
+          "Take the stamp from me. Quietly."
+        ]
+      ],
+      "portrait": "jedi-female"
     },
     {
       "title": "Infirmary receiving bay",
@@ -63,7 +80,20 @@
           60,
           63
         ]
-      ]
+      ],
+      "venue": "swg-jk2-survivor-infirmary",
+      "style": 2,
+      "dialogue": [
+        [
+          "Daro",
+          "That solvent took the serial off. How'd you find me?"
+        ],
+        [
+          "You",
+          "You kept the rag."
+        ]
+      ],
+      "portrait": "jedi-male"
     },
     {
       "title": "Starport baggage lane",
@@ -95,7 +125,20 @@
           69,
           74
         ]
-      ]
+      ],
+      "venue": "swg-jk2-survivor-starport",
+      "style": 1,
+      "dialogue": [
+        [
+          "Vessa",
+          "The case is insured. My hands aren't."
+        ],
+        [
+          "You",
+          "Holster it and you keep both."
+        ]
+      ],
+      "portrait": "jedi-female"
     },
     {
       "title": "Cantina kitchen",
@@ -127,7 +170,20 @@
           72,
           72
         ]
-      ]
+      ],
+      "venue": "swg-jk2-survivor-arena",
+      "style": 3,
+      "dialogue": [
+        [
+          "Orun",
+          "The first buyer paid me. The second knew my daughter's name."
+        ],
+        [
+          "You",
+          "Then we both need the receipt."
+        ]
+      ],
+      "portrait": "jedi-male"
     },
     {
       "title": "Infirmary records room",
@@ -159,7 +215,20 @@
           29,
           47
         ]
-      ]
+      ],
+      "venue": "swg-jk2-survivor-infirmary",
+      "style": 2,
+      "dialogue": [
+        [
+          "Iri",
+          "A Jedi took my brother through that door. He never wrote."
+        ],
+        [
+          "You",
+          "Show me where they sent him."
+        ]
+      ],
+      "portrait": "jedi-female"
     },
     {
       "title": "Starport loading bridge",
@@ -191,7 +260,20 @@
           65,
           48
         ]
-      ]
+      ],
+      "venue": "swg-jk2-survivor-starport",
+      "style": 4,
+      "dialogue": [
+        [
+          "Lio",
+          "When the ship clears the tower, that record clears with it."
+        ],
+        [
+          "You",
+          "Then take your finger off the switch."
+        ]
+      ],
+      "portrait": "stormtrooper"
     },
     {
       "title": "Cantina service passage",
@@ -223,7 +305,20 @@
           43,
           66
         ]
-      ]
+      ],
+      "venue": "swg-jk2-survivor-arena",
+      "style": 1,
+      "dialogue": [
+        [
+          "Sava",
+          "You heard the shot before I drew."
+        ],
+        [
+          "You",
+          "I heard your other hand."
+        ]
+      ],
+      "portrait": "jedi-female"
     },
     {
       "title": "Infirmary isolation ward",
@@ -255,7 +350,20 @@
           62,
           53
         ]
-      ]
+      ],
+      "venue": "swg-jk2-survivor-infirmary",
+      "style": 4,
+      "dialogue": [
+        [
+          "Brak",
+          "One door behind you. One in front. Pick."
+        ],
+        [
+          "You",
+          "You forgot the bed rail."
+        ]
+      ],
+      "portrait": "stormtrooper"
     },
     {
       "title": "Starport customs hall",
@@ -287,7 +395,20 @@
           49,
           48
         ]
-      ]
+      ],
+      "venue": "swg-jk2-survivor-starport",
+      "style": 3,
+      "dialogue": [
+        [
+          "Eda",
+          "Those names bought eleven exit visas."
+        ],
+        [
+          "You",
+          "You sold the return addresses."
+        ]
+      ],
+      "portrait": "stormtrooper"
     },
     {
       "title": "Cantina cellar",
@@ -319,7 +440,20 @@
           58,
           65
         ]
-      ]
+      ],
+      "venue": "swg-jk2-survivor-arena",
+      "style": 0,
+      "dialogue": [
+        [
+          "Tovan",
+          "I taught your courier to sign. I could have taught her to live."
+        ],
+        [
+          "You",
+          "She trusted you with their names."
+        ]
+      ],
+      "portrait": "jedi-male"
     },
     {
       "title": "Starport relay room",
@@ -351,7 +485,20 @@
           32,
           58
         ]
-      ]
+      ],
+      "venue": "swg-jk2-survivor-starport",
+      "style": 0,
+      "dialogue": [
+        [
+          "Senra",
+          "My master asked for one name. I brought him eleven."
+        ],
+        [
+          "You",
+          "Did he ever ask for yours?"
+        ]
+      ],
+      "portrait": "jedi-female"
     },
     {
       "title": "Freighter boarding lock",
@@ -382,6 +529,137 @@
         [
           50,
           46
+        ]
+      ],
+      "venue": "swg-jk2-survivor-starport",
+      "style": 0,
+      "dialogue": [
+        [
+          "Marrek",
+          "Cut me down. Someone will pay a fortune to know why."
+        ],
+        [
+          "You",
+          "Open your hand. This ends without a witness list."
+        ]
+      ],
+      "portrait": "jedi-male"
+    }
+  ],
+  "factions": [
+    {
+      "name": "Jedi",
+      "fighters": [
+        [
+          "Tal Oris",
+          "jedi-male"
+        ],
+        [
+          "Bren Avo",
+          "{\"race\":\"zabrak\",\"sex\":\"male\",\"design\":{\"scale\":1.04,\"hair\":\"Bald\"}}"
+        ],
+        [
+          "Olan Tev",
+          "{\"race\":\"twilek\",\"sex\":\"male\",\"design\":{\"scale\":0.96,\"hair\":\"Default\"}}"
+        ],
+        [
+          "Nia Tor",
+          "jedi-female"
+        ],
+        [
+          "Ressa Olin",
+          "{\"race\":\"twilek\",\"sex\":\"female\",\"design\":{\"scale\":1.02,\"hair\":\"Default\"}}"
+        ],
+        [
+          "Vale Senn",
+          "{\"race\":\"zabrak\",\"sex\":\"female\",\"design\":{\"scale\":1.0,\"hair\":\"Default\"}}"
+        ]
+      ]
+    },
+    {
+      "name": "Sith",
+      "fighters": [
+        [
+          "Kal Varo",
+          "{\"race\":\"zabrak\",\"sex\":\"male\",\"design\":{\"scale\":1.0,\"hair\":\"Default\"}}"
+        ],
+        [
+          "Dorren Mal",
+          "{\"race\":\"human\",\"sex\":\"male\",\"design\":{\"scale\":1.04,\"hair\":\"Bald\"}}"
+        ],
+        [
+          "Sev Ordan",
+          "{\"race\":\"twilek\",\"sex\":\"male\",\"design\":{\"scale\":0.96,\"hair\":\"Default\"}}"
+        ],
+        [
+          "Aris Keth",
+          "{\"race\":\"zabrak\",\"sex\":\"female\",\"design\":{\"scale\":0.98,\"hair\":\"Bald\"}}"
+        ],
+        [
+          "Tessa Vorn",
+          "{\"race\":\"twilek\",\"sex\":\"female\",\"design\":{\"scale\":1.02,\"hair\":\"Default\"}}"
+        ],
+        [
+          "Mora Vel",
+          "{\"race\":\"human\",\"sex\":\"female\",\"design\":{\"scale\":1.0,\"hair\":\"Default\"}}"
+        ]
+      ]
+    },
+    {
+      "name": "Rebel",
+      "fighters": [
+        [
+          "Ren Salo",
+          "{\"race\":\"human\",\"sex\":\"male\",\"design\":{\"scale\":1.0,\"hair\":\"Default\"}}"
+        ],
+        [
+          "Davin Pell",
+          "{\"race\":\"rodian\",\"sex\":\"male\",\"design\":{\"scale\":1.04,\"hair\":\"Bald\"}}"
+        ],
+        [
+          "Arno Kesh",
+          "{\"race\":\"bothan\",\"sex\":\"male\",\"design\":{\"scale\":0.96,\"hair\":\"Default\"}}"
+        ],
+        [
+          "Jessa Moll",
+          "{\"race\":\"twilek\",\"sex\":\"female\",\"design\":{\"scale\":0.98,\"hair\":\"Bald\"}}"
+        ],
+        [
+          "Cala Brek",
+          "{\"race\":\"human\",\"sex\":\"female\",\"design\":{\"scale\":1.02,\"hair\":\"Default\"}}"
+        ],
+        [
+          "Vel Issen",
+          "{\"race\":\"zabrak\",\"sex\":\"female\",\"design\":{\"scale\":1.0,\"hair\":\"Default\"}}"
+        ]
+      ]
+    },
+    {
+      "name": "Imperial",
+      "fighters": [
+        [
+          "Bram Tal",
+          "{\"race\":\"human\",\"sex\":\"male\",\"design\":{\"scale\":1.0,\"hair\":\"Default\"}}"
+        ],
+        [
+          "Kel Rinn",
+          "{\"race\":\"zabrak\",\"sex\":\"male\",\"design\":{\"scale\":1.04,\"hair\":\"Bald\"}}"
+        ],
+        [
+          "Haro Des",
+          "{\"race\":\"human\",\"sex\":\"male\",\"design\":{\"scale\":0.96,\"hair\":\"Default\"}}"
+        ],
+        [
+          "Torra Ven",
+          "{\"race\":\"human\",\"sex\":\"female\",\"design\":{\"scale\":0.98,\"hair\":\"Bald\"}}"
+        ],
+        [
+          "Ina Marr",
+          "{\"race\":\"human\",\"sex\":\"female\",\"design\":{\"scale\":1.02,\"hair\":\"Default\"}}"
+        ],
+        [
+          "Kes Daro",
+          "{\"race\":\"zabrak\",\"sex\":\"female\",\"design\":{\"scale\":1.0,\"hair\":\"Default\"}}"
         ]
       ]
     }

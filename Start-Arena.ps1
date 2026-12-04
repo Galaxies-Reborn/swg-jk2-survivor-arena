@@ -7,7 +7,8 @@ param(
     [ValidateSet(1,2,3,4)][int[]]$Seats = @(1,2,3,4),
     [ValidateRange(1024,65535)][int]$Port = 38431,
     [ValidateSet('cantina','starport','infirmary')][string]$Level = 'cantina',
-    [string]$StateDirectory
+    [string]$StateDirectory,
+    [string]$CampaignArt
 )
 $ErrorActionPreference = 'Stop'
 $standalonePath = (Resolve-Path -LiteralPath $Standalone).Path
@@ -81,13 +82,39 @@ try {
         throw "The existing realm profiles belong to another endpoint. Use the original port or a fresh state directory."
     }
     if ($ClientRoot) {
+        $artArgs = if ($CampaignArt -and $Level -eq 'cantina') { @('--campaign-art', $CampaignArt) } else { @() }
         foreach ($seat in $Seats) {
-            & python install.py $ClientRoot (Join-Path $profiles "player-$seat.json")
+            & python install.py $ClientRoot (Join-Path $profiles "player-$seat.json") @artArgs
             if ($LASTEXITCODE) { throw 'Client installation failed' }
         }
     }
     Write-Host 'Survivor Arena is ready. Start the compatible Bevy client and choose Custom, then Survivor Arena.'
-    & python server.py serve --profile $worker --kernel $kernel.FullName --navigation $Navigation
+    $careerArgs = @()
+    if ($Level -eq 'cantina') {
+        foreach ($venue in 'infirmary','starport') {
+            $data = Join-Path (Split-Path -Parent $Navigation) "navigation-$venue.json"
+            if (!$ClientRoot) {
+                if (Test-Path -LiteralPath $data) { $careerArgs += @('--campaign-navigation',$venue,$data) }
+                continue
+            }
+            $manifest = Join-Path $state "career-$venue.json"
+            & python levels.py $venue $manifest
+            if ($LASTEXITCODE) { throw "Failed to prepare $venue" }
+            if (!(Test-Path -LiteralPath $data)) {
+                $retail = (Get-Content -Raw (Join-Path $ClientRoot '.local/content-packs/pre-cu.json') | ConvertFrom-Json).source_root
+                $pending = "$data.$([guid]::NewGuid()).tmp"
+                try {
+                    & cargo run --locked --manifest-path (Join-Path $ClientRoot 'Cargo.toml') -p poc-client --bin action-navigation -- $manifest $retail $pending
+                    if ($LASTEXITCODE) { throw "Failed to extract $venue navigation" }
+                    [IO.File]::Move($pending, $data, $true)
+                } finally {
+                    [IO.File]::Delete($pending)
+                }
+            }
+            $careerArgs += @('--campaign-navigation',$venue,$data)
+        }
+    }
+    & python server.py serve --profile $worker --kernel $kernel.FullName --navigation $Navigation @careerArgs
     if ($LASTEXITCODE) { throw 'Arena worker stopped' }
 } finally {
     if ($hostProcess -and !$hostProcess.HasExited) { $hostProcess.Kill(); $hostProcess.WaitForExit() }

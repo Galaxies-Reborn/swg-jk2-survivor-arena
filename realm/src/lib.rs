@@ -212,7 +212,7 @@ pub fn set_venue(ctx: &ReducerContext, pack: String) -> Result<(), String> {
 
 #[spacetimedb::reducer]
 pub fn enter(ctx: &ReducerContext, pack: String) -> Result<(), String> {
-    enter_session(ctx, pack, None)
+    enter_session(ctx, pack, None, None)
 }
 
 #[spacetimedb::reducer]
@@ -227,12 +227,41 @@ pub fn enter_versus(ctx: &ReducerContext, pack: String, format: String) -> Resul
     if !PLAYER_SLOTS[..capacity].contains(&seat.slot) {
         return Err("Seat outside this match roster".into());
     }
-    enter_session(ctx, pack, Some(&format))
+    enter_session(ctx, pack, Some(&format), None)
 }
 
-fn enter_session(ctx: &ReducerContext, pack: String, format: Option<&str>) -> Result<(), String> {
+#[spacetimedb::table(accessor=career,private)]
+pub struct Career {
+    #[primary_key]
+    owner: Identity,
+    completed: u8,
+}
+
+#[derive(SpacetimeType)]
+pub struct CareerProgress { completed: u8 }
+
+#[spacetimedb::view(accessor=career_progress,public)]
+pub fn career_progress(ctx: &ViewContext) -> Vec<CareerProgress> {
+    if ctx.db.seat().owner().find(ctx.sender()).is_none() { return vec![]; }
+    vec![CareerProgress { completed: ctx.db.career().owner().find(ctx.sender()).map_or(0, |c| c.completed) }]
+}
+
+#[spacetimedb::reducer]
+pub fn enter_campaign(ctx: &ReducerContext, pack: String, chapter: u8) -> Result<(), String> {
+    let completed = ctx.db.career().owner().find(ctx.sender()).map_or(0, |c| c.completed);
+    if !(1..=12).contains(&chapter) || chapter > completed + 1 { return Err("Duel is locked".into()); }
+    enter_session(ctx, pack, None, Some(chapter))
+}
+
+fn enter_session(ctx: &ReducerContext, pack: String, format: Option<&str>, chapter: Option<u8>) -> Result<(), String> {
     let venue = ctx.db.venue().id().find(0);
-    if pack != venue.as_ref().map_or("jk2-survivor-v1", |v| v.pack.as_str()) {
+    let required_pack = match chapter {
+        Some(2 | 5 | 8) => "jk2-survivor-infirmary",
+        Some(3 | 6 | 9 | 11 | 12) => "jk2-survivor-starport",
+        Some(_) => "jk2-survivor-v1",
+        None => venue.as_ref().map_or("jk2-survivor-v1", |v| v.pack.as_str()),
+    };
+    if pack != required_pack || (chapter.is_some() && venue.is_some()) {
         return Err("wrong pack".into());
     }
     let mut p = ctx
@@ -246,11 +275,15 @@ fn enter_session(ctx: &ReducerContext, pack: String, format: Option<&str>) -> Re
     let state: serde_json::Value = serde_json::from_str(&arena.state).map_err(|_| "invalid checkpoint")?;
     let previous = state.get("versus").and_then(|v| v.as_str());
     let occupied = ctx.db.seat().iter().any(|seat| seat.online);
-    if occupied && previous != format {
+    let prior_chapter = state.get("campaign").and_then(|v| v.as_u64());
+    if occupied && (previous != format || prior_chapter != chapter.map(u64::from)
+        || (chapter.is_some() && state["career_seat"].as_u64() != Some(u64::from(p.slot)))) {
         return Err("A different match is already running in this venue".into());
     }
-    if !occupied && (format.is_some() || previous.is_some()) {
-        arena.state = format.map_or_else(|| "{}".into(), |id| json!({"versus": id}).to_string());
+    if !occupied && (format.is_some() || previous.is_some() || chapter.is_some() || prior_chapter.is_some()) {
+        arena.state = if let Some(n) = chapter {
+            json!({"campaign":n,"career_seat":p.slot}).to_string()
+        } else { format.map_or_else(|| "{}".into(), |id| json!({"versus": id}).to_string()) };
         arena.actors.clear();
         arena.trails.clear();
         arena.caption = "Waiting for players".into();
@@ -580,6 +613,24 @@ pub fn commit_frame(
     }
     a.revision += 1;
     a.last_step = now;
+    if a.state.contains("\"campaign\"") {
+        let old: serde_json::Value = serde_json::from_str(&a.state).map_err(|_| "invalid campaign")?;
+        let next: serde_json::Value = serde_json::from_str(&state).map_err(|_| "invalid campaign frame")?;
+        if old["campaign"] != next["campaign"] || old["career_seat"] != next["career_seat"] { return Err("campaign changed".into()); }
+        if old["phase"] == "fighting" && next["phase"] == "finished" {
+            let chapter = old["campaign"].as_u64().ok_or("missing chapter")? as u8;
+            let slot = old["career_seat"].as_u64().ok_or("missing fighter")? as u8;
+            let seat = ctx.db.seat().slot().find(slot).ok_or("missing seat")?;
+            if !seat.online || !frame.actors.iter().any(|p| p.slot == slot && p.health > 0)
+                || !a.actors.iter().any(|p| p.slot == 3 && p.health > 0)
+                || !frame.actors.iter().any(|p| p.slot == 3 && p.health == 0) {return Err("invalid duel outcome".into());}
+            match ctx.db.career().owner().find(seat.owner) {
+                Some(mut row) if row.completed + 1 == chapter => {row.completed = chapter; ctx.db.career().owner().update(row);}
+                None if chapter == 1 => {ctx.db.career().insert(Career {owner:seat.owner,completed:1});}
+                _ => {}
+            }
+        }
+    }
     a.state = state;
     a.actors = frame.actors;
     a.caption = frame.caption;

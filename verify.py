@@ -1141,7 +1141,7 @@ def verify_worker_retry_clock():
         nonlocal now
         now += seconds
 
-    def frame(client, kernel):
+    def frame(client, kernel, career_kernels=None):
         if len(accepted) == 12:
             raise StopIteration
         advance(0.028 if len(accepted) == 3 else 0.008)

@@ -10,7 +10,7 @@ The final opponents belong to a clandestine Sith sect on the frontier. Its maste
 
 ## The twelve duels
 
-The native Bevy lobby displays an illustrated port district and twelve interior floor plans. Choose **Campaign map** and select a numbered seal to inspect the opponent, approach and dueling ground. The portrait follows the route to the selected briefing. Browsing the atlas does not award a victory.
+The native Bevy lobby displays an illustrated port district and twelve interior floor plans. Choose **Campaign**, select a faction and fighter, then choose **Continue to map**. Select a numbered seal to inspect the opponent, approach and dueling ground. The portrait follows the route to the selected briefing. Browsing the atlas does not award a victory.
 
 Install the campaign into a local cantina pack using `python install_atlas.py ART_DIRECTORY PACK_DIRECTORY` from this directory, or pass `--campaign-art ART_DIRECTORY` to the mod installer. The two original local art plates are `port.webp` and `rooms.webp`. The latter contains four columns and three rows in chapter order.
 
@@ -35,7 +35,7 @@ Each exchange below plays before control passes to the fighter. “You” uses t
 
 Use a bust of the actual opponent and a bust of the player's current appearance, including creator imports. Present the two speakers on opposite sides with names and manually advanced subtitles. The speaker inhales, lifts their head slightly and settles as their line ends. The listener holds a quiet idle. Reduced motion uses a still portrait and a lit speaker border. Continue and skip both lead to the same duel start. The introduction never consumes combat time.
 
-The realm should persist the selected fighter, theme, current duel and completion per identity. A defeat offers a rematch at the same chapter. Reconnecting after a victory resumes at the next chapter. Repeating an outcome must never advance twice. The twelfth victory unlocks the departure scene and chapter replay. Combat resolution, surrender and checkpoints belong to the realm. Portrait rendering, subtitles and locally generated appearance packs belong to the client.
+The realm saves completed chapters per identity. All four faction rosters share that checkpoint and the Jedi story. A defeat offers a rematch, and returning after a victory selects the next chapter. Cleared chapters can be replayed. The client handles portraits, subtitles and local character appearance. The weapon tells and story consequences in the table are design targets. The playable duels use the existing weapon families, with telegraphed Force attacks in the late chapters.
 
 ## Fighter selection
 
@@ -46,4 +46,4 @@ Offer **Choose a fighter** and **Create or import** for each theme. The presets 
 | Jedi | Tal Oris, silver-haired field medic with a wrapped grip · Bren Avo, shaven-headed temple guard with a long hilt · Olan Tev, freckled courier in sand robes | Nia Tor, gray-braided archive keeper · Ressa Olin, cropped-haired pilot in a short robe · Vale Senn, dark-haired healer with a green sash |
 | Sith | Kal Varo, white-haired relic broker · Dorren Mal, scarred dueling tutor · Sev Ordan, black-clad court attendant | Aris Keth, copper-haired tomb surveyor · Tessa Vorn, masked acolyte in ash gray · Mora Vel, silver-braided exile |
 | Rebel | Ren Salo, grease-stained flight mechanic · Davin Pell, mustached field surgeon · Arno Kesh, weathered scout in a dust cloak | Jessa Moll, red-scarved blockade runner · Cala Brek, short-haired signals officer · Vel Issen, veteran rifle instructor in a faded coat |
-| Commando | Bram Tal, heavy breacher with a shaved head · Kel Rinn, camouflaged tracker · Haro Des, gray-haired demolitions specialist | Torra Ven, close-cropped squad leader · Ina Marr, braided rescue specialist · Kes Daro, armored scout with a painted shoulder plate |
+| Imperial commando | Bram Tal, heavy breacher with a shaved head · Kel Rinn, camouflaged tracker · Haro Des, gray-haired demolitions specialist | Torra Ven, close-cropped squad leader · Ina Marr, braided rescue specialist · Kes Daro, armored scout with a painted shoulder plate |

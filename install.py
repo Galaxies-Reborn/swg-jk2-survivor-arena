@@ -3,7 +3,7 @@
 import argparse
 import json
 from pathlib import Path
-from levels import LEVELS, pack_name, presentation_files
+from levels import LEVELS, pack_name, install_presentation
 
 
 def install(client, profile, level=None, campaign_art=None):
@@ -27,10 +27,14 @@ def install(client, profile, level=None, campaign_art=None):
     if target.exists() and target.read_bytes() != profile.read_bytes():
         raise FileExistsError(f"A different seat is already installed at {target}")
     if Path(__file__).resolve().parent != pack.resolve():
-        for name, data in presentation_files(level):
-            destination = pack / name
-            destination.parent.mkdir(exist_ok=True, parents=True)
-            destination.write_bytes(data)
+        install_presentation(level, pack)
+    elif level == "cantina":
+        atlas = pack / "ui/campaign/atlas.json"
+        atlas.parent.mkdir(parents=True, exist_ok=True)
+        atlas.write_bytes((pack / "career/atlas.json").read_bytes())
+    if level == "cantina":
+        for venue in ("infirmary", "starport"):
+            install_presentation(venue, client / "mods" / pack_name(venue))
     if level == "cantina" and campaign_art is not None:
         from career.install_atlas import install as install_atlas
         install_atlas(campaign_art, pack)

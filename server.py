@@ -14,7 +14,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
-from engine.arena import Kernel, step
+from engine.arena import Kernel, MISSIONS, step
 from levels import LEVELS
 
 
@@ -159,12 +159,15 @@ def provision(url, wasm, directory, level="cantina"):
     return db
 
 
-def tick(client, kernel):
+def tick(client, kernel, career_kernels=None):
     rows = client.rows("simulation_work")
     if not rows:
         return False
     job = json.loads(rows[0]["snapshot"])
-    state, scene = step(json.loads(job["state"]), job["seats"], kernel)
+    previous = json.loads(job["state"])
+    if career_kernels and (chapter := previous.get("campaign")):
+        kernel = career_kernels[MISSIONS[chapter-1]["venue"]]
+    state, scene = step(previous, job["seats"], kernel)
     acks = [0] * (4 if any(s["slot"] in (31, 32) for s in job["seats"]) else 2)
     for seat in job["seats"]:
         acks[(1, 2, 31, 32).index(seat["slot"])] = seat["seq"]
@@ -174,16 +177,19 @@ def tick(client, kernel):
     return True
 
 
-def serve(profile, library, navigation):
+def serve(profile, library, navigation, campaign_navigation=()):
     from engine.navigation import Navigation
 
     client = Client(json.loads(profile.read_bytes()))
     kernel = Kernel(library, Navigation(navigation))
+    career_kernels = {"swg-jk2-survivor-arena": kernel}
+    for level, path in campaign_navigation:
+        career_kernels["swg-jk2-survivor-" + level] = Kernel(library, Navigation(Path(path)))
     deadline = time.monotonic()
     failures = 0
     while True:
         try:
-            active = tick(client, kernel)
+            active = tick(client, kernel, career_kernels)
             failures = 0
         except (HTTPError, URLError, TimeoutError) as e:
             detail = (
@@ -222,6 +228,7 @@ if __name__ == "__main__":
     worker = commands.add_parser("serve")
     worker.add_argument("--profile", required=True, type=Path)
     worker.add_argument("--kernel", required=True, type=Path)
+    worker.add_argument("--campaign-navigation", action="append", nargs=2, default=[], metavar=("LEVEL", "FILE"))
     worker.add_argument(
         "--navigation",
         type=Path,
@@ -231,4 +238,4 @@ if __name__ == "__main__":
     if args.command == "provision":
         provision(args.endpoint, args.wasm, args.profiles, args.level)
     else:
-        serve(args.profile, args.kernel, args.navigation)
+        serve(args.profile, args.kernel, args.navigation, args.campaign_navigation)
