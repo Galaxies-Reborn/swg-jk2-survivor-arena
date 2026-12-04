@@ -1317,12 +1317,19 @@ def rules(kernel):
                 # 250 ms, allowing for frame sampling between client poses.
                 for preset, wrist_reach, bands in (
                     ("ewok", .54, ((.19, .71), (-.71, -.10), (-1.24, -.94))),
-                    ("jawa", .43, ((.61, .68), (-.38, -.17), (-1.13, -.87))),
+                    ("jawa", .43, ((.60, .68), (-.38, -.17), (-1.13, -.87))),
                 ):
                     for age, (left, right) in enumerate(bands, 3):
                         short = dict(fighter, short_preset=preset, age=age)
                         hilt, tip = blade(short, 1.)
-                        assert left <= tip[0] <= right and .54 <= hilt[1] <= .62
+                        assert left <= tip[0] <= right
+                        if preset == "jawa":
+                            # The forehand descends through the three sampled
+                            # bearings. Check both ends of the damaging segment.
+                            wrist, edge = ((.74, 1.07), (.68, .82), (.66, .73))[age - 3]
+                            assert abs(hilt[1] - wrist) < .035 and abs(tip[1] - edge) < .07
+                        else:
+                            assert .54 <= hilt[1] <= .62
                         assert math.isclose(math.hypot(hilt[0], hilt[2]), wrist_reach)
                         assert math.isclose(math.dist(hilt, tip), .99)
                         short.update(y=.35, ground=.75)

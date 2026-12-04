@@ -1283,10 +1283,14 @@ def blade(actor, frame_fraction):
     pitch = actor["pitch"]
     if compact_right_return:
         # The striding wrist drops at center and lifts into the outer guard.
-        outer = math.sin(bearing) ** 2
+        side = math.sin(bearing)
+        outer = side * side
         height, reach = SHORT_RETURN_REACH[actor["short_preset"]]
         if actor["short_preset"] == "jawa":
-            return compact_blade(actor, yaw, height + 0.045 * outer, reach, -0.055 + 0.18 * outer)
+            # The moving Jawa forehand enters high on the right. Its wrist
+            # and blade pitch drop together as the edge crosses to the left.
+            return compact_blade(actor, yaw, height + 0.11 + 0.08 * side + 0.045 * outer,
+                                 reach, 0.18 + 0.28 * side + 0.18 * outer)
         return compact_blade(actor, yaw, height + 0.06 * outer, reach, -0.08 + 0.19 * outer)
     if linked_side and not stride and (reach := SHORT_RETURN_REACH.get(actor.get("short_preset"))):
         # The compact wrists dip through center and lift at the outer guard.
