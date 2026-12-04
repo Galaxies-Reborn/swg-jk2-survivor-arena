@@ -827,6 +827,7 @@
   "surface_scars": true,
   "contact_materials": {
     "shader/frn_all_chep_bookcase_s01_as8.sht": "wood",
+    "shader/stco_cantina_floor_grate_cs8.sht": "metal",
     "shader/tatt_door1_as8.sht": "metal",
     "shader/tatt_door1_cs8.sht": "metal"
   },
