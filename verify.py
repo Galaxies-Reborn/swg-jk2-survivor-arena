@@ -1099,7 +1099,15 @@ def damage_animation(k):
 
 
 def versus_combat(kernel):
-    from engine.versus import opponents
+    from engine.versus import SLOTS, TEAMS, opponents
+    colors = json.loads((ROOT / "fx/match-beam-colors.json").read_bytes())
+    assert colors.keys() == TEAMS.keys()
+    for match, teams in TEAMS.items():
+        slots = [str(slot) for slot in SLOTS[:len(teams)]]
+        assert set(colors[match]) == set(slots)
+        for i, slot in enumerate(slots):
+            for j, peer in enumerate(slots):
+                assert (colors[match][slot] == colors[match][peer]) == (teams[i] == teams[j])
     mode = "2v2"
     fighter = actor(1, 0., 0., 0)
     fighter.update(clip="cut-left", duration=8)
