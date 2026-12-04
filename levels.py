@@ -42,8 +42,8 @@ def moving_backhand_bearings():
         angles.append(round(math.degrees(math.atan2(tip[0] - hilt[0], tip[2] - hilt[2])), 4))
     duration_ms = round(actor["duration"] * DT * 1000)
     # Give the filtered first-person wrist more lead as the strike accelerates.
-    guide = {"duration_ms": duration_ms, "start_phase": start - 30 / duration_ms,
-             "end_phase": end - 70 / duration_ms, "degrees": angles}
+    guide = {"duration_ms": duration_ms, "start_phase": start - 55 / duration_ms,
+             "end_phase": end - 95 / duration_ms, "degrees": angles}
     return {preset: {actor["clip"]: guide} for preset in ("jedi-male", "jedi-female")}
 
 
@@ -60,6 +60,7 @@ def presentation_files(level):
     yield "motion/character-return-elevation-deg.json", (ROOT / "motion/character-return-elevation-deg.json").read_bytes()
     yield "motion/character-return-reach-m.json", (ROOT / "motion/character-return-reach-m.json").read_bytes()
     yield "motion/character-return-bearing.json", json.dumps(moving_backhand_bearings()).encode("utf-8")
+    yield "motion/character-return-bearing-accel.json", (ROOT / "motion/character-return-bearing-accel.json").read_bytes()
     yield "motion/character-return-phase-ms.json", (ROOT / "motion/character-return-phase-ms.json").read_bytes()
     yield "motion/character-return-framing.json", (ROOT / "motion/character-return-framing.json").read_bytes()
     yield "motion/character-return-native-pose.json", (ROOT / "motion/character-return-native-pose.json").read_bytes()

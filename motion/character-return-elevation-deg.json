@@ -1,4 +1,4 @@
 {
-  "jedi-male": { "cut-left": -6.0 },
-  "jedi-female": { "cut-left": -6.0 }
+  "jedi-male": { "cut-left": -6.0, "cut-right": -5.0 },
+  "jedi-female": { "cut-left": -6.0, "cut-right": -5.0 }
 }
