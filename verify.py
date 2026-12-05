@@ -1237,12 +1237,41 @@ def moving_recovery_backhand(kernel):
     print("PASS moving backhand recovery crosses the rendered target and clears outside probes")
 
 
+def moving_recovery_forehand(kernel):
+    for velocity, height, preset, serial, repeats in (
+        (-5.8, 0., "", 10, True), (5.8, 0., "", 10, False),
+        (-5.8, 0.5, "", 10, False), (-5.8, 0., "jawa", 10, False),
+        (-5.8, 0., "", 11, False),
+    ):
+        fighter = actor(1, 0., 0., 0)
+        fighter.update(clip="walk", epoch=0, serial=serial, recovery_pose=["recover-cut-right", 10, 9],
+                       last_cut="cut-right", follow_until=11, vx=velocity, y=height, short_preset=preset)
+        command = dict(forward=0, side=1, turn=0, look=0, pitch=0, button="attack")
+        controls(dict(fresh(), clock=13, players={"1": fighter}), fighter, dict(epoch=0, inputs=[command]), kernel)
+        assert bool(fighter.get("moving_forehand_restart")) == repeats
+        if repeats:
+            fighter = json.loads(json.dumps(fighter))
+            fighter.update(age=4, x=0., z=0.)
+            for yaw in (0., math.pi / 2):
+                fighter["yaw"] = yaw
+                for x, z, expected in ((-0.9, 0.88, True), (0.6, 1.0, False)):
+                    target = actor(2, x * math.cos(yaw) + z * math.sin(yaw),
+                                   z * math.cos(yaw) - x * math.sin(yaw), 0)
+                    target["yaw"] = yaw + math.pi
+                    contact = saber_body_contact(*blade(fighter, 1.), target, core_radius=SABER_CORE_RADIUS)
+                    assert (contact is not None) == expected, (yaw, x, z)
+        start_action(fighter, "idle", 0, 21)
+        assert "moving_forehand_restart" not in fighter
+    print("PASS repeated moving forehand crosses the recovering arm's side and clears the opposite shoulder")
+
+
 def rules(kernel):
     verify_worker_retry_clock()
     # A shot fired between waves travels one segment per tick, including
     # the tick that opens the doors for the next wave.
     blaster = Kernel(kernel)
     moving_recovery_backhand(blaster)
+    moving_recovery_forehand(blaster)
     state = dict(fresh(), wait=2)
     state["players"]["1"] = actor(1, 0., 0., 1)
     shoot(state, state["players"]["1"], blaster, 0)

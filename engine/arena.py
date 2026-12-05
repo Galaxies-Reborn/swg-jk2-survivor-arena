@@ -359,6 +359,7 @@ def start(a, clip, ticks, now, *, carry_turn=False):
     a.pop("stride_swing", None)
     a.pop("backhand_forehand", None)
     a.pop("moving_backhand_restart", None)
+    a.pop("moving_forehand_restart", None)
     a.pop("high_forehand", None)
     a.pop("overhead_forehand", None)
     a.pop("scrape_return", None)
@@ -1057,8 +1058,9 @@ def controls(s, p, seat, k):
                 )
                 previous_hits = p["landed"] if chained else []
                 recovery = p.get("recovery_pose")
-                moving_backhand_restart = (
-                    following and not counter and clip == "cut-left" and side < 0 and speed < -0.7
+                moving_restart = (
+                    following and not counter and side * speed > 0.7
+                    and ((clip == "cut-left" and side < 0) or (clip == "cut-right" and side > 0))
                     and p["y"] == 0. and not p.get("short_preset")
                     and recovery and recovery[0] == "recover-cut-right" and recovery[1] == p["serial"]
                     and now < recovery[1] + recovery[2]
@@ -1071,8 +1073,8 @@ def controls(s, p, seat, k):
                     counter=counter,
                     lead=int(not counter and (chained or carrying)),
                 )
-                if moving_backhand_restart:
-                    p["moving_backhand_restart"] = True
+                if moving_restart:
+                    p["moving_backhand_restart" if clip == "cut-left" else "moving_forehand_restart"] = True
                 elif carrying and not counter and clip in ("cut-left", "cut-right"):
                     p["stride_swing"] = "opening"
                 elif reversing:
@@ -1190,6 +1192,10 @@ def moving_backhand_blade(actor, phase):
     reach = 0.64 - 0.08 * u - 1.06 * u * u
     tilt = 0.02 + 10.0 * max(0.44 - phase, 0.) ** 2 + 2.4 * max(phase - 0.44, 0.) ** 2
 
+    return aimed_recovery_blade(actor, reach * math.sin(wrist), 1.16, reach * math.cos(wrist), edge, tilt)
+
+
+def aimed_recovery_blade(actor, x, y, z, edge, tilt):
     # The client aims the upper body around the fighter's right axis.
     # Both ends rotate around the same chest pivot, even late in a side cut.
     pitch = max(-1., min(1., actor["pitch"]))
@@ -1204,10 +1210,9 @@ def moving_backhand_blade(actor, phase):
                 actor["y"] + actor.get("ground", 0.) + height,
                 actor["z"] - sin_yaw * x + cos_yaw * forward)
 
-    x, z = reach * math.sin(wrist), reach * math.cos(wrist)
     span = 0.99 * math.cos(tilt)
-    return (world_point(x, 1.16, z),
-            world_point(x + span * math.sin(edge), 1.16 + 0.99 * math.sin(tilt), z + span * math.cos(edge)))
+    return (world_point(x, y, z),
+            world_point(x + span * math.sin(edge), y + 0.99 * math.sin(tilt), z + span * math.cos(edge)))
 
 
 def blade(actor, frame_fraction):
@@ -1217,6 +1222,16 @@ def blade(actor, frame_fraction):
     phase = (actor["age"] - 1 + frame_fraction) / (actor["duration"] or 9)
     linked_side = actor["slot"] in (1, 2, 31, 32) and actor["duration"] == 8 and actor["clip"] in ("cut-left", "cut-right")
     stride = actor.get("stride_swing")
+    if linked_side and actor["clip"] == "cut-right" and actor.get("moving_forehand_restart"):
+        if not 0.22 <= phase <= 0.72:
+            return None
+        # On a repeated forehand the recovering wrist is already across the
+        # chest. The raised tip rolls down before the hand pulls outwards.
+        u = phase - 0.45
+        return aimed_recovery_blade(actor, -0.38 - 0.47 * u - 0.96 * u * u,
+                                    1.14 - 0.17 * u, 0.48 - 0.44 * u - 1.55 * u * u,
+                                    -0.71 - 2.18 * u - 1.28 * u * u,
+                                    9.0 * max(0.45 - phase, 0.) ** 2 + max(phase - 0.45, 0.) ** 2)
     wall_return = linked_side and (actor.get("wall_return") or (actor["clip"] == "cut-right" and actor.get("wall_forehand")))
     if linked_side and actor["clip"] == "cut-right" and actor.get("high_forehand"):
         # Steering from the left preparation lifts the elbow. The wrist
