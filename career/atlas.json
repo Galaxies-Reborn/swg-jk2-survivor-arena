@@ -574,6 +574,17 @@
           "Vale Senn",
           "{\"race\":\"zabrak\",\"sex\":\"female\",\"design\":{\"scale\":1.0,\"hair\":\"Default\"}}"
         ]
+      ],
+      "discipline": "jedi",
+      "branches": [
+        [
+          "Counter Forms",
+          "Add 1 damage per rank to a saber riposte after a parry."
+        ],
+        [
+          "Guard Discipline",
+          "Take 1 less damage per rank while holding saber guard."
+        ]
       ]
     },
     {
@@ -602,6 +613,17 @@
         [
           "Mora Vel",
           "{\"race\":\"human\",\"sex\":\"female\",\"design\":{\"scale\":1.0,\"hair\":\"Default\"}}"
+        ]
+      ],
+      "discipline": "sith",
+      "branches": [
+        [
+          "Falling Blade",
+          "Add 1 damage per rank to an overhead saber cut."
+        ],
+        [
+          "Iron Resolve",
+          "Take 1 less damage per rank during an overhead cut."
         ]
       ]
     },
@@ -632,6 +654,17 @@
           "Vel Issen",
           "{\"race\":\"zabrak\",\"sex\":\"female\",\"design\":{\"scale\":1.0,\"hair\":\"Default\"}}"
         ]
+      ],
+      "discipline": "rebel",
+      "branches": [
+        [
+          "Skirmisher",
+          "Add 1 damage per rank to uncharged blaster shots while strafing."
+        ],
+        [
+          "Evasive Footwork",
+          "Take 1 less staff damage per rank while strafing."
+        ]
       ]
     },
     {
@@ -660,6 +693,17 @@
         [
           "Kes Daro",
           "{\"race\":\"zabrak\",\"sex\":\"female\",\"design\":{\"scale\":1.0,\"hair\":\"Default\"}}"
+        ]
+      ],
+      "discipline": "imperial",
+      "branches": [
+        [
+          "Charged Fire",
+          "Add 1 damage per rank to charged blaster shots."
+        ],
+        [
+          "Close Quarters",
+          "Take 1 less staff damage per rank with a blaster drawn."
         ]
       ]
     }

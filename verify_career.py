@@ -7,7 +7,7 @@ import tempfile
 import time
 from urllib.error import HTTPError
 
-from engine.arena import Kernel, MISSIONS
+from engine.arena import Kernel, MISSIONS, RIPOSTE_DAMAGE, actor, attack, shoot, hurt
 from engine.navigation import Navigation
 from levels import LEVELS, manifest, pack_name
 from server import Client, provision, tick
@@ -43,25 +43,83 @@ def fight(player, worker, kernels):
     raise AssertionError("Duel timed out")
 
 
+def verify_training_effects(kernel):
+    for rank in range(5):
+        for role in ("jedi", "sith", "rebel", "imperial"):
+            player = actor(1, 0., 0., 0)
+            player.update(discipline=role, training=[rank, rank])
+            attack(player, "down-left", 6, 10, counter=True)
+            assert player["strike_damage"] == RIPOSTE_DAMAGE + (rank if role == "jedi" else 0)
+            attack(player, "overhead", 10, 20)
+            assert player["strike_damage"] == 32 + (rank if role == "sith" else 0)
+            for charge, side in ((0,0), (0,1), (3,0)):
+                state = {"bolts": [], "clock": 30}
+                player["side"] = side
+                shoot(state, player, kernel, charge)
+                applies = (role == "rebel" and side and not charge) or (role == "imperial" and charge)
+                assert state["bolts"][0]["damage"] == kernel.lib.bryar_damage(14,charge) + (rank if applies else 0)
+            for clip, style, side, reaction in (("idle",0,0,"stagger"), ("guard",0,0,"stagger"),
+                    ("overhead",0,0,"stagger"), ("walk",0,1,"staff-impact"), ("idle",1,0,"staff-impact")):
+                player.update(clip=clip, style=style, side=side, health=100)
+                hurt(player, 12, 50, reaction)
+                applies = ((role,clip) in (("jedi","guard"), ("sith","overhead"))
+                           or (reaction == "staff-impact" and ((role == "rebel" and side) or (role == "imperial" and style))))
+                assert player["health"] == 88 + (rank if applies else 0)
+
+
 def verify(args, profiles):
     provision(args.endpoint, args.wasm, profiles)
     player, observer, worker = (Client(json.loads((profiles / f"{role}.json").read_bytes()))
                                 for role in ("player-1", "player-2", "worker"))
     kernels = {pack_name(level): Kernel(args.kernel, Navigation(getattr(args, level))) for level in LEVELS}
+    verify_training_effects(kernels[pack_name("cantina")])
     rules = {pack_name(level): manifest(level)["ruleset"] for level in LEVELS}
+    roles = ["jedi","sith","rebel","imperial"]
+    expected_ranks = [0]*8
+    require_denial(player, "train_campaign_skill", ["jedi",0,1], "Insufficient career XP")
+    require_denial(player, "train_campaign_skill", ["bogus",0,1], "Unknown campaign discipline")
+    require_denial(player, "train_campaign_skill", ["jedi",0,3], "preceding box")
     for chapter in [*range(1, len(MISSIONS) + 1), len(MISSIONS)]:
         mission = MISSIONS[chapter - 1]
         if chapter < len(MISSIONS):
             require_denial(player, "enter_campaign", [rules[MISSIONS[chapter]["venue"]], chapter + 1], "Duel is locked")
-        player.call("enter_campaign", [rules[mission["venue"]], chapter])
+        role = roles[(chapter-1)%4]
+        player.call("enter_campaign_role", [rules[mission["venue"]], chapter, role])
+        require_denial(player, "train_campaign_skill", [role,0,1], "Leave the duel")
         require_denial(observer, "enter", [rules[pack_name("cantina")]], "different match")
         require_denial(observer, "enter_campaign", [rules[pack_name("cantina")], 1], "different match")
+        require_denial(player, "enter_campaign_role",
+                       [rules[mission["venue"]], chapter, roles[(roles.index(role)+1)%4]], "switching disciplines")
+        first = roles.index(role)*2
+        def checkpoint():
+            work = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+            return json.loads(work["state"])
+        entered = checkpoint()
+        assert entered["discipline"] == role and entered["training"] == expected_ranks[first:first+2]
         epoch = fight(player, worker, kernels)
-        assert player.rows("career_progress") == [
-            {"completed": chapter, "earned_xp": sum(100 + 20*i for i in range(chapter))}
-        ]
-        assert observer.rows("career_progress") == [{"completed": 0, "earned_xp": 0}]
+        fighter = checkpoint()["players"][str(entered["career_seat"])]
+        assert fighter["discipline"] == role and fighter["training"] == expected_ranks[first:first+2]
+        xp = sum(100 + 20*i for i in range(chapter))
+        progress = player.rows("career_progress")[0]
+        assert (progress["completed"], progress["earned_xp"], progress["ranks"]) == (chapter, xp, expected_ranks)
+        assert progress["costs"] == [100,240,480,800] and progress["disciplines"] == roles
+        peer = observer.rows("career_progress")[0]
+        assert peer["completed"] == peer["earned_xp"] == 0 and peer["ranks"] == [0]*8
         player.call("leave", [epoch])
+        if chapter == 1:
+            for i, role in enumerate(roles):
+                for _ in range(2):
+                    player.call("train_campaign_skill", [role,0,1])
+                expected_ranks[i*2] = 1
+                require_denial(player, "train_campaign_skill", [role,1,1], "Insufficient career XP")
+        if chapter == 12:
+            for rank in (2,3,4):
+                player.call("train_campaign_skill", ["imperial",0,rank])
+            expected_ranks[6] = 4
+            for rank in (1,2,3):
+                player.call("train_campaign_skill", ["imperial",1,rank])
+            expected_ranks[7] = 3
+            require_denial(player, "train_campaign_skill", ["imperial",1,4], "Insufficient career XP")
         print(f"PASS chapter {chapter}: {mission['opponent']}", flush=True)
 
 

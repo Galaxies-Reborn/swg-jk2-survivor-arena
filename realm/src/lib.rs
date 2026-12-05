@@ -237,8 +237,47 @@ pub struct Career {
     completed: u8,
 }
 
+const TRAINING_COSTS: [u32; 4] = [100, 240, 480, 800];
+const CAREERS: [&str; 4] = ["jedi", "sith", "rebel", "imperial"];
+
+#[spacetimedb::table(accessor=training,private)]
+pub struct Training {
+    #[primary_key]
+    owner: Identity,
+    ranks: Vec<u32>,
+}
+
+fn discipline(role: &str) -> Result<usize, String> {
+    CAREERS.iter().position(|id| *id == role).ok_or_else(|| "Unknown campaign discipline".into())
+}
+
+fn training_spent(ranks: &[u32]) -> u32 {
+    ranks.iter().map(|rank| TRAINING_COSTS.iter().take(*rank as usize).sum::<u32>()).sum()
+}
+
+#[spacetimedb::reducer]
+pub fn train_campaign_skill(ctx: &ReducerContext, role: String, branch: u8, rank: u32) -> Result<(), String> {
+    let owner = ctx.sender();
+    let seat = ctx.db.seat().owner().find(owner).ok_or("unassigned identity")?;
+    if seat.online { return Err("Leave the duel before training".into()); }
+    let first = discipline(&role)? * 2;
+    if branch > 1 || !(1..=4).contains(&rank) { return Err("Unknown skill box".into()); }
+    let existing = ctx.db.training().owner().find(owner);
+    let mut ranks = existing.as_ref().map_or_else(|| vec![0; 8], |t| t.ranks.clone());
+    let index = first + usize::from(branch);
+    if ranks[index] >= rank { return Ok(()); }
+    if rank != ranks[index]+1 { return Err("Train the preceding box first".into()); }
+    let earned = ctx.db.career().owner().find(owner).map_or(0, |c| campaign_xp(c.completed));
+    ranks[index] = rank;
+    if training_spent(&ranks[first..first+2]) > earned { return Err("Insufficient career XP".into()); }
+    let row = Training {owner, ranks};
+    if existing.is_some() { ctx.db.training().owner().update(row); }
+    else { ctx.db.training().insert(row); }
+    Ok(())
+}
+
 #[derive(SpacetimeType)]
-pub struct CareerProgress { completed: u8, earned_xp: u32 }
+pub struct CareerProgress { completed: u8, earned_xp: u32, ranks: Vec<u32>, costs: Vec<u32>, disciplines: Vec<String> }
 
 // First clears award 100 XP, then 20 more per chapter. The saved frontier
 // also credits existing careers and makes retries idempotent.
@@ -251,14 +290,32 @@ fn campaign_xp(completed: u8) -> u32 {
 pub fn career_progress(ctx: &ViewContext) -> Vec<CareerProgress> {
     if ctx.db.seat().owner().find(ctx.sender()).is_none() { return vec![]; }
     let completed = ctx.db.career().owner().find(ctx.sender()).map_or(0, |c| c.completed);
-    vec![CareerProgress { completed, earned_xp: campaign_xp(completed) }]
+    let ranks = ctx.db.training().owner().find(ctx.sender()).map_or_else(|| vec![0; 8], |t| t.ranks);
+    vec![CareerProgress { completed, earned_xp: campaign_xp(completed), ranks, costs: TRAINING_COSTS.to_vec(), disciplines: CAREERS.iter().map(|id| (*id).to_owned()).collect() }]
 }
 
 #[spacetimedb::reducer]
 pub fn enter_campaign(ctx: &ReducerContext, pack: String, chapter: u8) -> Result<(), String> {
+    enter_campaign_role(ctx, pack, chapter, "jedi".into())
+}
+
+#[spacetimedb::reducer]
+pub fn enter_campaign_role(ctx: &ReducerContext, pack: String, chapter: u8, role: String) -> Result<(), String> {
+    let index = discipline(&role)? * 2;
     let completed = ctx.db.career().owner().find(ctx.sender()).map_or(0, |c| c.completed);
     if !(1..=12).contains(&chapter) || chapter > completed + 1 { return Err("Duel is locked".into()); }
-    enter_session(ctx, pack, None, Some(chapter))
+    enter_session(ctx, pack, None, Some(chapter))?;
+    let mut arena = ctx.db.arena().id().find(0).ok_or("missing arena")?;
+    let mut state: serde_json::Value = serde_json::from_str(&arena.state).map_err(|_| "invalid campaign")?;
+    if let Some(prior) = state["discipline"].as_str() {
+        if prior != role { return Err("Leave the duel before switching disciplines".into()); }
+    }
+    let ranks = ctx.db.training().owner().find(ctx.sender()).map_or([0;2], |t| [t.ranks[index], t.ranks[index+1]]);
+    state["discipline"] = json!(role);
+    state["training"] = json!(ranks);
+    arena.state = state.to_string();
+    ctx.db.arena().id().update(arena);
+    Ok(())
 }
 
 fn enter_session(ctx: &ReducerContext, pack: String, format: Option<&str>, chapter: Option<u8>) -> Result<(), String> {
@@ -624,7 +681,7 @@ pub fn commit_frame(
     if a.state.contains("\"campaign\"") {
         let old: serde_json::Value = serde_json::from_str(&a.state).map_err(|_| "invalid campaign")?;
         let next: serde_json::Value = serde_json::from_str(&state).map_err(|_| "invalid campaign frame")?;
-        if old["campaign"] != next["campaign"] || old["career_seat"] != next["career_seat"] { return Err("campaign changed".into()); }
+        if old["discipline"] != next["discipline"] || old["training"] != next["training"] || old["campaign"] != next["campaign"] || old["career_seat"] != next["career_seat"] { return Err("campaign changed".into()); }
         if old["phase"] == "fighting" && next["phase"] == "finished" {
             let chapter = old["campaign"].as_u64().ok_or("missing chapter")? as u8;
             let slot = old["career_seat"].as_u64().ok_or("missing fighter")? as u8;

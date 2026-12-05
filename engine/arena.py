@@ -185,7 +185,10 @@ def attack(p, clip, ticks, now, *, counter=False, lead=0):
         age=lead,
         last_cut=clip,
         follow_until=now + ticks - lead + 2,
-        strike_damage=RIPOSTE_DAMAGE if counter else 32,
+        strike_damage=(RIPOSTE_DAMAGE if counter else 32) + (
+            p.get("training", [0, 0])[0] if (counter and p.get("discipline") == "jedi")
+            or (clip == "overhead" and p.get("discipline") == "sith") else 0
+        ),
         riposte_until=-1,
     )
 
@@ -443,8 +446,10 @@ ENCOUNTERS = ("Door breach", "Crossfire", "Imperial assault", "Pincer raid", "Hu
 MISSIONS = json.loads((Path(__file__).resolve().parents[1] / "career/atlas.json").read_bytes())["missions"]
 
 
-def career_start(chapter, seat, clock=0):
+def career_start(chapter, seat, clock=0, previous=None):
     state = fresh()
+    if previous and "discipline" in previous:
+        state.update(discipline=previous["discipline"], training=previous["training"])
     state.update(campaign=chapter, career_seat=seat, clock=clock, wait=15, wave=chapter-1)
     return state
 
@@ -560,6 +565,13 @@ def career_force(state, enemy, fighter, nav):
 def hurt(target, amount, now, reaction="stagger"):
     if amount <= 0 or not target["health"]:
         return
+    role = target.get("discipline")
+    protected = ((role == "jedi" and target["clip"] == "guard")
+                 or (role == "sith" and target["clip"] == "overhead")
+                 or (role == "rebel" and reaction == "staff-impact" and abs(target.get("side", 0)) > 0)
+                 or (role == "imperial" and reaction == "staff-impact" and target["style"] == 1))
+    if protected:
+        amount = max(1, amount - target["training"][1])
     target["health"] = max(0, target["health"] - amount)
     if target["health"]:
         if reaction == "stagger" and target["style"] in (1, 4):
@@ -583,6 +595,9 @@ def hurt(target, amount, now, reaction="stagger"):
 def shoot(s, p, k, charge):
     cp = math.cos(p["pitch"])
     direction = [math.sin(p["yaw"]) * cp, math.sin(p["pitch"]), math.cos(p["yaw"]) * cp]
+    trained = ((p.get("discipline") == "rebel" and not charge and p.get("side"))
+               or (p.get("discipline") == "imperial" and charge > 0))
+    bonus = p["training"][0] if trained else 0
     s["bolts"].append(
         dict(
             pos=[p["x"], p["y"] + p.get("ground", 0.0) + EYE_HEIGHTS.get(p.get("short_preset"), 1.42), p["z"]],
@@ -590,7 +605,7 @@ def shoot(s, p, k, charge):
             cell=p.get("cell"),
             ground=p.get("floor_ground", p.get("ground", 0.0)),
             owner=p["slot"],
-            damage=k.lib.bryar_damage(14, charge),
+            damage=k.lib.bryar_damage(14, charge) + bonus,
             life=15,
         )
     )
@@ -2401,14 +2416,14 @@ def step(state, seats, k):
     mode = s.get("versus")
     chapter = s.get("campaign")
     if chapter and "phase" not in s:
-        s = career_start(chapter, s["career_seat"])
+        s = career_start(chapter, s["career_seat"], previous=s)
     if mode and "phase" not in s:
         s = dict(fresh(), versus=mode, phase="waiting")
     if s["phase"] in ("defeat", "finished") and any(
         i["button"] == "restart" for seat in seats for i in seat["inputs"]
     ):
         old = s["clock"]
-        s = career_start(chapter, s["career_seat"]) if chapter else fresh()
+        s = career_start(chapter, s["career_seat"], previous=s) if chapter else fresh()
         s["clock"] = old
         if mode:
             s.update(versus=mode, phase="waiting")
@@ -2432,6 +2447,8 @@ def step(state, seats, k):
             else:
                 s["players"][str(n)] = actor(n, x + (-0.55 if n in (1,31) else 0.55), z - (1.1 if n >= 31 else 0.), 0)
         p = s["players"][str(n)]
+        if chapter and n == s["career_seat"] and "discipline" in s:
+            p.update(discipline=s["discipline"], training=s["training"])
         if k.navigation:
             k.navigation.recover_floor(p)
         p["short_rig"] = seat.get("short_rig", False)
