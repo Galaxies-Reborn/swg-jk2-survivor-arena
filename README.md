@@ -144,7 +144,7 @@ The optional `motion/character-return-elevation-deg.json` steers the first-perso
 
 The optional `motion/character-return-reach-m.json` sets a horizontal wrist reach in metres for a linked first-person cut. Both Jedi presets draw the backhand grip inward toward a 0.56 m radius through mid-cut, then release it toward the next swing.
 
-The optional `motion/character-return-phase-ms.json` overrides the linked-cut timing offset for an individual character and cut. Both Jedi presets use a 48 ms backhand lead through the middle of the cut. The timing adjustment eases to zero at both ends.
+The optional `motion/character-return-phase-ms.json` overrides the linked-cut timing offset for an individual character and cut. Both Jedi presets use a 48 ms backhand lead through the middle of the cut. The timing adjustment eases to zero at both ends. The optional `motion/character-moving-return-phase-ms.json` sets a separate timing offset when a moving fighter chains one lateral cut directly into another. On the two Jedi rigs it delays the middle of the first-person forehand by up to 28 ms so the blade reaches the target closer to the observed contact.
 
 The optional motion/preparation-turn-rad-s.json file sets the preferred peak first-person turn speed for a named lateral preparation, in radians per second. A wider redirect gets more time to turn the wrist, up to 200 ms. The next authorized strike can take over immediately.
 
