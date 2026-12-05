@@ -9,7 +9,7 @@ from urllib.error import HTTPError
 
 from engine.arena import Kernel, MISSIONS, RIPOSTE_DAMAGE, actor, attack, shoot, hurt
 from engine.navigation import Navigation
-from levels import LEVELS, manifest, pack_name
+from levels import LEVELS, manifest, pack_name, presentation_files
 from server import Client, provision, tick
 
 
@@ -67,7 +67,22 @@ def verify_training_effects(kernel):
                 assert player["health"] == 88 + (rank if applies else 0)
 
 
+def verify_opponent_cast():
+    for level in LEVELS:
+        files = dict(presentation_files(level))
+        cast = json.loads(files["career/opponents.json"])
+        assert set(cast) == {str(i) for i in range(1, len(MISSIONS) + 1)}
+        templates = set()
+        for chapter, mission in enumerate(MISSIONS, 1):
+            opponent = cast[str(chapter)]
+            body = opponent["body"]
+            assert opponent["slot"] == 3 and body["label"] == mission["opponent"]
+            assert body["template"] not in templates, body["template"]
+            templates.add(body["template"])
+
+
 def verify(args, profiles):
+    verify_opponent_cast()
     provision(args.endpoint, args.wasm, profiles)
     player, observer, worker = (Client(json.loads((profiles / f"{role}.json").read_bytes()))
                                 for role in ("player-1", "player-2", "worker"))

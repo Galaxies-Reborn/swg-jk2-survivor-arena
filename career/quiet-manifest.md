@@ -16,6 +16,8 @@ Install the campaign into a local cantina pack using `python install_atlas.py AR
 
 Each exchange below plays before control passes to the fighter. “You” uses the selected or created avatar. Each victory changes what the Jedi knows or can do next.
 
+The duel uses the SWG mobile template listed for its chapter in `career/opponents.json`. For example, Nemi wears a Mon Calamari medic outfit, Lio wears scout trooper armor, and Brak uses a Trandoshan pirate captain model. The client resolves these outfits from the player's local SWG content pack. All three venues use the same cast list. Dialogue portraits currently come from the faction roster.
+
 | Fight and location | Opening exchange | Threat, tell and answer | Consequence |
 |---|---|---|---|
 | 1. Nemi Pell, cantina back room | **Nemi** “Count the seals before you tell me I did well.” **You** “Twelve. Who was the last passenger?” **Nemi** “Take the stamp from me. Quietly.” | A friendly practice-staff bout to first disarm. She plants her front heel before one committed overhead. Step off line and touch her exposed glove. | Nemi hands over the spare stamp. Its handle smells of infirmary solvent. |

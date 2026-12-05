@@ -1,0 +1,98 @@
+{
+  "1": {
+    "slot": 3,
+    "body": {
+      "label": "Nemi Pell",
+      "template": "object/mobile/shared_dressed_rebel_medic3_moncal_female_01.iff",
+      "appearance": "appearance/mon_f.sat"
+    }
+  },
+  "2": {
+    "slot": 3,
+    "body": {
+      "label": "Daro Sinn",
+      "template": "object/mobile/shared_dressed_kobola_thief_rodian_male_01.iff",
+      "appearance": "appearance/rod_m.sat"
+    }
+  },
+  "3": {
+    "slot": 3,
+    "body": {
+      "label": "Vessa Taal",
+      "template": "object/mobile/shared_dressed_criminal_smuggler_human_female_01.iff",
+      "appearance": "appearance/hum_f.sat"
+    }
+  },
+  "4": {
+    "slot": 3,
+    "body": {
+      "label": "Orun Bek",
+      "template": "object/mobile/shared_dressed_borvos_bruiser.iff",
+      "appearance": "appearance/trn_m.sat"
+    }
+  },
+  "5": {
+    "slot": 3,
+    "body": {
+      "label": "Iri Venn",
+      "template": "object/mobile/shared_dressed_garyn_marauder_zabrak_female_01.iff",
+      "appearance": "appearance/zab_f.sat"
+    }
+  },
+  "6": {
+    "slot": 3,
+    "body": {
+      "label": "Lio Kest",
+      "template": "object/mobile/shared_dressed_scout_trooper_m.iff",
+      "appearance": "appearance/hum_m.sat"
+    }
+  },
+  "7": {
+    "slot": 3,
+    "body": {
+      "label": "Sava Rinn",
+      "template": "object/mobile/shared_dressed_spice_collective_sentry_twk_female_01.iff",
+      "appearance": "appearance/twk_f.sat"
+    }
+  },
+  "8": {
+    "slot": 3,
+    "body": {
+      "label": "Brak Olan",
+      "template": "object/mobile/shared_dressed_marooned_pirate_captain_tran_m.iff",
+      "appearance": "appearance/trn_m.sat"
+    }
+  },
+  "9": {
+    "slot": 3,
+    "body": {
+      "label": "Captain Eda Voshen",
+      "template": "object/mobile/shared_dressed_imperial_officer_f.iff",
+      "appearance": "appearance/hum_f.sat"
+    }
+  },
+  "10": {
+    "slot": 3,
+    "body": {
+      "label": "Tovan Rusk",
+      "template": "object/mobile/shared_dressed_force_sensitive_renegade.iff",
+      "appearance": "appearance/hum_m.sat"
+    }
+  },
+  "11": {
+    "slot": 3,
+    "body": {
+      "label": "Sith initiate Senra Vaul",
+      "template": "object/mobile/shared_dressed_sith_shadow_zab_f_02.iff",
+      "appearance": "appearance/zab_f.sat"
+    }
+  },
+  "12": {
+    "slot": 3,
+    "body": {
+      "label": "Sith Master Oth Marrek",
+      "template": "object/mobile/shared_dressed_dark_jedi_human_male_01.iff",
+      "appearance": "appearance/hum_m.sat"
+    }
+  }
+}
