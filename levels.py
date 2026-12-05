@@ -63,6 +63,7 @@ def presentation_files(level):
     yield "motion/character-return-bearing-accel.json", (ROOT / "motion/character-return-bearing-accel.json").read_bytes()
     yield "motion/character-return-phase-ms.json", (ROOT / "motion/character-return-phase-ms.json").read_bytes()
     yield "motion/character-moving-return-phase-ms.json", (ROOT / "motion/character-moving-return-phase-ms.json").read_bytes()
+    yield "motion/cut-recovery-blend-ms.json", (ROOT / "motion/cut-recovery-blend-ms.json").read_bytes()
     yield "motion/character-return-framing.json", (ROOT / "motion/character-return-framing.json").read_bytes()
     yield "motion/character-return-native-pose.json", (ROOT / "motion/character-return-native-pose.json").read_bytes()
     yield "motion/character-opening-native-pose.json", (ROOT / "motion/character-opening-native-pose.json").read_bytes()
