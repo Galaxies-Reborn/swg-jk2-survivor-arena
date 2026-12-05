@@ -16,7 +16,9 @@ Install the campaign into a local cantina pack using `python install_atlas.py AR
 
 Each exchange below plays before control passes to the fighter. “You” uses the selected or created avatar. Each victory changes what the Jedi knows or can do next.
 
-The duel uses the SWG mobile template listed for its chapter in `career/opponents.json`. For example, Nemi wears a Mon Calamari medic outfit, Lio wears scout trooper armor, and Brak uses a Trandoshan pirate captain model. The client resolves these outfits from the player's local SWG content pack. All three venues use the same cast list. Dialogue portraits currently come from the faction roster.
+Each faction offers six fighters. The two hooded Jedi use their local SWG appearances. The other fighters wear combinations of character-creator garments with faction colors. A Character Creator Studio import keeps the player's own design through character select, briefing and combat.
+
+The duel uses the SWG mobile template listed for its chapter in `career/opponents.json`. For example, Nemi wears a Mon Calamari medic outfit, Lio wears scout trooper armor, and Brak uses a Trandoshan pirate captain model. The client resolves these outfits from the player's local SWG content pack. All three venues use the same cast list. Briefings render the speaker's local body and outfit, including the chosen player design on reply lines. The roster and map token use the same camera framing.
 
 | Fight and location | Opening exchange | Threat, tell and answer | Consequence |
 |---|---|---|---|

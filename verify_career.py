@@ -88,7 +88,24 @@ def verify_faction_stories():
     assert set(factions) == {"jedi", "sith", "rebel", "imperial"}
     titles = set()
     exchanges = set()
+    appearances = set()
     for faction in factions.values():
+        fighters = faction["fighters"]
+        assert len({name for name, _ in fighters}) == len({recipe for _, recipe in fighters}) == 6
+        sexes = []
+        for _, recipe in fighters:
+            if recipe.startswith("{"):
+                fighter = json.loads(recipe)
+                assert fighter["design"]["clothing"]
+                sexes.append(fighter["sex"])
+                appearance = json.dumps(fighter, sort_keys=True)
+            else:
+                assert recipe in ("jedi-male", "jedi-female")
+                sexes.append(recipe.removeprefix("jedi-"))
+                appearance = recipe
+            assert appearance not in appearances, "Duplicate campaign fighter appearance"
+            appearances.add(appearance)
+        assert sorted(sexes) == ["female"] * 3 + ["male"] * 3
         story = faction.get("story", atlas)
         chapters = story.get("chapters", missions)
         assert story["title"] not in titles
@@ -160,6 +177,15 @@ def verify(args, profiles):
     kernels = {pack_name(level): Kernel(args.kernel, Navigation(getattr(args, level))) for level in LEVELS}
     verify_training_effects(kernels[pack_name("cantina")])
     rules = {pack_name(level): manifest(level)["ruleset"] for level in LEVELS}
+    atlas = json.loads(dict(presentation_files("cantina"))["ui/campaign/atlas.json"])
+    first_venue = atlas["missions"][0]["venue"]
+    for faction in atlas["factions"]:
+        for name, recipe in faction["fighters"]:
+            player.call("select_character", [recipe])
+            player.call("enter_campaign_role", [rules[first_venue], 1, faction["discipline"]])
+            seat = next(row for row in player.rows("action_scene") if row["mine"])
+            assert seat["costume"] == recipe, name
+            player.call("leave", [seat["epoch"]])
     roles = ["jedi","sith","rebel","imperial"]
     expected_ranks = [0]*8
     require_denial(player, "train_campaign_skill", ["jedi",0,1], "Insufficient career XP")

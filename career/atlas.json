@@ -1,5 +1,6 @@
 {
   "title": "The Quiet Manifest",
+  "portrait_idle": "appearance/animation/all_b_idl_standing_idle1.ans",
   "missions": [
     {
       "title": "Cantina back room",
@@ -573,11 +574,11 @@
         ],
         [
           "Bren Avo",
-          "{\"race\":\"zabrak\",\"sex\":\"male\",\"design\":{\"scale\":1.04,\"hair\":\"Bald\"}}"
+          "{\"race\":\"zabrak\",\"sex\":\"male\",\"design\":{\"hair\":\"Default\",\"clothing\":[{\"template\":\"object/tangible/wearables/shirt/shared_shirt_s14.iff\",\"values\":{\"/private/index_color_1\":136,\"/private/index_color_2\":91}},{\"template\":\"object/tangible/wearables/jacket/shared_jacket_s16.iff\",\"values\":{\"/private/index_color_1\":136,\"/private/index_color_2\":91}},{\"template\":\"object/tangible/wearables/pants/shared_pants_s14.iff\",\"values\":{\"/private/index_color_1\":136,\"/private/index_color_2\":91}},{\"template\":\"object/tangible/wearables/boots/shared_boots_s05.iff\",\"values\":{\"/private/index_color_1\":20,\"/private/index_color_2\":91}}]}}"
         ],
         [
           "Olan Tev",
-          "{\"race\":\"twilek\",\"sex\":\"male\",\"design\":{\"scale\":0.96,\"hair\":\"Default\"}}"
+          "{\"race\":\"twilek\",\"sex\":\"male\",\"design\":{\"hair\":\"Default\",\"clothing\":[{\"template\":\"object/tangible/wearables/shirt/shared_shirt_s16.iff\",\"values\":{\"/private/index_color_1\":91}},{\"template\":\"object/tangible/wearables/pants/shared_pants_s21.iff\",\"values\":{\"/private/index_color_1\":91,\"/private/index_color_2\":136}},{\"template\":\"object/tangible/wearables/shoes/shared_shoes_s02.iff\",\"values\":{\"/private/index_color_1\":91,\"/private/index_color_2\":91}},{\"template\":\"object/tangible/wearables/vest/shared_vest_s09.iff\",\"values\":{\"/private/index_color_1\":20}}]}}"
         ],
         [
           "Nia Tor",
@@ -585,11 +586,11 @@
         ],
         [
           "Ressa Olin",
-          "{\"race\":\"twilek\",\"sex\":\"female\",\"design\":{\"scale\":1.02,\"hair\":\"Default\"}}"
+          "{\"race\":\"twilek\",\"sex\":\"female\",\"design\":{\"hair\":\"Default\",\"clothing\":[{\"template\":\"object/tangible/wearables/shirt/shared_shirt_s24.iff\",\"values\":{\"/private/index_color_1\":136}},{\"template\":\"object/tangible/wearables/pants/shared_pants_s24.iff\",\"values\":{\"/private/index_color_1\":136}},{\"template\":\"object/tangible/wearables/vest/shared_vest_s10.iff\",\"values\":{\"/private/index_color_1\":136}},{\"template\":\"object/tangible/wearables/shoes/shared_shoes_s02.iff\",\"values\":{\"/private/index_color_1\":91,\"/private/index_color_2\":91}}]}}"
         ],
         [
           "Vale Senn",
-          "{\"race\":\"zabrak\",\"sex\":\"female\",\"design\":{\"scale\":1.0,\"hair\":\"Default\"}}"
+          "{\"race\":\"zabrak\",\"sex\":\"female\",\"design\":{\"hair\":\"Default\",\"clothing\":[{\"template\":\"object/tangible/wearables/bodysuit/shared_bodysuit_s13.iff\",\"values\":{\"/private/index_color_1\":91,\"/private/index_color_2\":25}},{\"template\":\"object/tangible/wearables/boots/shared_boots_s04.iff\",\"values\":{\"/private/index_color_1\":91}}]}}"
         ]
       ],
       "discipline": "jedi",
@@ -609,27 +610,27 @@
       "fighters": [
         [
           "Kal Varo",
-          "{\"race\":\"zabrak\",\"sex\":\"male\",\"design\":{\"scale\":1.0,\"hair\":\"Default\"}}"
+          "{\"race\":\"zabrak\",\"sex\":\"male\",\"design\":{\"hair\":\"Default\",\"clothing\":[{\"template\":\"object/tangible/wearables/shirt/shared_shirt_s14.iff\",\"values\":{\"/private/index_color_1\":13,\"/private/index_color_2\":132}},{\"template\":\"object/tangible/wearables/jacket/shared_jacket_s16.iff\",\"values\":{\"/private/index_color_1\":13,\"/private/index_color_2\":132}},{\"template\":\"object/tangible/wearables/pants/shared_pants_s14.iff\",\"values\":{\"/private/index_color_1\":13,\"/private/index_color_2\":132}},{\"template\":\"object/tangible/wearables/boots/shared_boots_s05.iff\",\"values\":{\"/private/index_color_1\":3,\"/private/index_color_2\":31}}]}}"
         ],
         [
           "Dorren Mal",
-          "{\"race\":\"human\",\"sex\":\"male\",\"design\":{\"scale\":1.04,\"hair\":\"Bald\"}}"
+          "{\"race\":\"human\",\"sex\":\"male\",\"design\":{\"hair\":\"Default\",\"clothing\":[{\"template\":\"object/tangible/wearables/jacket/shared_jacket_s05.iff\",\"values\":{\"/private/index_color_1\":13,\"/private/index_color_2\":132}},{\"template\":\"object/tangible/wearables/pants/shared_pants_s04.iff\",\"values\":{\"/private/index_color_1\":13}},{\"template\":\"object/tangible/wearables/boots/shared_boots_s21.iff\",\"values\":{\"/private/index_color_1\":31,\"/private/index_color_2\":3}}]}}"
         ],
         [
           "Sev Ordan",
-          "{\"race\":\"twilek\",\"sex\":\"male\",\"design\":{\"scale\":0.96,\"hair\":\"Default\"}}"
+          "{\"race\":\"twilek\",\"sex\":\"male\",\"design\":{\"hair\":\"Default\",\"clothing\":[{\"template\":\"object/tangible/wearables/shirt/shared_shirt_s34.iff\",\"values\":{\"/private/index_color_1\":132,\"/private/index_color_2\":13}},{\"template\":\"object/tangible/wearables/pants/shared_pants_s29.iff\",\"values\":{\"/private/index_color_1\":132,\"/private/index_color_2\":13}},{\"template\":\"object/tangible/wearables/shoes/shared_shoes_s01.iff\",\"values\":{\"/private/index_color_1\":31}}]}}"
         ],
         [
           "Aris Keth",
-          "{\"race\":\"zabrak\",\"sex\":\"female\",\"design\":{\"scale\":0.98,\"hair\":\"Bald\"}}"
+          "{\"race\":\"zabrak\",\"sex\":\"female\",\"design\":{\"hair\":\"Default\",\"clothing\":[{\"template\":\"object/tangible/wearables/shirt/shared_shirt_s26.iff\",\"values\":{\"/private/index_color_1\":13,\"/private/index_color_2\":132}},{\"template\":\"object/tangible/wearables/pants/shared_pants_s21.iff\",\"values\":{\"/private/index_color_1\":13,\"/private/index_color_2\":132}},{\"template\":\"object/tangible/wearables/shoes/shared_shoes_s02.iff\",\"values\":{\"/private/index_color_1\":31,\"/private/index_color_2\":31}}]}}"
         ],
         [
           "Tessa Vorn",
-          "{\"race\":\"twilek\",\"sex\":\"female\",\"design\":{\"scale\":1.02,\"hair\":\"Default\"}}"
+          "{\"race\":\"twilek\",\"sex\":\"female\",\"design\":{\"hair\":\"Default\",\"clothing\":[{\"template\":\"object/tangible/wearables/shirt/shared_shirt_s27.iff\",\"values\":{\"/private/index_color_1\":13}},{\"template\":\"object/tangible/wearables/pants/shared_pants_s07.iff\",\"values\":{\"/private/index_color_1\":19,\"/private/index_color_2\":21}},{\"template\":\"object/tangible/wearables/boots/shared_boots_s05.iff\",\"values\":{\"/private/index_color_1\":3,\"/private/index_color_2\":31}},{\"template\":\"object/tangible/wearables/gloves/shared_gloves_s03.iff\",\"values\":{\"/private/index_color_1\":13}}]}}"
         ],
         [
           "Mora Vel",
-          "{\"race\":\"human\",\"sex\":\"female\",\"design\":{\"scale\":1.0,\"hair\":\"Default\"}}"
+          "{\"race\":\"human\",\"sex\":\"female\",\"design\":{\"hair\":\"Default\",\"clothing\":[{\"template\":\"object/tangible/wearables/shirt/shared_shirt_s24.iff\",\"values\":{\"/private/index_color_1\":132}},{\"template\":\"object/tangible/wearables/pants/shared_pants_s24.iff\",\"values\":{\"/private/index_color_1\":132}},{\"template\":\"object/tangible/wearables/vest/shared_vest_s10.iff\",\"values\":{\"/private/index_color_1\":132}},{\"template\":\"object/tangible/wearables/shoes/shared_shoes_s02.iff\",\"values\":{\"/private/index_color_1\":31,\"/private/index_color_2\":31}}]}}"
         ]
       ],
       "discipline": "sith",
@@ -822,27 +823,27 @@
       "fighters": [
         [
           "Ren Salo",
-          "{\"race\":\"human\",\"sex\":\"male\",\"design\":{\"scale\":1.0,\"hair\":\"Default\"}}"
+          "{\"race\":\"human\",\"sex\":\"male\",\"design\":{\"hair\":\"Default\",\"clothing\":[{\"template\":\"object/tangible/wearables/shirt/shared_shirt_s34.iff\",\"values\":{\"/private/index_color_1\":74,\"/private/index_color_2\":135}},{\"template\":\"object/tangible/wearables/pants/shared_pants_s29.iff\",\"values\":{\"/private/index_color_1\":74,\"/private/index_color_2\":135}},{\"template\":\"object/tangible/wearables/shoes/shared_shoes_s01.iff\",\"values\":{\"/private/index_color_1\":71}}]}}"
         ],
         [
           "Davin Pell",
-          "{\"race\":\"rodian\",\"sex\":\"male\",\"design\":{\"scale\":1.04,\"hair\":\"Bald\"}}"
+          "{\"race\":\"rodian\",\"sex\":\"male\",\"design\":{\"hair\":\"Default\",\"clothing\":[{\"template\":\"object/tangible/wearables/jacket/shared_jacket_s24.iff\",\"values\":{\"/private/index_color_1\":74}},{\"template\":\"object/tangible/wearables/shirt/shared_shirt_s10.iff\",\"values\":{\"/private/index_color_1\":74,\"/private/index_color_2\":89}},{\"template\":\"object/tangible/wearables/pants/shared_pants_s12.iff\",\"values\":{\"/private/index_color_1\":74}},{\"template\":\"object/tangible/wearables/shoes/shared_shoes_s02.iff\",\"values\":{\"/private/index_color_1\":71,\"/private/index_color_2\":71}}]}}"
         ],
         [
           "Arno Kesh",
-          "{\"race\":\"bothan\",\"sex\":\"male\",\"design\":{\"scale\":0.96,\"hair\":\"Default\"}}"
+          "{\"race\":\"bothan\",\"sex\":\"male\",\"design\":{\"hair\":\"Default\",\"clothing\":[{\"template\":\"object/tangible/wearables/shirt/shared_shirt_s16.iff\",\"values\":{\"/private/index_color_1\":135}},{\"template\":\"object/tangible/wearables/pants/shared_pants_s21.iff\",\"values\":{\"/private/index_color_1\":135,\"/private/index_color_2\":74}},{\"template\":\"object/tangible/wearables/shoes/shared_shoes_s02.iff\",\"values\":{\"/private/index_color_1\":71,\"/private/index_color_2\":71}},{\"template\":\"object/tangible/wearables/vest/shared_vest_s09.iff\",\"values\":{\"/private/index_color_1\":89}}]}}"
         ],
         [
           "Jessa Moll",
-          "{\"race\":\"twilek\",\"sex\":\"female\",\"design\":{\"scale\":0.98,\"hair\":\"Bald\"}}"
+          "{\"race\":\"twilek\",\"sex\":\"female\",\"design\":{\"hair\":\"Default\",\"clothing\":[{\"template\":\"object/tangible/wearables/shirt/shared_shirt_s24.iff\",\"values\":{\"/private/index_color_1\":74}},{\"template\":\"object/tangible/wearables/pants/shared_pants_s24.iff\",\"values\":{\"/private/index_color_1\":74}},{\"template\":\"object/tangible/wearables/vest/shared_vest_s10.iff\",\"values\":{\"/private/index_color_1\":74}},{\"template\":\"object/tangible/wearables/shoes/shared_shoes_s02.iff\",\"values\":{\"/private/index_color_1\":71,\"/private/index_color_2\":71}}]}}"
         ],
         [
           "Cala Brek",
-          "{\"race\":\"human\",\"sex\":\"female\",\"design\":{\"scale\":1.02,\"hair\":\"Default\"}}"
+          "{\"race\":\"human\",\"sex\":\"female\",\"design\":{\"hair\":\"Default\",\"clothing\":[{\"template\":\"object/tangible/wearables/bodysuit/shared_bodysuit_s13.iff\",\"values\":{\"/private/index_color_1\":74,\"/private/index_color_2\":23}},{\"template\":\"object/tangible/wearables/boots/shared_boots_s04.iff\",\"values\":{\"/private/index_color_1\":71}}]}}"
         ],
         [
           "Vel Issen",
-          "{\"race\":\"zabrak\",\"sex\":\"female\",\"design\":{\"scale\":1.0,\"hair\":\"Default\"}}"
+          "{\"race\":\"zabrak\",\"sex\":\"female\",\"design\":{\"hair\":\"Default\",\"clothing\":[{\"template\":\"object/tangible/wearables/shirt/shared_shirt_s26.iff\",\"values\":{\"/private/index_color_1\":135,\"/private/index_color_2\":74}},{\"template\":\"object/tangible/wearables/pants/shared_pants_s21.iff\",\"values\":{\"/private/index_color_1\":135,\"/private/index_color_2\":74}},{\"template\":\"object/tangible/wearables/shoes/shared_shoes_s02.iff\",\"values\":{\"/private/index_color_1\":71,\"/private/index_color_2\":71}}]}}"
         ]
       ],
       "discipline": "rebel",
@@ -1035,27 +1036,27 @@
       "fighters": [
         [
           "Bram Tal",
-          "{\"race\":\"human\",\"sex\":\"male\",\"design\":{\"scale\":1.0,\"hair\":\"Default\"}}"
+          "{\"race\":\"human\",\"sex\":\"male\",\"design\":{\"hair\":\"Default\",\"clothing\":[{\"template\":\"object/tangible/wearables/shirt/shared_shirt_s14.iff\",\"values\":{\"/private/index_color_1\":117,\"/private/index_color_2\":84}},{\"template\":\"object/tangible/wearables/jacket/shared_jacket_s16.iff\",\"values\":{\"/private/index_color_1\":117,\"/private/index_color_2\":84}},{\"template\":\"object/tangible/wearables/pants/shared_pants_s14.iff\",\"values\":{\"/private/index_color_1\":117,\"/private/index_color_2\":84}},{\"template\":\"object/tangible/wearables/boots/shared_boots_s05.iff\",\"values\":{\"/private/index_color_1\":3,\"/private/index_color_2\":31}}]}}"
         ],
         [
           "Kel Rinn",
-          "{\"race\":\"zabrak\",\"sex\":\"male\",\"design\":{\"scale\":1.04,\"hair\":\"Bald\"}}"
+          "{\"race\":\"zabrak\",\"sex\":\"male\",\"design\":{\"hair\":\"Default\",\"clothing\":[{\"template\":\"object/tangible/wearables/shirt/shared_shirt_s16.iff\",\"values\":{\"/private/index_color_1\":117}},{\"template\":\"object/tangible/wearables/pants/shared_pants_s21.iff\",\"values\":{\"/private/index_color_1\":117,\"/private/index_color_2\":84}},{\"template\":\"object/tangible/wearables/shoes/shared_shoes_s02.iff\",\"values\":{\"/private/index_color_1\":31,\"/private/index_color_2\":31}},{\"template\":\"object/tangible/wearables/vest/shared_vest_s09.iff\",\"values\":{\"/private/index_color_1\":70}}]}}"
         ],
         [
           "Haro Des",
-          "{\"race\":\"human\",\"sex\":\"male\",\"design\":{\"scale\":0.96,\"hair\":\"Default\"}}"
+          "{\"race\":\"human\",\"sex\":\"male\",\"design\":{\"hair\":\"Default\",\"clothing\":[{\"template\":\"object/tangible/wearables/jacket/shared_jacket_s05.iff\",\"values\":{\"/private/index_color_1\":84,\"/private/index_color_2\":117}},{\"template\":\"object/tangible/wearables/pants/shared_pants_s04.iff\",\"values\":{\"/private/index_color_1\":84}},{\"template\":\"object/tangible/wearables/boots/shared_boots_s21.iff\",\"values\":{\"/private/index_color_1\":31,\"/private/index_color_2\":3}}]}}"
         ],
         [
           "Torra Ven",
-          "{\"race\":\"human\",\"sex\":\"female\",\"design\":{\"scale\":0.98,\"hair\":\"Bald\"}}"
+          "{\"race\":\"human\",\"sex\":\"female\",\"design\":{\"hair\":\"Default\",\"clothing\":[{\"template\":\"object/tangible/wearables/shirt/shared_shirt_s24.iff\",\"values\":{\"/private/index_color_1\":117}},{\"template\":\"object/tangible/wearables/pants/shared_pants_s24.iff\",\"values\":{\"/private/index_color_1\":117}},{\"template\":\"object/tangible/wearables/vest/shared_vest_s10.iff\",\"values\":{\"/private/index_color_1\":117}},{\"template\":\"object/tangible/wearables/shoes/shared_shoes_s02.iff\",\"values\":{\"/private/index_color_1\":31,\"/private/index_color_2\":31}}]}}"
         ],
         [
           "Ina Marr",
-          "{\"race\":\"human\",\"sex\":\"female\",\"design\":{\"scale\":1.02,\"hair\":\"Default\"}}"
+          "{\"race\":\"human\",\"sex\":\"female\",\"design\":{\"hair\":\"Default\",\"clothing\":[{\"template\":\"object/tangible/wearables/bodysuit/shared_bodysuit_s13.iff\",\"values\":{\"/private/index_color_1\":117,\"/private/index_color_2\":33}},{\"template\":\"object/tangible/wearables/boots/shared_boots_s04.iff\",\"values\":{\"/private/index_color_1\":31}}]}}"
         ],
         [
           "Kes Daro",
-          "{\"race\":\"zabrak\",\"sex\":\"female\",\"design\":{\"scale\":1.0,\"hair\":\"Default\"}}"
+          "{\"race\":\"zabrak\",\"sex\":\"female\",\"design\":{\"hair\":\"Default\",\"clothing\":[{\"template\":\"object/tangible/wearables/shirt/shared_shirt_s27.iff\",\"values\":{\"/private/index_color_1\":84}},{\"template\":\"object/tangible/wearables/pants/shared_pants_s07.iff\",\"values\":{\"/private/index_color_1\":33,\"/private/index_color_2\":2}},{\"template\":\"object/tangible/wearables/boots/shared_boots_s05.iff\",\"values\":{\"/private/index_color_1\":3,\"/private/index_color_2\":31}},{\"template\":\"object/tangible/wearables/gloves/shared_gloves_s03.iff\",\"values\":{\"/private/index_color_1\":13}}]}}"
         ]
       ],
       "discipline": "imperial",
