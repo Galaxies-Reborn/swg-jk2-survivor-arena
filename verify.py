@@ -1197,6 +1197,24 @@ def moving_recovery_backhand(kernel):
         for x, z, expected in ((0.59, 1.43, crosses), (1.50, 1.43, False), (0.59, 2.15, False)):
             point = saber_body_contact(*segment, actor(2, x, z, 0), core_radius=SABER_CORE_RADIUS)
             assert (point is not None) == expected, (serial, side, vx, preset, x, z, point)
+        if crosses:
+            # Seven displayed mid-cut samples crossed the inner probe and
+            # cleared the outer one. Check both with the duelist facing us.
+            for yaw in (0., math.pi / 2):
+                fighter["yaw"] = yaw
+                for lateral, expected in ((0.30, True), (1.0, False)):
+                    target = actor(2, lateral * math.cos(yaw) + 1.45 * math.sin(yaw),
+                                   1.45 * math.cos(yaw) - lateral * math.sin(yaw), 0)
+                    target["yaw"] = yaw + math.pi
+                    hit = saber_body_contact(*blade(fighter, 1.), target, core_radius=SABER_CORE_RADIUS)
+                    assert (hit is not None) == expected, (yaw, lateral, hit)
+            fighter.update(yaw=0., age=3)
+            for pitch, x, z, expected in ((-0.55, 0.02, 1.45, True), (0.55, -0.27, 1.40, False)):
+                fighter["pitch"] = pitch
+                target = actor(2, x, z, 0)
+                target["yaw"] = math.pi
+                hit = saber_body_contact(*blade(fighter, 1.), target, core_radius=SABER_CORE_RADIUS)
+                assert (hit is not None) == expected, (pitch, hit)
         start_action(fighter, "idle", 0, 21)
         assert "moving_backhand_restart" not in fighter
     print("PASS moving backhand recovery crosses the rendered target and clears outside probes")

@@ -1217,10 +1217,16 @@ def blade(actor, frame_fraction):
     if linked_side and not stride and actor["clip"] == "cut-left" and not actor.get("scrape_return"):
         if not actor.get("short_preset"):
             if actor.get("moving_backhand_restart"):
-                # A fresh backhand picked up from forehand recovery crosses
-                # the torso earlier than a backhand chained from guard. Ease
-                # into that part of the sweep and keep the original finish.
-                phase += 0.20 * max(0., min(1., phase / 0.22, (0.75 - phase) / 0.25))
+                # The moving restart carries the grip higher and farther
+                # forward than a chained cut. The edge levels at mid-swing.
+                if not 0.155 <= phase <= 0.75:
+                    return None
+                u = phase - 0.40
+                wrist = actor["yaw"] - 0.07 + 3.0 * u * (1.0 - u)
+                edge = actor["yaw"] + 4.0 * u - u * u
+                reach = 0.64 - 0.08 * u - 1.06 * u * u
+                tilt = 0.02 + 10.0 * max(0.44 - phase, 0.) ** 2 + 2.4 * max(phase - 0.44, 0.) ** 2
+                return compact_blade(actor, wrist, 1.16, reach, tilt, edge_yaw=edge)
             # The outside guard keeps the grip near the left shoulder.
             # The tip overtakes the wrist as the hand sweeps across the chest.
             if not 0.295 <= phase <= 0.75:
