@@ -463,7 +463,7 @@ pub fn input(
         || ![look, pitch].iter().all(|v| (-1800..=1800).contains(v))
         || !matches!(
             button.as_str(),
-            "" | "attack" | "switch" | "guard" | "jump" | "restart"
+            "" | "attack" | "switch" | "guard" | "secondary" | "release-charge" | "jump" | "restart"
         )
     {
         return Err("invalid input".into());

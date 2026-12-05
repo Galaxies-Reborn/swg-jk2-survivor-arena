@@ -72,7 +72,7 @@ For two computers, use `-Seats 1` on the host. Give player 2 only their own `pla
 | Left mouse | Swing a saber or fire the blaster. Hold attack and change movement direction to steer follow-up cuts. Neutral follow-ups reverse across the body. |
 | A or D, then left mouse | The opening cut remembers the strafe direction for 100 ms after release. Hold attack and reverse strafe as the blade crosses the target to chain return cuts. The input buffer opens 35% into each cut. A brief gap between strafe keys preserves the moving swing for up to 100 ms while the fighter is still moving sideways. Repeating the same side brings the weapon back around in a preparation pose. Reverse strafe during its first 100 ms to redirect the next cut. |
 | Right mouse with saber | Guard against a frontal attack. Blocking in the first 200 ms breaks the attacker’s swing. Click attack immediately for a riposte, holding W to lunge forward. |
-| Right mouse with blaster | Start charging. Left mouse fires the charged bolt. |
+| Right mouse with blaster | Hold to charge the pistol and release to fire. Charge builds in 200 ms steps and peaks at one second. |
 | X, Space | Switch weapon, jump |
 | R | Restart after party defeat |
 

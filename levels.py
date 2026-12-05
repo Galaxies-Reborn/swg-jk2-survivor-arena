@@ -29,9 +29,9 @@ def pack_name(level):
 
 
 def moving_backhand_bearings():
-    from engine.arena import DT, STRIDE_SWEEPS, blade
+    from engine.arena import DT, LINK_TICKS, STRIDE_SWEEPS, blade
 
-    actor = dict(slot=1, duration=8, clip="cut-left", stride_swing="return",
+    actor = dict(slot=1, duration=LINK_TICKS, linked_cut=True, clip="cut-left", stride_swing="return",
                  x=0., y=0., z=0., yaw=0., pitch=0.)
     start, end, *_ = STRIDE_SWEEPS["return"][actor["clip"]]
     angles = []
@@ -42,8 +42,8 @@ def moving_backhand_bearings():
         angles.append(round(math.degrees(math.atan2(tip[0] - hilt[0], tip[2] - hilt[2])), 4))
     duration_ms = round(actor["duration"] * DT * 1000)
     # Give the filtered first-person wrist more lead as the strike accelerates.
-    guide = {"duration_ms": duration_ms, "start_phase": start - 55 / duration_ms,
-             "end_phase": end - 95 / duration_ms, "degrees": angles}
+    guide = {"duration_ms": duration_ms, "start_phase": start - 0.1375,
+             "end_phase": end - 0.2375, "degrees": angles}
     return {preset: {actor["clip"]: guide} for preset in ("jedi-male", "jedi-female")}
 
 

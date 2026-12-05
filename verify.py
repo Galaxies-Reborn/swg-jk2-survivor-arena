@@ -12,6 +12,7 @@ from urllib.error import HTTPError
 from engine.arena import (
     CUTS,
     DT,
+    BRYAR_SPEED, LINK_TICKS, OPEN_TICKS, RUN_SPEED,
     JUMP_TICKS,
     JUMP_PREP,
     JUMP_FLIGHT,
@@ -328,6 +329,13 @@ def crossfire():
     print("PASS three encounter rosters and committed trooper shots, sidestep and frontal saber guard")
 
 
+def blade_at_phase(fighter, phase):
+    # Sample the same part of the authored animation at any authoritative cadence.
+    sample = phase * fighter["duration"]
+    age = math.ceil(sample)
+    return blade(dict(fighter, age=age), sample - age + 1.)
+
+
 def wall_reactions(kernel):
     from engine.navigation import Navigation
     from engine.arena import VOLLEY_GAP_TICKS
@@ -426,15 +434,15 @@ def wall_reactions(kernel):
         if neutral.get("wall_return"):
             # The buffered return retains its extended grip through a worker restore.
             pose = dict(json.loads(json.dumps(neutral)), x=0., y=0., z=0., ground=0., yaw=0., pitch=0., age=2)
-            grip, edge = blade(pose, 1.)
+            grip, edge = blade_at_phase(pose, 2/8)
             if expected == "wall-recoil-left":
                 assert grip[2] > 0.55 and edge[2] > 1.05 and edge[0] > grip[0]
                 legacy = dict(pose, wall_forehand=True)
                 del legacy["wall_return"]
-                assert blade(legacy, 1.) == (grip, edge)
+                assert blade_at_phase(legacy, 2/8) == (grip, edge)
             else:
                 assert grip[0] < -0.45 and edge[0] < grip[0] and grip[2] > 0.4
-                mid_grip, mid_edge = blade(dict(pose, age=4), 1.)
+                mid_grip, mid_edge = blade_at_phase(pose, 4/8)
                 assert mid_edge[0] < mid_grip[0] - 0.5 and mid_edge[2] > edge[2]
                 assert mid_edge[1] > edge[1]
                 # Targets on the outside, center and far side of the guard
@@ -442,14 +450,13 @@ def wall_reactions(kernel):
                 striker = dict(pose, landed=[])
                 targets = [actor(slot, x, z, 2) for slot, x, z in
                            ((3, -.7, 1.25), (4, 0., 1.55), (5, .6, 1.25), (6, 1., -.3))]
-                for age in range(1, 9):
+                for age in range(1, striker["duration"] + 1):
                     striker["age"] = age
                     melee(striker, targets, age)
                 assert [target["health"] for target in targets] == [68, 68, 68, 100]
-                assert [target["clash"][0] for target in targets[:3]] == [4, 5, 6]
+                assert [target["clash"][0] for target in targets[:3]] == [3, 4, 4]
             assert math.isclose(math.dist(grip, edge), 0.99)
-            pose["age"] = 5
-            grip, edge = blade(pose, 1.)
+            grip, edge = blade_at_phase(pose, 5/8)
             assert (edge[0] < grip[0]) == (expected == "wall-recoil-left")
             assert math.isclose(math.dist(grip, edge), 0.99)
             start_action(pose, "idle", 0, tick + 1)
@@ -465,15 +472,15 @@ def wall_reactions(kernel):
         assert bool(fighter.get("wall_return")) == expected.startswith("wall-recoil-")
         if ticks == 3:
             pose = dict(fighter, x=0., y=0., z=0., ground=0., yaw=0., pitch=0., age=3)
-            assert blade(pose, .5) is None
-            assert (blade(pose, 1.) is not None) == (pose["clip"] == "cut-left")
+            assert blade_at_phase(pose, 2.5/8) is None
+            assert (blade_at_phase(pose, 3/8) is not None) == (pose["clip"] == "cut-left")
             pose["age"] = 4
-            segment = blade(pose, .9)
+            segment = blade_at_phase(pose, 3.9/8)
             assert segment and math.isclose(math.dist(*segment), .99)
             for scrape, expected_side_health in ((True, 100), (False, 68)):
                 striker = dict(pose, scrape_return=scrape, landed=[])
                 outside, ahead = actor(3, side * 1.1, .65, 2), actor(4, -side * .25, 1., 2)
-                for age in range(1, 9):
+                for age in range(1, striker["duration"] + 1):
                     striker["age"] = age
                     melee(striker, [outside, ahead], age)
                 assert (outside["health"], ahead["health"]) == (expected_side_health, 68)
@@ -1190,9 +1197,9 @@ def moving_recovery_backhand(kernel):
                        last_cut="cut-right", follow_until=11, vx=vx, y=y, short_preset=preset)
         packet = dict(forward=0, side=side, turn=0, look=0, pitch=0, button="attack")
         controls(dict(fresh(), clock=13, players={"1": fighter}), fighter, dict(epoch=0, inputs=[packet]), kernel)
-        assert (fighter["clip"], fighter["duration"]) == ("cut-left", 8)
+        assert (fighter["clip"], fighter["duration"]) == ("cut-left", LINK_TICKS)
         fighter = json.loads(json.dumps(fighter))
-        fighter.update(age=4, x=0., y=0., z=0.)
+        fighter.update(age=0.5 * LINK_TICKS, x=0., y=0., z=0.)
         segment = blade(fighter, 1.)
         for x, z, expected in ((0.59, 1.43, crosses), (1.50, 1.43, False), (0.59, 2.15, False)):
             point = saber_body_contact(*segment, actor(2, x, z, 0), core_radius=SABER_CORE_RADIUS)
@@ -1208,7 +1215,7 @@ def moving_recovery_backhand(kernel):
                     target["yaw"] = yaw + math.pi
                     hit = saber_body_contact(*blade(fighter, 1.), target, core_radius=SABER_CORE_RADIUS)
                     assert (hit is not None) == expected, (yaw, lateral, hit)
-            fighter.update(yaw=0., age=3)
+            fighter.update(yaw=0., age=0.375 * LINK_TICKS)
             for pitch, x, z, expected in ((-0.55, 0.02, 1.45, True), (0.55, -0.27, 1.40, False)):
                 fighter["pitch"] = pitch
                 target = actor(2, x, z, 0)
@@ -1218,7 +1225,7 @@ def moving_recovery_backhand(kernel):
             # Aiming rotates the animated grip and edge about the same chest axis.
             fighter.update(x=-3., ground=2., z=4.)
             for yaw in (0., 0.73, math.pi / 2):
-                fighter.update(yaw=yaw, pitch=0., age=5)
+                fighter.update(yaw=yaw, pitch=0., age=0.625 * LINK_TICKS)
                 level = blade(fighter, 1.)
                 for pitch in (-1.28, -0.55, 0.55, 1.28):
                     fighter["pitch"] = pitch
@@ -1251,7 +1258,7 @@ def moving_recovery_forehand(kernel):
         assert bool(fighter.get("moving_forehand_restart")) == repeats
         if repeats:
             fighter = json.loads(json.dumps(fighter))
-            fighter.update(age=4, x=0., z=0.)
+            fighter.update(age=0.5 * LINK_TICKS, x=0., z=0.)
             for yaw in (0., math.pi / 2):
                 fighter["yaw"] = yaw
                 for x, z, expected in ((-0.9, 0.88, True), (0.6, 1.0, False)):
@@ -1265,22 +1272,73 @@ def moving_recovery_forehand(kernel):
     print("PASS repeated moving forehand crosses the recovering arm's side and clears the opposite shoulder")
 
 
+def charged_pistol(kernel):
+    def frame(state, fighter, *buttons, epoch=0):
+        state["clock"] += 1
+        commands = [dict(forward=0, side=0, turn=0, look=0, pitch=0, button=b) for b in buttons]
+        controls(state, fighter, dict(epoch=epoch, inputs=commands), kernel)
+
+    for hold, power in ((0, 1), (7, 1), (8, 2), (16, 4), (20, 5), (28, 5)):
+        state, fighter = fresh(), actor(1, 0., 0., 1)
+        if hold:
+            frame(state, fighter, "secondary")
+            for _ in range(hold - 1):
+                frame(state, fighter, "")
+            fighter = json.loads(json.dumps(fighter))
+            assert not state["bolts"]
+            frame(state, fighter, "release-charge")
+        else:
+            frame(state, fighter, "secondary", "release-charge")
+        assert len(state["bolts"]) == 1 and fighter["duration"] == 6 + power
+        bolt, = state["bolts"]
+        assert bolt["damage"] == kernel.lib.bryar_damage(14, power)
+        z = 0.
+        while state["bolts"]:
+            trace, = projectiles(state)
+            assert trace[2] == z and z < trace[5] <= z + BRYAR_SPEED * DT
+            z = trace[5]
+        assert math.isclose(z, 13.5)
+        for _ in range(14):
+            frame(state, fighter, "release-charge")
+        assert not state["bolts"]
+    for cancel in ("switch", "stagger", "epoch"):
+        state, fighter = fresh(), actor(1, 0., 0., 1)
+        frame(state, fighter, "secondary")
+        if cancel == "stagger":
+            start_action(fighter, cancel, 3, state["clock"])
+        elif cancel == "switch":
+            frame(state, fighter, cancel)
+        for _ in range(12):
+            frame(state, fighter, "release-charge", epoch=int(cancel == "epoch"))
+        assert not state["bolts"]
+    # A tap during recoil queues a single shot at the power it had on release.
+    state, fighter = fresh(), actor(1, 0., 0., 1)
+    frame(state, fighter, "attack")
+    frame(state, fighter, "secondary", "release-charge")
+    for _ in range(20):
+        frame(state, fighter, "")
+    assert [b["damage"] for b in state["bolts"]] == [14, kernel.lib.bryar_damage(14, 1)]
+    print("PASS charged pistol release, recoil buffering, cancellation, exact range and restore")
+
+
 def rules(kernel):
     verify_worker_retry_clock()
     # A shot fired between waves travels one segment per tick, including
     # the tick that opens the doors for the next wave.
     blaster = Kernel(kernel)
+    charged_pistol(blaster)
     moving_recovery_backhand(blaster)
     moving_recovery_forehand(blaster)
     state = dict(fresh(), wait=2)
     state["players"]["1"] = actor(1, 0., 0., 1)
+    state["players"]["1"]["yaw"] = math.pi / 2  # Clear of the incoming wave.
     shoot(state, state["players"]["1"], blaster, 0)
     origin = state["bolts"][0]["pos"]
     for phase in ("intermission", "fighting"):
         state, scene = step(state, [dict(slot=1, epoch=0, inputs=[])], blaster)
         assert state["phase"] == phase and scene["bolt_trail_count"] == 1
         trace = scene["trails"][0]
-        assert trace[:3] == origin and math.isclose(math.dist(origin, trace[3:]), 18 * DT)
+        assert trace[:3] == origin and math.isclose(math.dist(origin, trace[3:]), BRYAR_SPEED * DT)
         origin = trace[3:]
     versus_combat(Kernel(kernel))
     crossfire()
@@ -1648,7 +1706,7 @@ def rules(kernel):
     assert 0 < math.hypot(v["vx"], v["vz"]) <= 3.6 and abs(v["vx"] + v["vz"]) < 0.001
     for _ in range(20):
         k.move(v, 1, 0)
-    assert 5.7 < v["vz"] <= 5.81
+    assert math.isclose(v["vz"], RUN_SPEED)
     for _ in range(10):
         k.move(v, 0, 0)
     assert v["vx"] == v["vz"] == 0
@@ -1851,7 +1909,7 @@ def rules(kernel):
                 assert restored["clip"] == RETURN_CUT[clip]
                 assert restored["duration"] * 50 == hint["duration_ms"]
             else:
-                assert restored["clip"] == "overhead" and restored["duration"] == 10
+                assert restored["clip"] == "overhead" and restored["duration"] == OPEN_TICKS
         restored = json.loads(json.dumps(fighter))
         state["clock"] = 11
         controls(state, restored, dict(epoch=1, inputs=[neutral_attack]), k)
@@ -1890,13 +1948,13 @@ def rules(kernel):
             state = fresh()
             first = "cut-right" if side > 0 else "cut-left"
             mirrored = "cut-left" if side > 0 else "cut-right"
-            for tick in range(1, 9):
+            for tick in range(1, math.ceil(OPEN_TICKS * 0.72) + 1):
                 state["clock"] = tick
                 inputs = [directed] if tick < 6 else commands if tick == 6 else []
                 controls(state, fighter, dict(epoch=0, inputs=inputs), k)
                 if tick == 6:
                     fighter = json.loads(json.dumps(fighter))
-                if tick < 8:
+                if tick < math.ceil(OPEN_TICKS * 0.72):
                     assert fighter["clip"] == first
             assert fighter["clip"] == (mirrored if natural else "ready-" + first)
     print("PASS neutral held attack and ordered steering survive buffered combo restore")
@@ -2028,7 +2086,7 @@ def rules(kernel):
             assert "guard_lift_tick" not in fighter
             impact = pose["serial"]
             pack = json.loads((ROOT / "action-pack.json").read_bytes())
-            for style, button, outcomes in ((0, "attack", CUTS), (0, "guard", {"guard"}), (1, "attack", {"fire"})):
+            for style, button, outcomes in ((0, "attack", CUTS), (0, "secondary", {"guard"}), (1, "attack", {"fire"})):
                 hint = pack["windups"][str(style)][button]["interruptible_clips"]
                 assert "staff-impact" not in hint and "staff-impact-recovery" in hint
                 for press_age in (1, 5):
@@ -2067,53 +2125,53 @@ def rules(kernel):
                 opening = "cut-left" if side < 0 else "cut-right"
                 for tick in range(1, 19):
                     state["clock"] = tick
-                    reverse = redirect and tick >= 12
+                    reverse = redirect and tick >= 11
                     command = dict(tap, button="attack" if tick > 3 else "",
                                    side=-side if reverse else side,
-                                   forward=forward if tick >= 10 and not reverse else 0)
+                                   forward=forward if tick >= 9 and not reverse else 0)
                     controls(state, fighter, dict(epoch=0, inputs=[command]), k)
-                    if tick == 11:
+                    if tick == 10:
                         assert fighter["clip"].startswith("ready-")
                         assert blade(fighter, 1.) is None
                         fighter = json.loads(json.dumps(fighter))
-                    if tick > 11 and fighter["clip"] in CUTS:
+                    if tick > 10 and fighter["clip"] in CUTS:
                         if redirect:
                             assert fighter["clip"] == RETURN_CUT[opening]
                             assert fighter.get("stride_swing") == "return"
                             if side < 0 and forward > 0:
                                 assert fighter.get("low_redirect")
                                 probe = dict(fighter, age=2, x=0., z=0., yaw=0., pitch=0.)
-                                assert blade(probe, 0.90) is None
-                                hilt, tip = blade(probe, 0.92)  # Start of the 0.24 phase window.
+                                assert blade_at_phase(probe, 1.90/8) is None
+                                hilt, tip = blade_at_phase(probe, 1.92/8)  # Start of the 0.24 phase window.
                                 assert 0.43 < tip[0] < 0.47 and tip[2] > 1.33
                                 assert 0.50 < tip[1] - hilt[1] < 0.52
                                 assert math.isclose(math.dist(hilt, tip), 1.07)
-                                high_hilt, high_tip = blade(dict(probe, pitch=1.28, yaw=0.8), 0.92)
+                                high_hilt, high_tip = blade_at_phase(dict(probe, pitch=1.28, yaw=0.8), 1.92/8)
                                 assert math.isclose(high_tip[1] - high_hilt[1], 1.07)
-                                end_hilt, end_tip = blade(dict(probe, age=6), 0.76)
+                                end_hilt, end_tip = blade_at_phase(probe, math.nextafter(0.72, 0.))
                                 assert math.isclose(end_hilt[1], end_tip[1])
-                                direct_hilt, direct_tip = blade(dict(probe, low_redirect=False), 0.92)
+                                direct_hilt, direct_tip = blade_at_phase(dict(probe, low_redirect=False), 1.92/8)
                                 assert .13 < direct_tip[1] - direct_hilt[1] < .18
                                 legacy = probe.copy()
                                 legacy["diagonal_right_return"] = legacy.pop("low_redirect")
-                                assert blade(legacy, 0.92)[1] == tip
+                                assert blade_at_phase(legacy, 1.92/8)[1] == tip
                                 start_action(legacy, "stagger", 4, tick)
                                 assert "diagonal_right_return" not in legacy
                             if side > 0 and forward > 0:
                                 probe = dict(fighter, age=3, x=0., z=0., yaw=0., pitch=0.)
-                                hilt, tip = blade(probe, 0.28)
+                                hilt, tip = blade_at_phase(probe, 2.28/8)
                                 assert math.isclose(tip[0], -1.05)
                                 direct = dict(probe, low_redirect=False)
-                                direct_hilt, direct_tip = blade(direct, 0.28)
+                                direct_hilt, direct_tip = blade_at_phase(direct, 2.28/8)
                                 assert direct_hilt[2] > hilt[2] and direct_tip[0] < -1.4
                                 tilted = dict(probe, yaw=math.pi / 2, pitch=0.35)
-                                _, tilted_tip = blade(tilted, 0.28)
+                                _, tilted_tip = blade_at_phase(tilted, 2.28/8)
                                 assert math.isclose(tilted_tip[2], 1.05)
                                 probe["age"] = direct["age"] = 5
                                 # The low redirect crosses center sooner than
                                 # the direct stroke carried from the outside guard.
-                                assert blade(probe, 0.5)[1][0] > .25
-                                assert blade(direct, 0.5)[1][0] < 0.
+                                assert blade_at_phase(probe, 4.5/8)[1][0] > .25
+                                assert blade_at_phase(direct, 4.5/8)[1][0] < 0.
                         else:
                             assert fighter["clip"] not in ("cut-left", "cut-right")
                             assert "stride_swing" not in fighter
@@ -2132,7 +2190,7 @@ def rules(kernel):
             for tick in range(1, 21):
                 state["clock"] = tick
                 command = dict(tap, button="attack" if tick > 3 else "", side=side,
-                               forward=forward if tick >= 10 else 0)
+                               forward=forward if tick >= 9 else 0)
                 controls(state, fighter, dict(epoch=0, inputs=[command]), k)
                 if fighter["clip"] == diagonal:
                     break
@@ -2217,8 +2275,7 @@ def rules(kernel):
         early = json.loads(json.dumps(late))
         change = dict(epoch=0, inputs=[dict(tap, side=side)])
         controls(dict(late_state, clock=late_state["clock"] + 1), early, change, k)
-        assert early["clip"] == "ready-" + opening and early["duration"] == 1
-        assert blade(early, 0.5) is None
+        assert early["clip"] == opening and early["duration"] == LINK_TICKS
         early = json.loads(json.dumps(early))
         controls(dict(late_state, clock=late_state["clock"] + 2), early, change, k)
         assert early["clip"] == opening and early.get("stride_swing") == "return"
@@ -2347,7 +2404,7 @@ def rules(kernel):
     assert (mirrored, repeated) == ("cut-left", "cut-right") and returning < rewinding
     # Action age includes the tick on which the first pose is published.
     # Check the configured endpoint against the next actual linked cut.
-    for ticks, lead in [(6, 0), (8, 1), (10, 0), (10, 1)]:
+    for ticks, lead in [(6, 0), (LINK_TICKS, 1), (8, 1), (OPEN_TICKS, 0), (OPEN_TICKS, 1), (10, 0), (10, 1)]:
         fighter = actor(1, 0, 0, 0)
         state = fresh()
         attack(fighter, "cut-right", ticks, state["clock"], lead=lead)
@@ -2361,7 +2418,7 @@ def rules(kernel):
         assert fighter["clip"] == "cut-left"
         # The long opener still has 30 ms of follow-through at the link.
         # Shorter cuts hand off at their authored endpoint.
-        follow_through_ms = 30 if ticks == 10 else 0
+        follow_through_ms = 30 if ticks in (OPEN_TICKS, 10) else 0
         link_ms = (first_age + elapsed) * 50
         assert pack["cut_playback_ms"][str(ticks * 50)] == link_ms + follow_through_ms
     print("PASS held cuts link on time and retain the long opener's follow-through")
@@ -2594,7 +2651,7 @@ def rules(kernel):
             substep = DT / (len(path) - 1)
             edge_speed = (path[departure][0] - path[departure - 1][0]) / substep
             air_time = (len(path) - 1 - departure) * substep
-            expected = edge_speed - reverse * 5.8 * air_time
+            expected = edge_speed - reverse * RUN_SPEED * air_time
             assert abs(runner["vx"] - expected) < 1e-5, (runner["vx"], expected)
         print("PASS airborne reverse strafe preserves takeoff momentum after the tabletop lip")
         falling = fresh()
@@ -2832,10 +2889,10 @@ def rules(kernel):
     steered = json.loads(json.dumps(steered))
     prepared_attack(steered, "cut-right", 12)
     steered = json.loads(json.dumps(steered))
-    assert blade(dict(steered, age=2), 1.) is None
-    grip, tip = blade(dict(steered, age=3), 1.)
+    assert blade_at_phase(steered, 2/8) is None
+    grip, tip = blade_at_phase(steered, 3/8)
     assert grip[1] > 1.4 and tip[1] > 2. and tip[0] > grip[0] + 0.6
-    grip, tip = blade(dict(steered, age=6), 1.)
+    grip, tip = blade_at_phase(steered, 6/8)
     assert grip[0] < -0.4 and tip[0] < -1.1 and tip[1] < 1.4
     assert math.isclose(math.dist(grip, tip), 0.99)
     start_action(steered, "stagger", 4, 19)
@@ -2847,11 +2904,9 @@ def rules(kernel):
     ready = json.loads(json.dumps(pose))
     prepared_attack(pose, "cut-right", 11)
     pose = json.loads(json.dumps(pose))
-    pose["age"] = 2
-    grip, tip = blade(pose, 1.)
+    grip, tip = blade_at_phase(pose, 2/8)
     assert 0.02 < grip[0] < 0.12 and grip[2] > 0.55 and tip[0] > grip[0] + 0.7
-    pose["age"] = 6
-    grip, tip = blade(pose, 0.)
+    grip, tip = blade_at_phase(pose, 5/8)
     assert grip[0] < -0.25 and grip[2] > 0.4 and tip[0] < grip[0]
     assert abs(math.dist(grip, tip) - 0.99) < 1e-6
     prepared_attack(ready, "down-left", 11)
@@ -3091,7 +3146,7 @@ def rules(kernel):
             controls(duel, guard, dict(epoch=0, inputs=[dict(tap, forward=1, side=-1)]), k)
             if tick < 15:
                 assert guard["clip"] == "stagger"
-        assert (guard["clip"], guard["duration"], guard["strike_damage"]) == ("down-left", 10, 32), guard
+        assert (guard["clip"], guard["duration"], guard["strike_damage"]) == ("down-left", OPEN_TICKS, 32), guard
     print("PASS a rear stagger cancels the front parry bonus through checkpoint restore")
     duel["clock"] = 11
     seat = dict(
@@ -3112,7 +3167,7 @@ def rules(kernel):
     defender.update(age=5)
     seat["inputs"][0]["forward"] = 0
     controls(duel, defender, seat, k)
-    assert defender["clip"] == "down-left" and defender["duration"] == 8
+    assert defender["clip"] == "down-left" and defender["duration"] == LINK_TICKS
     attacker.update(clip="overhead", duration=10, age=4, landed=[], x=0, z=1)
     defender.update(clip="guard", age=1, yaw=math.pi, x=0, z=0)
     melee(attacker, [defender], 14)
@@ -3164,6 +3219,29 @@ def denied(call):
     raise AssertionError("Expected server rejection")
 
 
+def verify_pistol_release(worker, a, b, kernel):
+    # Keep a stationary target five metres away while both seats observe the shot.
+    state = dict(fresh(), wait=80, players={"1": actor(1, 0., 0., 1)},
+                 enemies=[actor(3, 0., 5., 2)])
+    for tick in range(1, 36):
+        a.send("secondary" if tick == 1 else "release-charge" if tick in (21, 22) else "")
+        b.send()
+        job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
+        state, frame = step(state, job["seats"], kernel)
+        acks = [seat["seq"] for seat in sorted(job["seats"], key=lambda seat: seat["slot"])]
+        time.sleep(0.05)
+        worker.call("commit_frame", [job["revision"], acks, json.dumps(state), json.dumps(frame)])
+        if tick == 19:
+            state = json.loads(json.dumps(state))
+        for observer in (a, b):
+            rows = {r["slot"]: r for r in observer.rows()}
+            assert rows[3]["health"] == (100 if tick < 23 else max(0, 100 - kernel.lib.bryar_damage(14, 5))), tick
+            if 21 <= tick < 32:
+                assert (rows[1]["clip"], rows[1]["duration_ms"], rows[1]["serial"]) == ("fire", 550, 21)
+            assert next(r for r in rows.values() if r["mine"])["bolt_trail_count"] == int(21 <= tick <= 23), tick
+    print("PASS two identities see one charged shot on release and its hit five metres downrange")
+
+
 def verify_weapon_draw(worker, a, b, kernel):
     for initial_style in (0, 1):
         for click_tick in (1, 2):
@@ -3197,7 +3275,7 @@ def verify_weapon_draw(worker, a, b, kernel):
                         assert next(r for r in rows if r["mine"])["bolt_trail_count"] == int(initial_style == 0)
                     if row["clip"] in ("fire", "cut-left"):
                         attacks.add(row["serial"])
-            assert len(attacks) == 1 and len(state["bolts"]) == int(initial_style == 0)
+            assert len(attacks) == 1 and not state["bolts"]
     print("PASS both seats observe one steered attack after same-job and next-tick weapon draws")
 
     # A change of intent on the draw's closing tick must beat an older click.
@@ -3576,7 +3654,7 @@ def verify_strafe_pivot(worker, a, b, kernel):
             worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
         for observer in (a, b):
             row = next(r for r in observer.rows() if r["slot"] == 1)
-            assert row["clip"] == "overhead" and row["duration_ms"] == 500
+            assert row["clip"] == "overhead" and row["duration_ms"] == OPEN_TICKS * 50
     print("PASS a straight step supersedes the previous strafe in both players' opening cut")
 
 
@@ -3652,7 +3730,7 @@ def verify_guard_exit(worker, a, b, kernel):
             row = next(r for r in observer.rows() if r["slot"] == 1)
             assert row["health"] == 88 and row["clip"] == ("stagger" if tick < 15 else "down-left"), row
             if tick == 15:
-                assert row["duration_ms"] == 500
+                assert row["duration_ms"] == OPEN_TICKS * 50
     print("PASS both identities see stagger resolve into the normal held cut after an interrupted parry")
 
 
@@ -3660,7 +3738,7 @@ def verify_closing_redirect(worker, a, b, kernel):
     # Both seats reverse their held attack before the worker publishes the
     # opening. Check the remote pose as well as each seat's own pose.
     state = fresh()
-    for tick in range(1, 9):
+    for tick in range(1, 8):
         for seat, side in ((a, 1), (b, -1)):
             if tick == 1:
                 seat.send("attack", side=-side)
@@ -3670,28 +3748,28 @@ def verify_closing_redirect(worker, a, b, kernel):
         seq = [s["seq"] for s in sorted(job["seats"], key=lambda s: s["slot"])]
         time.sleep(0.05)
         worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
-        expected = {1: "cut-right", 2: "cut-left"} if tick < 8 else {1: "cut-left", 2: "cut-right"}
+        expected = {1: "cut-right", 2: "cut-left"} if tick < 7 else {1: "cut-left", 2: "cut-right"}
         for observer in (a, b):
             seen = {r["slot"]: r["clip"] for r in observer.rows() if r["slot"] in expected}
             assert seen == expected, (tick, seen, expected)
     print("PASS both seats see the latest held opening direction and its natural return")
 
     for side in (-1, 1):
-        for forward, redirect_tick in ((-1, 10), (0, 10), (1, 10), (0, 11)):
+        for forward, redirect_tick in ((-1, 9), (0, 9), (1, 9), (0, 10)):
             state = fresh()
             lateral = "cut-right" if side > 0 else "cut-left"
             mirrored = "cut-left" if side > 0 else "cut-right"
             diagonal = ("down-" if forward > 0 else "up-") + ("left" if side > 0 else "right")
             for tick in range(1, redirect_tick + 4):
                 if not forward:
-                    return_side = -side if redirect_tick == 11 else 0
+                    return_side = -side if redirect_tick == 10 else 0
                     a.send("attack", side=side if tick < redirect_tick else return_side)
                 elif tick < 5:
                     a.send("attack", side=side)
-                elif tick <= 10:
+                elif tick <= 9:
                     a.send("attack", forward=forward, side=-side)
-                if forward and tick >= 10:
-                    # At tick ten both packets arrive in sequence in one job.
+                if forward and tick >= 9:
+                    # At tick nine both packets arrive in sequence in one job.
                     a.send(side=side)
                 b.send()
                 job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
@@ -3700,7 +3778,7 @@ def verify_closing_redirect(worker, a, b, kernel):
                 seq = [seat["seq"] for seat in sorted(job["seats"], key=lambda seat: seat["slot"])]
                 worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
                 expected = lateral
-                if 8 <= tick < redirect_tick:
+                if 7 <= tick < redirect_tick:
                     expected = "ready-" + (diagonal if forward else lateral)
                 elif redirect_tick <= tick < redirect_tick + 3:
                     expected = "ready-" + (lateral if forward else mirrored)
@@ -3716,19 +3794,19 @@ def verify_closing_redirect(worker, a, b, kernel):
         (-1, "up-left", "up-right", "down-right"),
     ):
         state = fresh()
-        for tick in range(1, 11):
-            a.send("attack", forward=sign if tick <= 8 else -sign, side=sign if tick < 8 else -sign)
+        for tick in range(1, 10):
+            a.send("attack", forward=sign if tick <= 7 else -sign, side=sign if tick < 7 else -sign)
             b.send()
             job = json.loads(worker.rows("simulation_work")[0]["snapshot"])
             state, frame = step(state, job["seats"], kernel)
             seq = [seat["seq"] for seat in sorted(job["seats"], key=lambda seat: seat["slot"])]
             time.sleep(0.05)
             worker.call("commit_frame", [job["revision"], seq, json.dumps(state), json.dumps(frame)])
-            if tick == 9:
+            if tick == 8:
                 # Resume from the same serialized checkpoint the worker uses.
                 state = json.loads(json.dumps(state))
-            expected = {8: ("ready-" + intermediate, 100), 9: ("ready-" + returning, 50),
-                        10: (returning, 400)}.get(tick, (opening, 500))
+            expected = {7: ("ready-" + intermediate, 100), 8: ("ready-" + returning, 50),
+                        9: (returning, 50 * LINK_TICKS)}.get(tick, (opening, 50 * OPEN_TICKS))
             for observer in (a, b):
                 row = next(row for row in observer.rows() if row["slot"] == 1)
                 assert (row["clip"], row["duration_ms"]) == expected, (tick, sign, row["clip"], expected)
@@ -4390,6 +4468,7 @@ def live(endpoint, wasm, kernel):
             )
 
         verify_strafing_doorway(worker, a, b, Kernel(kernel.resolve()))
+        verify_pistol_release(worker, a, b, Kernel(kernel.resolve()))
         verify_weapon_draw(worker, a, b, Kernel(kernel.resolve()))
         verify_bolt_cover(worker, a, b, Kernel(kernel.resolve()))
         verify_airborne_defeat(worker, a, b, Kernel(kernel.resolve()))

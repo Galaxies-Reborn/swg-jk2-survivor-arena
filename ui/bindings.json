@@ -2,7 +2,7 @@
   ["WASD", "Move"],
   ["Mouse", "Aim"],
   ["LMB", "Attack"],
-  ["RMB", "Guard / charge"],
+  ["RMB", "Guard / hold and release charged shot"],
   ["X", "Switch weapon"],
   ["Space", "Jump"],
   ["V", "Change view"],

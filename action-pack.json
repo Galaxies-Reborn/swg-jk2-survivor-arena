@@ -187,7 +187,8 @@
   ],
   "bindings": {
     "Mouse1": "attack",
-    "Mouse2": "guard",
+    "Mouse2": "secondary",
+    "Mouse2Up": "release-charge",
     "KeyX": "switch",
     "Space": "jump",
     "KeyR": "restart"
@@ -311,7 +312,7 @@
     {
       "joint": "hold_r",
       "mesh": "appearance/mesh/wp_pistol_d18_l0.msh",
-      "view_blaster": { "muzzle": "muzzle", "fire_clip": "fire" },
+      "view_blaster": { "muzzle": "muzzle", "fire_clip": "fire", "charge_cycle_ms": [300, 550] },
       "styles": [
         1
       ],
@@ -381,7 +382,7 @@
     "sidestep-right"
   ],
   "movement_lead_m": 0.14,
-  "gait_full_speed_mps": 5.8,
+  "gait_full_speed_mps": 6.25,
   "damage_kick_degrees": 5.0,
   "body_hit_degrees": 20.0,
   "body_hit_peak_ms": 85,
@@ -437,12 +438,12 @@
   },
   "local_motion": true,
   "frame_rate": 60,
-  "cut_playback_ms": {"300": 300, "400": 350, "500": 480},
-  "return_tip_speed_mps": 24,
+  "cut_playback_ms": {"300": 300, "400": 350, "450": 430, "500": 480},
+  "return_tip_speed_mps": 30,
   "preparation_tip_speed_mps": 18,
   "tip_speed_by_clip_mps": {
     "saber-stagger": 16,
-    "cut-left": 20, "cut-right": 20,
+    "cut-left": 26, "cut-right": 26,
     "up-left": 32, "up-right": 32, "down-left": 32, "down-right": 32,
     "wall-recoil-left": 13, "wall-recoil-right": 13, "wall-recoil-top": 13,
     "blocked-left": 13, "blocked-right": 13, "blocked-top": 13,
@@ -453,7 +454,7 @@
     "recover-overhead": 14, "recover-cut-left": 14, "recover-cut-right": 14
   },
   "lateral_view_center_depth": 0.83,
-  "lateral_view_phase_lead_ms": [70, -25],
+  "lateral_view_phase_lead_ms": [63, -19],
   "lateral_view_grip_m": [0.38, -0.27, -0.12],
   "return_pairs": [["cut-left", "cut-right"]],
   "view_guard": {
@@ -838,10 +839,10 @@
   "windups": {
     "0": {
       "attack": {
-        "duration_ms": 500,
+        "duration_ms": 450,
         "interruptible_clips": ["staff-impact-recovery", "saber-hit", "jump", "jump-forward", "jump-back", "jump-run", "recover-cut-right", "recover-cut-left", "recover-up-right", "recover-up-left", "recover-down-right", "recover-down-left", "recover-overhead"],
         "recovery": {
-          "duration_ms": 400,
+          "duration_ms": 300,
           "neutral": {
             "recover-cut-right": "cut-left",
             "recover-cut-left": "cut-right",
@@ -864,7 +865,7 @@
           "down-right"
         ]
       },
-      "guard": {
+      "secondary": {
         "min_energy": 8,
         "follow_through": {
           "from": ["overhead", "down-right", "up-right", "cut-right", "down-left", "up-left", "cut-left", "back"],

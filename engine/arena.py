@@ -8,6 +8,13 @@ import math
 from pathlib import Path
 
 DT = 0.05
+# JK2 run and Bryar speeds share one world-to-metre scale.
+UNIT_METRES = 0.025
+RUN_SPEED = 250 * UNIT_METRES
+BRYAR_SPEED = 1600 * UNIT_METRES
+BRYAR_RANGE = 13.5
+OPEN_TICKS = 9
+LINK_TICKS = 6
 SABER_CORE_RADIUS = 0.018  # Metres, matching the arena saber in action-pack.json.
 EYE_HEIGHTS = json.loads((Path(__file__).resolve().parents[1] / "camera/character-eye-height-m.json").read_bytes())
 PLAYER_GUARD_TICKS = 10
@@ -114,7 +121,7 @@ def prepared_attack(p, clip, now):
     redirected = p.get("low_redirect", p.get("diagonal_right_return", False))
     from_overhead = p.get("overhead_forehand", False)
     high_forehand = p.get("high_forehand", False)
-    attack(p, clip, 8, now, lead=1)
+    attack(p, clip, LINK_TICKS, now, lead=1, linked=True)
     if from_overhead and clip == "cut-right":
         p["overhead_forehand"] = True
     if redirected and stride == "return":
@@ -179,9 +186,10 @@ def directional_cut(k, p, enemies, forward, side):
     return CUTS[k.lib.saber_cut(forward, side, int(behind))]
 
 
-def attack(p, clip, ticks, now, *, counter=False, lead=0):
+def attack(p, clip, ticks, now, *, counter=False, lead=0, linked=False):
     start(p, clip, ticks, now)
     p.update(
+        linked_cut=linked or ticks == 8,  # Older 400 ms links are also valid on resume.
         age=lead,
         last_cut=clip,
         follow_until=now + ticks - lead + 2,
@@ -233,14 +241,14 @@ class Kernel:
             grounded = p["y"] <= 0
             speed = math.hypot(v[0], v[2])
             if grounded and speed:
-                stop_speed = 5.8 * (100 / 250)
+                stop_speed = 100 * UNIT_METRES
                 friction = max(0.0, speed - 6 * max(speed, stop_speed) * step) / speed
                 v[0] *= friction
                 v[2] *= friction
             self.lib.PM_Accelerate(
                 v,
                 wish,
-                5.8 if (side or forward) else 0.0,
+                RUN_SPEED if (side or forward) else 0.0,
                 10.0 if grounded else 1.0,
                 step,
             )
@@ -355,6 +363,7 @@ def actor(slot, x, z, style):
 
 
 def start(a, clip, ticks, now, *, carry_turn=False):
+    a.pop("linked_cut", None)
     a.pop("held_preparation", None)
     a.pop("rifle_interrupted", None)
     a.pop("aim_entry_yaw", None)
@@ -373,6 +382,9 @@ def start(a, clip, ticks, now, *, carry_turn=False):
     a.pop("overlap_from_cut", None)
     a.pop("guard_press", None)
     a.pop("cut_guard", None)
+    if clip in ("down", "stagger"):
+        a.pop("secondary_since", None)
+        a.pop("released_charge", None)
     if clip != "guard" or a.get("guard_lift_tick") != now - 1:
         a.pop("guard_lift_tick", None)
     a.pop("recovery_pose", None)
@@ -612,10 +624,10 @@ def shoot(s, p, k, charge):
             ground=p.get("floor_ground", p.get("ground", 0.0)),
             owner=p["slot"],
             damage=k.lib.bryar_damage(14, charge) + bonus,
-            life=15,
+            speed=BRYAR_SPEED, remaining=BRYAR_RANGE, life=math.ceil(BRYAR_RANGE / (BRYAR_SPEED * DT)),
         )
     )
-    start(p, "fire", 6, s["clock"])
+    start(p, "fire", 6 + charge, s["clock"])
 
 
 def controls(s, p, seat, k):
@@ -623,6 +635,8 @@ def controls(s, p, seat, k):
     round_over = s.get("phase") == "finished"
     if p["epoch"] != seat["epoch"] or round_over:
         p.pop("primary_down", None)
+        p.pop("secondary_since", None)
+        p.pop("released_charge", None)
         p.pop("jump_until", None)
         p.pop("guard_press", None)
         p.pop("cut_guard", None)
@@ -680,9 +694,21 @@ def controls(s, p, seat, k):
             p.pop("strafe_tick", None)
         yaw_input += i["look"]
         pitch_input += i["pitch"]
-        if i["button"]:
-            taps.append(i["button"])
-            if i["button"] in ("switch", "guard"):
+        button = i["button"]
+        if button == "secondary":
+            if p["style"] == 1:
+                if not switching and p["clip"] != "stagger":
+                    p["secondary_since"] = now
+                continue
+            button = "guard"
+        if button == "release-charge":
+            since = p.pop("secondary_since", None)
+            if since is not None and p["style"] == 1 and not switching:
+                p["released_charge"] = min(5, max(1, (now - since) // 4))
+            continue
+        if button:
+            taps.append(button)
+            if button in ("switch", "guard"):
                 guard_attack = None
                 switching = i["button"] == "switch"
                 p.pop("switch_attack_axes", None)
@@ -701,6 +727,8 @@ def controls(s, p, seat, k):
                 if not opening_press_ended:
                     cut_axes = axes
                     release_axes = recent_strafe
+    if "released_charge" in p and "switch" not in taps and "attack" not in taps:
+        taps.append("attack")
     # Several render-frame samples can reach one simulation step. Allow a
     # fast turn while retaining an authority-side bound independent of packet count.
     max_look_per_tick = 5400  # hundredths of a degree
@@ -790,7 +818,7 @@ def controls(s, p, seat, k):
     # foot with the normal stride. The saber has its own action clock.
     if (("takeoff" in p or "drop_pose" in p) and p["y"] == 0
             and "lift_tick" not in p and (p["side"] or p["forward"])
-            and math.hypot(p["vx"], p["vz"]) >= 2.5):
+            and math.hypot(p["vx"], p["vz"]) >= 0.45 * RUN_SPEED):
         plant = None
         if "drop_pose" in p and p.get("drop_landed"):
             tick, offset, _ = p["drop_pose"]
@@ -825,7 +853,7 @@ def controls(s, p, seat, k):
     ):
         jump = "jump"
         if p["forward"] > 0:
-            jump = "jump-run" if math.hypot(p["vx"], p["vz"]) >= 2.5 else "jump-forward"
+            jump = "jump-run" if math.hypot(p["vx"], p["vz"]) >= 0.45 * RUN_SPEED else "jump-forward"
         elif p["forward"] < 0:
             jump = "jump-back"
         p.pop("drop_pose", None)
@@ -875,7 +903,8 @@ def controls(s, p, seat, k):
                 # stays fixed so fresh input cannot prolong recovery forever.
                 origin = p["ready_origin"]
                 fraction = p["age"] / p["duration"]
-                if p.get("held_preparation") and dest == p.get("last_cut") and dest in ("cut-left", "cut-right"):
+                repeat_side = dest == p.get("last_cut") and dest in ("cut-left", "cut-right")
+                if repeat_side:
                     # The repeated lateral cut starts by winding the wrist
                     # back from its finishing guard. Ease that rotation at
                     # both ends when sampling a mid-windup direction change.
@@ -884,7 +913,11 @@ def controls(s, p, seat, k):
                 sector = (
                     origin + sector_delta(origin, QUADRANTS[dest][0]) * fraction
                 ) % 8
-                prepare_cut(p, sector, desired, now, p["steer_until"])
+                # Within the first ready sample the wrist still occupies its finishing guard.
+                if repeat_side and p.get("primary_down") and desired == RETURN_CUT[dest] and abs(sector_delta(sector, QUADRANTS[desired][0])) < 1.:
+                    prepared_attack(p, desired, now)
+                else:
+                    prepare_cut(p, sector, desired, now, p["steer_until"])
             elif p["age"] >= p["duration"]:
                 prepared_attack(p, dest, now)
             taps.clear()
@@ -902,7 +935,7 @@ def controls(s, p, seat, k):
     # A prepared diagonal is already published when the last steering tick
     # passes. Buffer a reverse-strike press for the next legal link even if
     # primary comes up before the usual attack buffer opens.
-    early_reverse = p["duration"] == 8 and (
+    early_reverse = p.get("linked_cut", p["duration"] == 8) and (
         (current in ("up-left", "down-left") and last_attack_axes == (0, 1))
         or (current in ("up-right", "down-right") and last_attack_axes == (0, -1))
     )
@@ -1039,6 +1072,8 @@ def controls(s, p, seat, k):
             taps.insert(0, queued)
         for b in taps:
             if b == "switch":
+                p.pop("secondary_since", None)
+                p.pop("released_charge", None)
                 p["style"] = 1 - p["style"]
                 # The new grip takes over when the switch actually executes.
                 p.pop("damage_pose", None)
@@ -1064,7 +1099,8 @@ def controls(s, p, seat, k):
                 p["charge"] = now or 1
             elif b == "attack" and p["style"] == 1:
                 levels = min(5, max(1, (now - p["charge"]) // 4)) if p["charge"] else 0
-                shoot(s, p, k, levels)
+                p.pop("secondary_since", None)
+                shoot(s, p, k, p.pop("released_charge", levels))
                 p["charge"] = 0
             elif b == "attack":
                 clip = requested
@@ -1080,7 +1116,7 @@ def controls(s, p, seat, k):
                     p["vx"] = 7.2 * math.sin(p["yaw"])
                     p["vz"] = 7.2 * math.cos(p["yaw"])
                     clip = "up-right" if side >= 0 else "up-left"
-                ticks = 6 if counter else 8 if following else 10
+                ticks = 6 if counter else LINK_TICKS if following else OPEN_TICKS
                 speed = lateral_speed(p)
                 carrying = not following and side * speed > 0.7
                 stride = p.get("stride_swing")
@@ -1106,6 +1142,7 @@ def controls(s, p, seat, k):
                     ticks,
                     now,
                     counter=counter,
+                    linked=following and not counter,
                     lead=int(not counter and (chained or carrying)),
                 )
                 if moving_restart:
@@ -1255,7 +1292,7 @@ def blade(actor, frame_fraction):
     if actor["clip"] not in CUTS:
         return None
     phase = (actor["age"] - 1 + frame_fraction) / (actor["duration"] or 9)
-    linked_side = actor["slot"] in (1, 2, 31, 32) and actor["duration"] == 8 and actor["clip"] in ("cut-left", "cut-right")
+    linked_side = actor["slot"] in (1, 2, 31, 32) and actor.get("linked_cut", actor["duration"] == 8) and actor["clip"] in ("cut-left", "cut-right")
     stride = actor.get("stride_swing")
     if linked_side and actor["clip"] == "cut-right" and actor.get("moving_forehand_restart"):
         if not 0.22 <= phase <= 0.72:
@@ -1334,7 +1371,7 @@ def blade(actor, frame_fraction):
         jawa = actor.get("short_preset") == "jawa"
         full_height = not actor.get("short_rig") and not actor.get("short_preset")
         if (full_height and stride == "opening" and actor["clip"] == "cut-left"
-                and actor["duration"] == 10 and actor["slot"] in (1, 2, 31, 32)):
+                and actor["duration"] in (OPEN_TICKS, 10) and actor["slot"] in (1, 2, 31, 32)):
             if not start_phase <= phase <= end_phase:
                 return None
             # In the running backhand the elbow stays forward while the blade
@@ -1379,7 +1416,7 @@ def blade(actor, frame_fraction):
                                  0.25 * (1. - u) ** 2 + 0.035 * u * u,
                                  edge_yaw=actor["yaw"] + 0.27 - 1.45 * turn)
         if (stride == "opening" and actor["clip"] == "cut-right"
-                and actor.get("short_preset") == "jawa" and actor["duration"] == 10):
+                and actor.get("short_preset") == "jawa" and actor["duration"] in (OPEN_TICKS, 10)):
             if not start_phase <= phase <= end_phase:
                 return None
             # The grip passes the centerline before the edge. The Jawa's
@@ -1391,7 +1428,7 @@ def blade(actor, frame_fraction):
                                  0.405 + 0.035 * (1. - (1. - u) ** 3),
                                  0.16 * (1. - u) ** 2 - 0.015 * u, edge_yaw=edge)
         if (stride == "opening" and actor["clip"] == "cut-right" and not actor.get("short_preset")
-                and actor["duration"] == 10):
+                and actor["duration"] in (OPEN_TICKS, 10)):
             # On the running forehand the tip first travels outward into
             # guard. Start the damaging sweep when the edge turns inward.
             if not 0.36 <= phase <= end_phase:
@@ -1972,7 +2009,7 @@ def projectiles(s, nav=None, players=()):
     for b in s["bolts"]:
         origin = b["pos"]
         direction = b["dir"]
-        length = 18.0 * DT
+        length = min(b.get("speed", 18.0) * DT, b.get("remaining", math.inf))
         end = [a + d * length for a, d in zip(origin, direction)]
         nearest = None
         best = length + 1.0
@@ -1988,12 +2025,13 @@ def projectiles(s, nav=None, players=()):
                 wall = min(length, math.dist(origin, end))
             # Search for closer floor and tabletop hits only along exposed flight.
             travel = min(length, wall)
-            for j in range(1, 18):
-                t = travel * j / 17
+            samples = max(1, math.ceil(travel / (18.0 * DT / 17)))
+            for j in range(1, samples + 1):
+                t = travel * j / samples
                 x, y, z = (a + d * t for a, d in zip(origin, direction))
                 surface = nav.locate(x, z, b.get("cell"), b.get("ground", 0.0))
                 if nav.platforms and not nav.furniture_bins and surface:
-                    contact = nav.tabletop_crossing(origin, direction, travel*(j-1)/17, t, surface[0])
+                    contact = nav.tabletop_crossing(origin, direction, travel*(j-1)/samples, t, surface[0])
                     if contact is not None:
                         wall = contact
                         end = [a + d*wall for a, d in zip(origin, direction)]
@@ -2001,7 +2039,7 @@ def projectiles(s, nav=None, players=()):
                 if not surface or y < surface[1]:
                     # The first blocked sample can be over 5 cm past a jamb.
                     # Resolve the last clear point before comparing body hits.
-                    clear, blocked = travel * (j - 1) / 17, t
+                    clear, blocked = travel * (j - 1) / samples, t
                     cell, ground = b.get("cell"), b.get("ground", 0.0)
                     for _ in range(10):
                         mid = (clear + blocked) * 0.5
@@ -2039,6 +2077,9 @@ def projectiles(s, nav=None, players=()):
                     # The return is an ordinary friendly bolt and can miss a moving shooter.
                     timed_parry(nearest, s["clock"], end[0], end[2])
                     returned = dict(b, pos=end, dir=[-d for d in direction], hostile=False, reflected=True, life=15, owner=nearest["slot"])
+                    if "remaining" in returned:
+                        returned["remaining"] = BRYAR_RANGE
+                        returned["life"] = math.ceil(BRYAR_RANGE / (returned["speed"] * DT))
                     if nav:
                         surface = nav.locate(end[0], end[2], nearest.get("cell"), nearest.get("floor_ground", nearest.get("ground", 0.)))
                         if surface:
@@ -2078,6 +2119,8 @@ def projectiles(s, nav=None, players=()):
             and b.get("ground", 0.0) < end[1] < b.get("ground", 0.0) + 3.8
             and b["life"] > 1
         ):
+            if "remaining" in b:
+                b["remaining"] -= length
             b.update(pos=end, life=b["life"] - 1)
             surviving.append(b)
         trails.append(origin + end)
