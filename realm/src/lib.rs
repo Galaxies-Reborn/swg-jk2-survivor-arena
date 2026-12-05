@@ -237,6 +237,44 @@ pub struct Career {
     completed: u8,
 }
 
+// Existing shared saves have no record of which storyline earned each win.
+// The original Jedi campaign retains that frontier; other campaigns start at chapter one.
+#[spacetimedb::table(accessor=faction_wins,private)]
+pub struct FactionWins {
+    #[primary_key]
+    owner: Identity,
+    sith: u8,
+    rebel: u8,
+    imperial: u8,
+}
+
+fn frontiers(jedi: Option<Career>, other: Option<FactionWins>) -> [u8; 4] {
+    let first = jedi.map_or(0, |row| row.completed);
+    other.map_or([first,0,0,0], |row| [first,row.sith,row.rebel,row.imperial])
+}
+
+fn record_clear(ctx: &ReducerContext, owner: Identity, role: &str, chapter: u8) -> Result<(), String> {
+    let index = discipline(role)?;
+    if index == 0 {
+        match ctx.db.career().owner().find(owner) {
+            Some(mut row) if row.completed + 1 == chapter => { row.completed = chapter; ctx.db.career().owner().update(row); }
+            None if chapter == 1 => { ctx.db.career().insert(Career {owner, completed:1}); }
+            _ => {}
+        }
+    } else {
+        let existing = ctx.db.faction_wins().owner().find(owner);
+        let update = existing.is_some();
+        let mut row = existing.unwrap_or(FactionWins {owner,sith:0,rebel:0,imperial:0});
+        let frontier = match index { 1 => &mut row.sith, 2 => &mut row.rebel, _ => &mut row.imperial };
+        if *frontier + 1 == chapter {
+            *frontier = chapter;
+            if update { ctx.db.faction_wins().owner().update(row); }
+            else { ctx.db.faction_wins().insert(row); }
+        }
+    }
+    Ok(())
+}
+
 const TRAINING_COSTS: [u32; 4] = [100, 240, 480, 800];
 const CAREERS: [&str; 4] = ["jedi", "sith", "rebel", "imperial"];
 
@@ -267,7 +305,8 @@ pub fn train_campaign_skill(ctx: &ReducerContext, role: String, branch: u8, rank
     let index = first + usize::from(branch);
     if ranks[index] >= rank { return Ok(()); }
     if rank != ranks[index]+1 { return Err("Train the preceding box first".into()); }
-    let earned = ctx.db.career().owner().find(owner).map_or(0, |c| campaign_xp(c.completed));
+    let wins = frontiers(ctx.db.career().owner().find(owner), ctx.db.faction_wins().owner().find(owner));
+    let earned = campaign_xp(wins[first / 2]);
     ranks[index] = rank;
     if training_spent(&ranks[first..first+2]) > earned { return Err("Insufficient career XP".into()); }
     let row = Training {owner, ranks};
@@ -294,6 +333,28 @@ pub fn career_progress(ctx: &ViewContext) -> Vec<CareerProgress> {
     vec![CareerProgress { completed, earned_xp: campaign_xp(completed), ranks, costs: TRAINING_COSTS.to_vec(), disciplines: CAREERS.iter().map(|id| (*id).to_owned()).collect() }]
 }
 
+#[derive(SpacetimeType)]
+pub struct FactionProgress {
+    discipline: String,
+    completed: u8,
+    earned_xp: u32,
+    ranks: Vec<u32>,
+    costs: Vec<u32>,
+    disciplines: Vec<String>,
+}
+
+#[spacetimedb::view(accessor=faction_career_progress,public)]
+pub fn faction_career_progress(ctx: &ViewContext) -> Vec<FactionProgress> {
+    let owner = ctx.sender();
+    if ctx.db.seat().owner().find(owner).is_none() { return vec![]; }
+    let wins = frontiers(ctx.db.career().owner().find(owner), ctx.db.faction_wins().owner().find(owner));
+    let ranks = ctx.db.training().owner().find(owner).map_or_else(|| vec![0; 8], |t| t.ranks);
+    CAREERS.iter().zip(wins).map(|(role, completed)| FactionProgress {
+        discipline: (*role).into(), completed, earned_xp: campaign_xp(completed), ranks: ranks.clone(),
+        costs: TRAINING_COSTS.to_vec(), disciplines: CAREERS.iter().map(|id| (*id).into()).collect(),
+    }).collect()
+}
+
 #[spacetimedb::reducer]
 pub fn enter_campaign(ctx: &ReducerContext, pack: String, chapter: u8) -> Result<(), String> {
     enter_campaign_role(ctx, pack, chapter, "jedi".into())
@@ -302,7 +363,8 @@ pub fn enter_campaign(ctx: &ReducerContext, pack: String, chapter: u8) -> Result
 #[spacetimedb::reducer]
 pub fn enter_campaign_role(ctx: &ReducerContext, pack: String, chapter: u8, role: String) -> Result<(), String> {
     let index = discipline(&role)? * 2;
-    let completed = ctx.db.career().owner().find(ctx.sender()).map_or(0, |c| c.completed);
+    let owner = ctx.sender();
+    let completed = frontiers(ctx.db.career().owner().find(owner), ctx.db.faction_wins().owner().find(owner))[index / 2];
     if !(1..=12).contains(&chapter) || chapter > completed + 1 { return Err("Duel is locked".into()); }
     enter_session(ctx, pack, None, Some(chapter))?;
     let mut arena = ctx.db.arena().id().find(0).ok_or("missing arena")?;
@@ -689,11 +751,7 @@ pub fn commit_frame(
             if !seat.online || !frame.actors.iter().any(|p| p.slot == slot && p.health > 0)
                 || !a.actors.iter().any(|p| p.slot == 3 && p.health > 0)
                 || !frame.actors.iter().any(|p| p.slot == 3 && p.health == 0) {return Err("invalid duel outcome".into());}
-            match ctx.db.career().owner().find(seat.owner) {
-                Some(mut row) if row.completed + 1 == chapter => {row.completed = chapter; ctx.db.career().owner().update(row);}
-                None if chapter == 1 => {ctx.db.career().insert(Career {owner:seat.owner,completed:1});}
-                _ => {}
-            }
+            record_clear(ctx, seat.owner, old["discipline"].as_str().unwrap_or("jedi"), chapter)?;
         }
     }
     a.state = state;

@@ -443,7 +443,13 @@ def fresh():
 
 
 ENCOUNTERS = ("Door breach", "Crossfire", "Imperial assault", "Pincer raid", "Hunter ambush")
-MISSIONS = json.loads((Path(__file__).resolve().parents[1] / "career/atlas.json").read_bytes())["missions"]
+ATLAS = json.loads((Path(__file__).resolve().parents[1] / "career/atlas.json").read_bytes())
+MISSIONS = ATLAS["missions"]
+FACTION_CHAPTERS = {f["discipline"]: f["story"]["chapters"] for f in ATLAS["factions"] if f.get("story")}
+
+def encounter_for(state):
+    chapters = FACTION_CHAPTERS.get(state.get("discipline"), MISSIONS)
+    return chapters[state["campaign"] - 1]
 
 
 def career_start(chapter, seat, clock=0, previous=None):
@@ -457,7 +463,7 @@ def career_start(chapter, seat, clock=0, previous=None):
 def spawn_wave(s, nav=None):
     s["wave"] += 1
     if chapter := s.get("campaign"):
-        mission = MISSIONS[chapter-1]
+        mission = encounter_for(s)
         enemy = actor(3, 0., SPAWN_RADIUS, mission["style"])
         if nav:
             enemy.update(nav.entrances[(chapter-1) % len(nav.entrances)])
@@ -473,7 +479,7 @@ def spawn_wave(s, nav=None):
                         enemy = candidate
                         enemy["yaw"] = math.remainder(angle + math.pi, math.tau)
                         break
-        enemy.update(health=min(100, 30 + chapter*6), cut_index=chapter % 4)
+        enemy.update(health=min(100, 30 + chapter*6), cut_index=0 if "saber_cuts" in mission else chapter % 4)
         s.update(enemies=[enemy], arrivals=[], phase="fighting")
         return
     encounter = (s["wave"] - 1) % len(ENCOUNTERS)
@@ -517,7 +523,7 @@ def distance(a, b):
 def career_force(state, enemy, fighter, nav):
     """Late duelists telegraph a directional Force attack with their free hand."""
     chapter = state.get("campaign", 0)
-    if chapter < 10 or not enemy["health"] or not fighter["health"]:
+    if chapter < 10 or enemy["style"] != 0 or not enemy["health"] or not fighter["health"]:
         return False
     now = state["clock"]
     final_phase = chapter == 12 and enemy["health"] <= 50
@@ -2310,9 +2316,8 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
             del e["aim"]
         start(e, "fire", VOLLEY_RECOVERY_TICKS if second_shot else 12, now)
         return
-    pattern = None
-    if s.get("campaign") and e["style"] in (2, 3):
-        pattern = MISSIONS[s["campaign"] - 1].get("staff_exchange")
+    mission = encounter_for(s) if s.get("campaign") else {}
+    pattern = mission.get("staff_exchange") if e["style"] in (2, 3) else None
     step = 0
     if e["duration"] and e["age"] >= e["duration"]:
         if pattern and e["clip"] in STAFF_IMPACT_AGE and "staff_step" in e:
@@ -2363,7 +2368,7 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
             direction = [end - start for start, end in zip(muzzle, point)]
             length = max(.01, math.hypot(*direction))
             e["aim"] = [component / length for component in direction]
-            start(e, "aim", 15 if e["style"] == 4 else 11, now)
+            start(e, "aim", mission.get("aim_ticks", 15 if e["style"] == 4 else 11), now)
             e["aim_entry_yaw"] = e["yaw"] = arrival_yaw
             return
     if pattern and now < e.get("staff_ready", 0):
@@ -2374,7 +2379,7 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
         reach = 1.48
     if not ranged and dist <= reach and (not nav or nav.clear(e, p)):
         if e["style"] == 0:
-            sequence = ("down-right", "cut-left", "overhead", "up-right")
+            sequence = mission.get("saber_cuts", ("down-right", "cut-left", "overhead", "up-right"))
             index = e.get("cut_index", 0)
             start(e, sequence[index % len(sequence)], 13, now)
             e["cut_index"] = index + 1
@@ -2577,7 +2582,7 @@ def step(state, seats, k):
         caption = versus.caption(s, active)
     if chapter:
         result = {"finished": "Victory", "defeat": "Defeat", "intermission": "Prepare"}.get(s["phase"], "Duel")
-        caption = f"Campaign {chapter}/12 | {MISSIONS[chapter-1]['opponent']} | {result}"
+        caption = f"Campaign {chapter}/12 | {encounter_for(s)['opponent']} | {result}"
     actors = []
     falling = [
         e

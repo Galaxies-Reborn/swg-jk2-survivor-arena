@@ -49,6 +49,7 @@ def moving_backhand_bearings():
 
 def presentation_files(level):
     yield "career/opponents.json", (ROOT / "career/opponents.json").read_bytes()
+    yield "career/faction-opponents.json", (ROOT / "career/faction-opponents.json").read_bytes()
     if level == "cantina":
         yield "ui/campaign/atlas.json", (ROOT / "career/atlas.json").read_bytes()
         for light in ("fx/interior-key-light.json", "fx/interior-fill-light.json"):

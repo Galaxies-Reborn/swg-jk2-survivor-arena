@@ -7,7 +7,7 @@ import tempfile
 import time
 from urllib.error import HTTPError
 
-from engine.arena import Kernel, MISSIONS, RIPOSTE_DAMAGE, actor, attack, shoot, hurt, pursue, start
+from engine.arena import Kernel, MISSIONS, FACTION_CHAPTERS, encounter_for, career_force, RIPOSTE_DAMAGE, actor, attack, shoot, hurt, pursue, start
 from engine.navigation import Navigation
 from levels import LEVELS, manifest, pack_name, presentation_files
 from server import Client, provision, tick
@@ -71,14 +71,21 @@ def verify_opponent_cast():
     for level in LEVELS:
         files = dict(presentation_files(level))
         cast = json.loads(files["career/opponents.json"])
-        assert set(cast) == {str(i) for i in range(1, len(MISSIONS) + 1)}
+        casts = {"jedi": cast, **json.loads(files["career/faction-opponents.json"])}
         templates = set()
-        for chapter, mission in enumerate(MISSIONS, 1):
-            opponent = cast[str(chapter)]
-            body = opponent["body"]
-            assert opponent["slot"] == 3 and body["label"] == mission["opponent"]
-            assert body["template"] not in templates, body["template"]
-            templates.add(body["template"])
+        names = set()
+        for role, opponents in casts.items():
+            assert set(opponents) == {str(i) for i in range(1, len(MISSIONS) + 1)}
+            for chapter in range(1, len(MISSIONS)+1):
+                mission = encounter_for({"discipline":role, "campaign":chapter})
+                opponent = opponents[str(chapter)]
+                body = opponent["body"]
+                assert opponent["slot"] == 3 and body["label"] == mission["opponent"]
+                assert body["label"] not in names and body["template"] not in templates, body
+                names.add(body["label"])
+                templates.add(body["template"])
+        assert len(names) == 48
+
 
 
 def verify_faction_stories():
@@ -114,12 +121,41 @@ def verify_faction_stories():
             assert chapter.get("objective", chapter.get("line")) and chapter["aftermath"].strip()
             dialogue = tuple(map(tuple, chapter["dialogue"]))
             assert dialogue not in exchanges and all(words.strip() for _, words in dialogue)
-            assert {speaker for speaker, _ in dialogue} == {"You", mission["dialogue"][0][0]}
+            speaker = dialogue[0][0]
+            assert speaker in chapter["opponent"].split() and {who for who, _ in dialogue} == {"You", speaker}
             exchanges.add(dialogue)
 
 
+def verify_faction_tactics():
+    for role, chapters in FACTION_CHAPTERS.items():
+        for chapter, mission in enumerate(chapters, 1):
+            boss = actor(3, 0., 0., mission["style"])
+            player = actor(1, 0., 1.2, 0)
+            state = dict(enemies=[boss], wave=chapter, campaign=chapter, discipline=role, clock=1, bolts=[])
+            if "aim_ticks" in mission:
+                pursue(state, boss, [player])
+                assert (boss["clip"], boss["duration"]) == ("aim", mission["aim_ticks"])
+            elif "saber_cuts" in mission:
+                for index, cut in enumerate(mission["saber_cuts"]):
+                    boss = actor(3, 0., 0., 0)
+                    boss["cut_index"] = index
+                    state["enemies"] = [boss]
+                    pursue(state, boss, [player])
+                    assert boss["clip"] == cut
+            if chapter >= 10:
+                state["clock"] = 100
+                boss = actor(3, 0., 0., mission["style"])
+                player["z"] = 3.
+                assert career_force(state, boss, player, None) == (mission["style"] == 0)
+
+
 def verify_staff_exchanges():
-    for chapter, mission in enumerate(MISSIONS, 1):
+    for role, chapters in {"jedi": MISSIONS, **FACTION_CHAPTERS}.items():
+        verify_staff_chain(role, chapters)
+
+
+def verify_staff_chain(role, chapters):
+    for chapter, mission in enumerate(chapters, 1):
         pattern = mission.get("staff_exchange")
         if not pattern:
             continue
@@ -127,7 +163,8 @@ def verify_staff_exchanges():
             boss = actor(3, 0., 0., mission["style"])
             player = actor(1, 0., 1.2, 0)
             player["yaw"] = math.pi
-            state = dict(enemies=[boss], wave=chapter, campaign=chapter)
+            player["health"] = 500  # Keep the test target standing through the longest exchange.
+            state = dict(enemies=[boss], wave=chapter, campaign=chapter, discipline=role)
             openings, contacts = [], []
             block_tick = None if block_step is None else 2 + sum(ticks for _, ticks in pattern["cuts"][:block_step])
             expected = pattern["cuts"] if block_step is None else pattern["cuts"][:block_step + 1]
@@ -158,7 +195,7 @@ def verify_staff_exchanges():
         # Even the slower third cut must keep its original bearing.
         boss = actor(3, 0., 0., mission["style"])
         player = actor(1, 0., 1.2, 0)
-        state = dict(enemies=[boss], wave=chapter, campaign=chapter, clock=1)
+        state = dict(enemies=[boss], wave=chapter, campaign=chapter, discipline=role, clock=1)
         pursue(state, boss, [player])
         player.update(x=1.5, z=0.2)
         for now in range(2, 1 + sum(ticks for _, ticks in pattern["cuts"])):
@@ -168,6 +205,7 @@ def verify_staff_exchanges():
 
 
 def verify(args, profiles):
+    verify_faction_tactics()
     verify_opponent_cast()
     verify_faction_stories()
     verify_staff_exchanges()
@@ -191,48 +229,54 @@ def verify(args, profiles):
     require_denial(player, "train_campaign_skill", ["jedi",0,1], "Insufficient career XP")
     require_denial(player, "train_campaign_skill", ["bogus",0,1], "Unknown campaign discipline")
     require_denial(player, "train_campaign_skill", ["jedi",0,3], "preceding box")
-    for chapter in [*range(1, len(MISSIONS) + 1), len(MISSIONS)]:
-        mission = MISSIONS[chapter - 1]
-        if chapter < len(MISSIONS):
-            require_denial(player, "enter_campaign", [rules[MISSIONS[chapter]["venue"]], chapter + 1], "Duel is locked")
-        role = roles[(chapter-1)%4]
-        player.call("enter_campaign_role", [rules[mission["venue"]], chapter, role])
-        require_denial(player, "train_campaign_skill", [role,0,1], "Leave the duel")
-        require_denial(observer, "enter", [rules[pack_name("cantina")]], "different match")
-        require_denial(observer, "enter_campaign", [rules[pack_name("cantina")], 1], "different match")
-        require_denial(player, "enter_campaign_role",
-                       [rules[mission["venue"]], chapter, roles[(roles.index(role)+1)%4]], "switching disciplines")
-        first = roles.index(role)*2
-        def checkpoint():
-            work = json.loads(worker.rows("simulation_work")[0]["snapshot"])
-            return json.loads(work["state"])
-        entered = checkpoint()
-        assert entered["discipline"] == role and entered["training"] == expected_ranks[first:first+2]
-        epoch = fight(player, worker, kernels)
-        fighter = checkpoint()["players"][str(entered["career_seat"])]
-        assert fighter["discipline"] == role and fighter["training"] == expected_ranks[first:first+2]
-        xp = sum(100 + 20*i for i in range(chapter))
-        progress = player.rows("career_progress")[0]
-        assert (progress["completed"], progress["earned_xp"], progress["ranks"]) == (chapter, xp, expected_ranks)
-        assert progress["costs"] == [100,240,480,800] and progress["disciplines"] == roles
-        peer = observer.rows("career_progress")[0]
-        assert peer["completed"] == peer["earned_xp"] == 0 and peer["ranks"] == [0]*8
-        player.call("leave", [epoch])
-        if chapter == 1:
-            for i, role in enumerate(roles):
-                for _ in range(2):
-                    player.call("train_campaign_skill", [role,0,1])
-                expected_ranks[i*2] = 1
+    wins = {role: 0 for role in roles}
+    for role_index, role in enumerate(roles):
+        for chapter in [*range(1, len(MISSIONS) + 1), len(MISSIONS)]:
+            mission = encounter_for({"campaign":chapter, "discipline":role})
+            venue = rules[MISSIONS[chapter - 1]["venue"]]
+            if chapter < len(MISSIONS):
+                require_denial(player, "enter_campaign_role", [rules[MISSIONS[chapter]["venue"]], chapter + 1, role], "Duel is locked")
+            player.call("enter_campaign_role", [venue, chapter, role])
+            require_denial(player, "train_campaign_skill", [role,0,1], "Leave the duel")
+            require_denial(observer, "enter", [rules[first_venue]], "different match")
+            require_denial(observer, "enter_campaign", [rules[first_venue], 1], "different match")
+            if chapter == 1:
+                require_denial(player, "enter_campaign_role", [venue, 1, roles[(role_index+1)%4]], "switching disciplines")
+            first = role_index*2
+            def checkpoint():
+                return json.loads(json.loads(worker.rows("simulation_work")[0]["snapshot"])["state"])
+            entered = checkpoint()
+            assert entered["discipline"] == role and entered["training"] == expected_ranks[first:first+2]
+            epoch = fight(player, worker, kernels)
+            fighter = checkpoint()["players"][str(entered["career_seat"])]
+            assert fighter["discipline"] == role and fighter["training"] == expected_ranks[first:first+2]
+            seat = next(r for r in player.rows("action_scene") if r["mine"])
+            assert mission["opponent"] in seat["caption"], seat["caption"]
+            wins[role] = chapter
+            rows = player.rows("faction_career_progress")
+            assert {r["discipline"]:r["completed"] for r in rows} == wins
+            for progress in rows:
+                n = wins[progress["discipline"]]
+                assert progress["earned_xp"] == n*(90+10*n) and progress["ranks"] == expected_ranks
+                assert progress["costs"] == [100,240,480,800] and progress["disciplines"] == roles
+            assert player.rows("career_progress")[0]["completed"] == wins["jedi"]
+            assert all(r["completed"] == r["earned_xp"] == 0 and r["ranks"] == [0]*8 for r in observer.rows("faction_career_progress"))
+            player.call("leave", [epoch])
+            if chapter == 1:
+                for other in roles[role_index+1:]:
+                    require_denial(player, "train_campaign_skill", [other,0,1], "Insufficient career XP")
+                    require_denial(player, "enter_campaign_role", [rules[MISSIONS[1]["venue"]],2,other], "Duel is locked")
+                for _ in range(2): player.call("train_campaign_skill", [role,0,1])
+                expected_ranks[first] = 1
                 require_denial(player, "train_campaign_skill", [role,1,1], "Insufficient career XP")
-        if chapter == 12:
-            for rank in (2,3,4):
-                player.call("train_campaign_skill", ["imperial",0,rank])
-            expected_ranks[6] = 4
-            for rank in (1,2,3):
-                player.call("train_campaign_skill", ["imperial",1,rank])
-            expected_ranks[7] = 3
-            require_denial(player, "train_campaign_skill", ["imperial",1,4], "Insufficient career XP")
-        print(f"PASS chapter {chapter}: {mission['opponent']}", flush=True)
+            if chapter == 12:
+                for branch, last in ((0,4),(1,3)):
+                    for rank in range(1,last+1):
+                        player.call("train_campaign_skill", [role,branch,rank])
+                    expected_ranks[first+branch] = last
+                require_denial(player, "train_campaign_skill", [role,1,4], "Insufficient career XP")
+            print(f"PASS {role} chapter {chapter}: {mission['opponent']}", flush=True)
+
 
 
 if __name__ == "__main__":

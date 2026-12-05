@@ -39,7 +39,9 @@ The duel uses the SWG mobile template listed for its chapter in `career/opponent
 
 Use a bust of the actual opponent and a bust of the player's current appearance, including creator imports. Present the two speakers on opposite sides with names and manually advanced subtitles. The speaker inhales, lifts their head slightly and settles as their line ends. The listener holds a quiet idle. Reduced motion uses a still portrait and a lit speaker border. Continue and skip both lead to the same duel start. The introduction never consumes combat time.
 
-The realm saves completed chapters per identity. The four faction stories share the duel checkpoint. A defeat offers a rematch, and returning after a victory selects the next chapter. Selecting a cleared seal displays the outcome in the current faction's story. The client handles portraits, subtitles and local character appearance. The weapon tells in the table are design targets. The playable duels use the existing weapon families, with telegraphed Force attacks in the late chapters.
+SpacetimeDB tracks completed chapters and first-clear XP separately for each identity and faction. A victory opens the next chapter in that faction. A replay keeps the existing frontier and XP. On upgrade, the original shared checkpoint stays with the Jedi campaign because older saves contain no faction history. Existing trained skills carry forward. Future purchases draw from XP earned in their discipline.
+
+The three other casts live in `career/faction-opponents.json`. The Sith succession trial ends against Darth Veyr, the Rebel evacuation against Admiral Meris Kade, and the Imperial inquiry against Colonel Torvin Hale. They use the same three local venues. Each faction chapter in `career/atlas.json` supplies its opponent, tactics, briefing and dialogue.
 
 ## Fighter selection
 
