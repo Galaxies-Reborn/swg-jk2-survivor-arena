@@ -52,7 +52,16 @@ Use a Bevy client with action-pack schema 2, support for at least 65 animation c
 
 The launcher builds the GPL combat library and the separate realm WASM, starts a dedicated loopback host on port 38431, provisions four player identities on first use, installs the selected pack and profiles, and runs the simulation. Start the compatible client and choose **Custom → Survivor Arena → Arena → Cantina Holdout**, then choose the party size under **Local Co-op** or choose **Solo**. Escape leaves the arena. The host persists the match in `.local/arena`. Reuse the same state directory and port to resume. Ctrl+C ends the hosting session.
 
-Choose **Campaign**, then **Jedi**, **Sith**, **Rebel** or **Imperial**. Select one of six faction fighters, create a fighter or use a saved character. **Continue to map** opens *The Quiet Manifest*. Select an unlocked seal and choose **Begin duel** to meet the opponent. All four rosters currently play the Jedi story. A win unlocks the next seal for that realm identity. Replays and defeats preserve the checkpoint. The cantina host runs the solo duels using all three venues' local navigation files. Headless hosts can pass repeated `--campaign-navigation LEVEL PATH` arguments to `server.py serve` for the infirmary and starport.
+Choose **Campaign** and a faction. Select one of six faction fighters, create a fighter or use a saved character. **Continue to map** opens the selected faction's story.
+
+| Faction | Campaign | Assignment |
+|---|---|---|
+| Jedi | The Quiet Manifest | Trace a forged passenger seal before it exposes eleven families. |
+| Sith | The Empty Chair | Challenge Marrek's succession rite and discover what happened to the previous challengers. |
+| Rebel | Nine Seconds of Daylight | Recover an approach beacon and guide a rescue ship through a nine-second landing window. |
+| Imperial | Orders Under Seal | Expose a forged evacuation order before the garrison abandons the port. |
+
+Select an unlocked seal and choose **Begin duel**. Each story follows the same twelve opponents and locations, with its own exchanges and chapter outcomes. A win unlocks the next seal for that realm identity across the four rosters. Cleared seals can be replayed. The cantina host runs the solo duels using all three venues' local navigation files. Headless hosts can pass repeated `--campaign-navigation LEVEL PATH` arguments to `server.py serve` for the infirmary and starport.
 
 For two computers, use `-Seats 1` on the host. Give player 2 only their own `player-2.json` file privately. On their machine, run `python install.py "<client root>" "<path to player-2.json>"` and forward local port 38431 to the host's loopback port over an authenticated tunnel. Each machine prepares its own SWG content. The operator and worker profiles and host signing key stay on the server. The host reads its own walkable floors, shell wall faces and passable doorways from `.local/navigation.json`. The launcher generates this file from the host’s SWG installation using the client checkout on first run. For a headless host, supply the generated file with `-Navigation`. Keep this retail-derived file local.
 

@@ -81,6 +81,26 @@ def verify_opponent_cast():
             templates.add(body["template"])
 
 
+def verify_faction_stories():
+    atlas = json.loads(dict(presentation_files("cantina"))["ui/campaign/atlas.json"])
+    missions = atlas["missions"]
+    factions = {f["discipline"]: f for f in atlas["factions"]}
+    assert set(factions) == {"jedi", "sith", "rebel", "imperial"}
+    titles = set()
+    exchanges = set()
+    for faction in factions.values():
+        story = faction.get("story", atlas)
+        chapters = story.get("chapters", missions)
+        assert story["title"] not in titles
+        titles.add(story["title"])
+        for mission, chapter in zip(missions, chapters, strict=True):
+            assert chapter.get("objective", chapter.get("line")) and chapter["aftermath"].strip()
+            dialogue = tuple(map(tuple, chapter["dialogue"]))
+            assert dialogue not in exchanges and all(words.strip() for _, words in dialogue)
+            assert {speaker for speaker, _ in dialogue} == {"You", mission["dialogue"][0][0]}
+            exchanges.add(dialogue)
+
+
 def verify_staff_exchanges():
     for chapter, mission in enumerate(MISSIONS, 1):
         pattern = mission.get("staff_exchange")
@@ -132,6 +152,7 @@ def verify_staff_exchanges():
 
 def verify(args, profiles):
     verify_opponent_cast()
+    verify_faction_stories()
     verify_staff_exchanges()
     provision(args.endpoint, args.wasm, profiles)
     player, observer, worker = (Client(json.loads((profiles / f"{role}.json").read_bytes()))

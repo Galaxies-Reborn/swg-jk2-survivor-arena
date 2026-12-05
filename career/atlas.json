@@ -4,6 +4,7 @@
     {
       "title": "Cantina back room",
       "opponent": "Nemi Pell",
+      "aftermath": "Nemi hands over a spare stamp. Its handle smells of infirmary solvent.",
       "line": "“Count the seals before you tell me I did well.”",
       "briefing": "Nemi plants her feet and brings the practice staff straight down. Step across her lead shoulder. She lowers her guard after every attempt.",
       "staff_exchange": {"cuts": [["overhead", 26]], "recovery_ticks": 12},
@@ -54,6 +55,7 @@
     {
       "title": "Infirmary receiving bay",
       "opponent": "Daro Sinn",
+      "aftermath": "Daro's rag conceals a freight claim for a case of blank seals.",
       "line": "“That solvent took the serial off. How'd you find me?”",
       "briefing": "Daro rushes with a descending blow and whips the haft across at waist height. Give the return room, then step in while he resets his grip.",
       "staff_exchange": {"cuts": [["overhead", 17], ["staff-sweep", 14]], "recovery_ticks": 9},
@@ -100,6 +102,7 @@
     {
       "title": "Starport baggage lane",
       "opponent": "Vessa Taal",
+      "aftermath": "Vessa's reader shows that someone claimed the same case twice.",
       "line": "“The case is insured. My hands aren't.”",
       "briefing": "A blaster pistol dictates range. Its sight rises for a single deliberate shot. Time a deflection and advance during the holster-side recovery.",
       "point": [
@@ -145,6 +148,7 @@
     {
       "title": "Cantina kitchen",
       "opponent": "Orun Bek",
+      "aftermath": "Orun's receipt identifies the clinic terminal that printed both claims.",
       "line": "“The first buyer paid me. The second knew my daughter's name.”",
       "briefing": "Orun opens with a broad axe sweep, then drives the head straight down the same lane. Draw the sweep and get around his shoulder before the drop.",
       "staff_exchange": {"cuts": [["staff-sweep", 23], ["overhead", 19]], "recovery_ticks": 8},
@@ -191,6 +195,7 @@
     {
       "title": "Infirmary records room",
       "opponent": "Iri Venn",
+      "aftermath": "Iri opens the records. Her brother was the first passenger traced with a spare seal.",
       "line": "“A Jedi took my brother through that door. He never wrote.”",
       "briefing": "Iri chops high, cuts across low and raises the staff for a slower third blow. Resist the opening after the sweep. Move across her line and answer the last cut.",
       "staff_exchange": {"cuts": [["overhead", 15], ["staff-sweep", 13], ["overhead", 29]], "recovery_ticks": 8},
@@ -237,6 +242,7 @@
     {
       "title": "Starport loading bridge",
       "opponent": "Lio Kest",
+      "aftermath": "Lio releases the switch. Departure is delayed while you isolate the signal.",
       "line": "“When the ship clears the tower, that record clears with it.”",
       "briefing": "A carbine burst pins the approach while Lio circles toward the switch. Cross between bursts and use Force push to separate him from the controls.",
       "point": [
@@ -282,6 +288,7 @@
     {
       "title": "Cantina service passage",
       "opponent": "Sava Rinn",
+      "aftermath": "Sava yields a receiver keyed to a bounty hunter in the clinic.",
       "line": "“You heard the shot before I drew.”",
       "briefing": "A pistol feint hides a shock baton. The baton hand closes before the muzzle rises. Deflecting too early concedes the inside lane. Pivot and punish the baton swing.",
       "point": [
@@ -327,6 +334,7 @@
     {
       "title": "Infirmary isolation ward",
       "opponent": "Brak Olan",
+      "aftermath": "Brak's contract names the families and the officer who paid for their identities.",
       "line": "“One door behind you. One in front. Pick.”",
       "briefing": "A wrist launcher denies floor space while a scattergun covers the gap. A wrist lamp precedes the arming pulse. Force leap over the marked strip during the reload.",
       "point": [
@@ -372,6 +380,7 @@
     {
       "title": "Starport customs hall",
       "opponent": "Captain Eda Voshen",
+      "aftermath": "Voshen gives up the transmission key. Someone is copying the list beneath the cantina.",
       "line": "“Those names bought eleven exit visas.”",
       "briefing": "Voshen starts with a quick crosscut, stalls on the descending blow, then clears the lane with a second sweep. Stay off her weapon side or parry early to break the exchange.",
       "staff_exchange": {"cuts": [["staff-sweep", 18], ["overhead", 30], ["staff-sweep", 16]], "recovery_ticks": 7},
@@ -418,6 +427,7 @@
     {
       "title": "Cantina cellar",
       "opponent": "Tovan Rusk",
+      "aftermath": "Tovan breaks his oath and points you to the initiate who controls the relay.",
       "line": "“I taught your courier to sign. I could have taught her to live.”",
       "briefing": "A fallen guardian uses a single saber, familiar counters and a Force pull against habitual retreats. His free palm opens before the pull. Step across the line and change the timing of the return cut.",
       "point": [
@@ -463,6 +473,7 @@
     {
       "title": "Starport relay room",
       "opponent": "Sith initiate Senra Vaul",
+      "aftermath": "Senra yields the relay. Her master carries the last paper copy aboard the freighter.",
       "line": "“My master asked for one name. I brought him eleven.”",
       "briefing": "A saberstaff controls both exits. Senra feints the trailing blade, then pushes when the Jedi braces for a cut. Watch her rear hand release and re-enter along the vacated flank.",
       "point": [
@@ -508,6 +519,7 @@
     {
       "title": "Freighter boarding lock",
       "opponent": "Sith Master Oth Marrek",
+      "aftermath": "You destroy the manifest. The evacuees choose their own destinations. Nemi stamps the departure slip for eleven passengers, then breaks the stamp.",
       "line": "“Cut me down. Someone will pay a fortune to know why.”",
       "briefing": "Marrek alternates a Force pull and push. Below half health he raises his saber to his left for a second push. Step across his sightline as the blade rises, or strike before he releases it.",
       "point": [
@@ -621,6 +633,179 @@
         ]
       ],
       "discipline": "sith",
+      "story": {
+        "title": "The Empty Chair",
+        "chapters": [
+          {
+            "objective": "Win the brass token that admits a challenger to Marrek's succession trial.",
+            "dialogue": [
+              [
+                "Nemi",
+                "You came for his chair? Last one left me three broken ribs and a tip."
+              ],
+              [
+                "You",
+                "Keep the tip. Show me how he broke your guard."
+              ]
+            ],
+            "aftermath": "Nemi yields a token filed thin on one edge. Someone has been making copies."
+          },
+          {
+            "objective": "Find the second challenger before Marrek can pit you against a decoy.",
+            "dialogue": [
+              [
+                "Daro",
+                "There's only one token. See for yourself."
+              ],
+              [
+                "You",
+                "Yours has a burr. Mine cut my thumb in the same place."
+              ]
+            ],
+            "aftermath": "Daro surrenders his copy and the baggage number of the die that struck it."
+          },
+          {
+            "objective": "Intercept the die before another false invitation leaves port.",
+            "dialogue": [
+              [
+                "Vessa",
+                "You can buy a seat at any table in town. Why pick his?"
+              ],
+              [
+                "You",
+                "A seat I can buy is a seat he can take away."
+              ]
+            ],
+            "aftermath": "Vessa gives up a die with seven names scratched into its base. Six have been crossed out."
+          },
+          {
+            "objective": "Make the keeper of the trial explain the six marks.",
+            "dialogue": [
+              [
+                "Orun",
+                "I scratched them off myself. They each thought it meant they'd lost."
+              ],
+              [
+                "You",
+                "And you kept inviting people."
+              ]
+            ],
+            "aftermath": "Orun names a clinic clerk who burned six empty shrouds. The challengers may still be alive."
+          },
+          {
+            "objective": "Take the clinic ledger from the keeper of the shrouds.",
+            "dialogue": [
+              [
+                "Iri",
+                "My brother wore that token. Throw it in the furnace."
+              ],
+              [
+                "You",
+                "I'll need it to open the door he went through."
+              ]
+            ],
+            "aftermath": "Iri's ledger lists six living patients bound for a ship. Their passage was paid in advance."
+          },
+          {
+            "objective": "Stop the transfer while the challengers are still on the ground.",
+            "dialogue": [
+              [
+                "Lio",
+                "I've got six fares paid and a cradle full of engines waiting."
+              ],
+              [
+                "You",
+                "Then keep the engines warm. The passenger list is changing."
+              ]
+            ],
+            "aftermath": "Lio yields the cradle lock. His orders came over an open cantina frequency."
+          },
+          {
+            "objective": "Recover the phrase that makes the guards open the trial chamber.",
+            "dialogue": [
+              [
+                "Sava",
+                "If you knew the words you wouldn't need me."
+              ],
+              [
+                "You",
+                "You'll say them once. I'll remember."
+              ]
+            ],
+            "aftermath": "Sava speaks the challenge. A hunter at the clinic answers with your own name."
+          },
+          {
+            "objective": "Take back the bounty posted in your name.",
+            "dialogue": [
+              [
+                "Brak",
+                "Master pays twice for a challenger who knows it's a trap."
+              ],
+              [
+                "You",
+                "You'll have to collect from me instead."
+              ]
+            ],
+            "aftermath": "Brak's bond names Voshen as the buyer of every defeated apprentice."
+          },
+          {
+            "objective": "Seize Voshen's bond before the captives change hands.",
+            "dialogue": [
+              [
+                "Eda",
+                "He gets a reputation. I get six people who'll do as they're told."
+              ],
+              [
+                "You",
+                "You'll have to settle for your life."
+              ]
+            ],
+            "aftermath": "Voshen yields her copy. Tovan Rusk witnessed the original oath of succession."
+          },
+          {
+            "objective": "Make the oath's last witness acknowledge your claim.",
+            "dialogue": [
+              [
+                "Tovan",
+                "I taught Marrek those words. He forgot the part about yielding."
+              ],
+              [
+                "You",
+                "Say them again. This time I get to answer."
+              ]
+            ],
+            "aftermath": "Rusk witnesses your challenge. By the sect's own rite, Senra must meet you."
+          },
+          {
+            "objective": "Break Senra's hold on the master's door.",
+            "dialogue": [
+              [
+                "Senra",
+                "He'll never give you my place."
+              ],
+              [
+                "You",
+                "I'm here for his. Step aside when you've had enough."
+              ]
+            ],
+            "aftermath": "Senra lowers her saber and opens the boarding lock. The six captives hear her do it."
+          },
+          {
+            "objective": "Win the rite before Marrek can carry the surviving challengers offworld.",
+            "dialogue": [
+              [
+                "Marrek",
+                "Sit in my chair and those six become yours. That's what you've wanted."
+              ],
+              [
+                "You",
+                "Listen carefully. I want them to hear you yield."
+              ]
+            ],
+            "aftermath": "Marrek yields on the open channel. You melt the brass die and give the six their bonds. When you take the chair, Senra stays to see what you do with it."
+          }
+        ]
+      },
       "branches": [
         [
           "Falling Blade",
@@ -661,6 +846,179 @@
         ]
       ],
       "discipline": "rebel",
+      "story": {
+        "title": "Nine Seconds of Daylight",
+        "chapters": [
+          {
+            "objective": "Earn Nemi's trust and find out why an Alliance rescue ship missed its landing window.",
+            "dialogue": [
+              [
+                "Nemi",
+                "Say our call sign again and half this room will have a bounty by morning."
+              ],
+              [
+                "You",
+                "Then test me quietly. The ship comes round again at dawn."
+              ]
+            ],
+            "aftermath": "Nemi slides you a recorder. Nine seconds of the approach beacon are missing."
+          },
+          {
+            "objective": "Retrieve the beacon spool that disappeared from the clinic roof.",
+            "dialogue": [
+              [
+                "Daro",
+                "It's just nine seconds of dead air. Who's going to pay for that?"
+              ],
+              [
+                "You",
+                "The captain who heard it and turned back."
+              ]
+            ],
+            "aftermath": "Daro trades you the spool for his freedom. A baggage reader wrote over the signal."
+          },
+          {
+            "objective": "Keep the reader's owner from selling the next approach time.",
+            "dialogue": [
+              [
+                "Vessa",
+                "I sell departure times. A person can make a decent living off a minute."
+              ],
+              [
+                "You",
+                "That minute had a pilot in it."
+              ]
+            ],
+            "aftermath": "Vessa hands over the reader. A second buyer waits in the cantina kitchen."
+          },
+          {
+            "objective": "Trace the buyer who paid to ground the rescue ship.",
+            "dialogue": [
+              [
+                "Orun",
+                "I sold them a minute of clear sky. They never mentioned a ship."
+              ],
+              [
+                "You",
+                "Who needed an empty sky badly enough to pay you twice?"
+              ]
+            ],
+            "aftermath": "Orun's receipt bears the clinic's seal. The missing seconds hide a patient transfer."
+          },
+          {
+            "objective": "Find the people the clinic removed from the rescue list.",
+            "dialogue": [
+              [
+                "Iri",
+                "If I show you their beds, you'll put my name on your list too."
+              ],
+              [
+                "You",
+                "Keep the roster here. I'll count wristbands on the ramp."
+              ]
+            ],
+            "aftermath": "Iri gives you six wristbands. The patients are waiting behind the starport freight shutters."
+          },
+          {
+            "objective": "Free the freight lock before the next patrol crosses the bridge.",
+            "dialogue": [
+              [
+                "Lio",
+                "Nobody opens this bridge on a red lamp."
+              ],
+              [
+                "You",
+                "Count the wristbands, trooper. How many passengers did your orders mention?"
+              ]
+            ],
+            "aftermath": "Lio drops the override. The six can reach the pad, but the beacon is still silent."
+          },
+          {
+            "objective": "Win a broadcast slot from the underworld operator.",
+            "dialogue": [
+              [
+                "Sava",
+                "I can give you nine seconds. Any longer and they'll find my antenna."
+              ],
+              [
+                "You",
+                "Nine got us into this. It'll get us out."
+              ]
+            ],
+            "aftermath": "Sava keys the transmitter. Brak Olan is listening on the same band from the clinic."
+          },
+          {
+            "objective": "Take Brak's jammer out of the rescue corridor.",
+            "dialogue": [
+              [
+                "Brak",
+                "I've got a bead on your landing pad. Go ahead. Call your friends."
+              ],
+              [
+                "You",
+                "You've got a bead on an empty pad. I'm here with you."
+              ]
+            ],
+            "aftermath": "The jammer falls silent. Voshen's customs console holds the last transmission lock."
+          },
+          {
+            "objective": "Lift the customs hold before the ship circles out of range.",
+            "dialogue": [
+              [
+                "Eda",
+                "I can give you six visas. Leave the pilot's transponder here."
+              ],
+              [
+                "You",
+                "Seven people go home today, Captain."
+              ]
+            ],
+            "aftermath": "Voshen releases the hold. A second beacon starts calling the ship toward a blind approach."
+          },
+          {
+            "objective": "Find the pilot who recorded the false approach.",
+            "dialogue": [
+              [
+                "Tovan",
+                "That's my voice bringing them in. I haven't flown in fifteen years."
+              ],
+              [
+                "You",
+                "Then help me make this your last bad landing."
+              ]
+            ],
+            "aftermath": "Tovan gives you his old countersign. The false beacon answers from Senra's relay."
+          },
+          {
+            "objective": "Retake the relay and send the pilot the countersign.",
+            "dialogue": [
+              [
+                "Senra",
+                "I can put your ship on any patch of sand I please."
+              ],
+              [
+                "You",
+                "You're talking to a pilot who learned to land without lights."
+              ]
+            ],
+            "aftermath": "Senra loses the relay. The ship finds the pad. Marrek has sealed the boarding lock."
+          },
+          {
+            "objective": "Hold the boarding lock long enough for every wristband to pass.",
+            "dialogue": [
+              [
+                "Marrek",
+                "One seat short. There's always one seat short."
+              ],
+              [
+                "You",
+                "Count them again. I'm taking the ramp."
+              ]
+            ],
+            "aftermath": "The sixth wristband passes. The pilot catches your sleeve as the ramp lifts. For nine seconds Sava broadcasts nothing but the sound of a cabin full of people breathing."
+          }
+        ]
+      },
       "branches": [
         [
           "Skirmisher",
@@ -701,6 +1059,179 @@
         ]
       ],
       "discipline": "imperial",
+      "story": {
+        "title": "Orders Under Seal",
+        "chapters": [
+          {
+            "objective": "Establish how a wounded trooper reached Nemi's clinic before his patrol deployed.",
+            "dialogue": [
+              [
+                "Nemi",
+                "The last uniform through here asked me to change the time on a chart."
+              ],
+              [
+                "You",
+                "Keep the original. Show me what he did when you said no."
+              ]
+            ],
+            "aftermath": "Nemi produces a carbon copy. The patrol's evacuation order predates the injury."
+          },
+          {
+            "objective": "Recover the missing dispatch pouch from the man who took it.",
+            "dialogue": [
+              [
+                "Daro",
+                "Your courier left it by the sink. That's abandonment of property."
+              ],
+              [
+                "You",
+                "Then you won't mind returning it to the quartermaster."
+              ]
+            ],
+            "aftermath": "Daro hands over an empty pouch. Its lining carries the customs stamp of a freight broker."
+          },
+          {
+            "objective": "Seize the broker's copy before it reaches the garrison.",
+            "dialogue": [
+              [
+                "Vessa",
+                "If that seal is real, you're already late to muster."
+              ],
+              [
+                "You",
+                "My unit hasn't moved. Who paid you to say it had?"
+              ]
+            ],
+            "aftermath": "Vessa's duplicate orders the entire watch to leave the starport at dusk."
+          },
+          {
+            "objective": "Identify the source of the paper used for the forged order.",
+            "dialogue": [
+              [
+                "Orun",
+                "Everyone buys paper from me. Even you people have to write things down."
+              ],
+              [
+                "You",
+                "The watermark belongs to a ship that burned last year."
+              ]
+            ],
+            "aftermath": "Orun names the clerk who bought the last sheet. She paid with a clinic ration chit."
+          },
+          {
+            "objective": "Compare the ration record with the list of evacuated personnel.",
+            "dialogue": [
+              [
+                "Iri",
+                "My brother's on that order. He's been buried for two winters."
+              ],
+              [
+                "You",
+                "Give me the dates. I'll strike his name from the roll myself."
+              ]
+            ],
+            "aftermath": "Iri's records prove the replacement patrol consists entirely of dead troopers."
+          },
+          {
+            "objective": "Relieve the sentry who insists on carrying out the evacuation.",
+            "dialogue": [
+              [
+                "Lio",
+                "That's a captain's seal. Where's yours?"
+              ],
+              [
+                "You",
+                "On my orders to hold this bridge. Check the dates, corporal."
+              ]
+            ],
+            "aftermath": "Lio yields his post. The real watch stays at the bridge while you trace the false relief column."
+          },
+          {
+            "objective": "Intercept the forged column's arrival call.",
+            "dialogue": [
+              [
+                "Sava",
+                "You missed roll call, trooper. I marked you present anyway."
+              ],
+              [
+                "You",
+                "Patch me through. I want to hear who salutes."
+              ]
+            ],
+            "aftermath": "Sava's transmitter calls a hunter in the isolation ward. He answers with a stolen unit code."
+          },
+          {
+            "objective": "Take the unit cylinder intact and identify the officer who issued it.",
+            "dialogue": [
+              [
+                "Brak",
+                "You've got to admit the dead make a tidy platoon. Nobody draws pay."
+              ],
+              [
+                "You",
+                "Somebody did. I'm looking at his boots."
+              ]
+            ],
+            "aftermath": "Brak yields the cylinder. Its last authorized user was Captain Eda Voshen."
+          },
+          {
+            "objective": "Put the forged order in front of the officer who signed it.",
+            "dialogue": [
+              [
+                "Eda",
+                "That seal can promote you before the evening muster."
+              ],
+              [
+                "You",
+                "It just ordered a dead man to relieve me."
+              ]
+            ],
+            "aftermath": "Voshen surrenders her command key. The substitution bought Marrek a clear boarding corridor."
+          },
+          {
+            "objective": "Secure testimony from the man who delivered the master's instructions.",
+            "dialogue": [
+              [
+                "Tovan",
+                "If this goes into your report, your superiors will bury it."
+              ],
+              [
+                "You",
+                "I brought two copies."
+              ]
+            ],
+            "aftermath": "Tovan signs both statements. Senra is ready to send a final recall to the bridge."
+          },
+          {
+            "objective": "Keep the garrison on station by taking control of the relay.",
+            "dialogue": [
+              [
+                "Senra",
+                "All I have to do is say one word and your company walks away."
+              ],
+              [
+                "You",
+                "They've had a change of orders. You'll have to go through me."
+              ]
+            ],
+            "aftermath": "Senra yields the relay. The watch seals every exit except Marrek's boarding lock."
+          },
+          {
+            "objective": "Take Marrek alive and recover the original dispatch cylinder.",
+            "dialogue": [
+              [
+                "Marrek",
+                "I could put you in command of every trooper in this port."
+              ],
+              [
+                "You",
+                "You're in my custody. Put the cylinder on the deck."
+              ]
+            ],
+            "aftermath": "Marrek sets down the cylinder. At dusk the watch answers muster in person. You send one report to command and leave the other with the medic who kept the right time."
+          }
+        ]
+      },
       "branches": [
         [
           "Charged Fire",
