@@ -515,17 +515,22 @@ def career_force(state, enemy, fighter, nav):
     if chapter < 10 or not enemy["health"] or not fighter["health"]:
         return False
     now = state["clock"]
+    final_phase = chapter == 12 and enemy["health"] <= 50
     release = enemy.get("force_release")
     if release is None:
         if (now < enemy.get("force_ready", 45) or enemy["clip"] not in ("idle","walk")
-                or not 1.4 < distance(enemy, fighter) < 6.0 or (nav and not nav.clear(enemy, fighter))):
+                or not (0.65 if final_phase else 1.4) < distance(enemy, fighter) < 6.0 or (nav and not nav.clear(enemy, fighter))):
             return False
         start(enemy, "guard", 14, now)
         enemy["force_release"] = now + 10
         enemy["force_ready"] = now + 95 - chapter*2
         enemy["yaw"] = math.atan2(fighter["x"]-enemy["x"],fighter["z"]-enemy["z"])
         return True
-    if enemy["clip"] != "guard":
+    second = enemy.get("force_followup_health")
+    if enemy["clip"] != ("parry-left" if second is not None else "guard") or (
+        second is not None and enemy["health"] < second
+    ):
+        enemy.pop("force_followup_health", None)
         enemy.pop("force_release")
         return False
     enemy["age"] = now - enemy["serial"]
@@ -535,11 +540,20 @@ def career_force(state, enemy, fighter, nav):
         along = dx*math.sin(enemy["yaw"]) + dz*math.cos(enemy["yaw"])
         side = dx*math.cos(enemy["yaw"]) - dz*math.sin(enemy["yaw"])
         if 0.2 < along < 6.0 and abs(side)<0.9 and fighter["clip"]!="guard" and (not nav or nav.clear(enemy,fighter)):
-            outward = chapter==11 or (chapter==12 and enemy.get("reverse_force",False))
+            outward = second is not None or chapter==11 or (chapter==12 and enemy.get("reverse_force",False))
             push(fighter,enemy,min(0.85,along-0.2)*(1 if outward else -1),nav)
             if chapter==12:
                 hurt(fighter,10,now)
                 enemy["reverse_force"]=not outward
+        if second is not None:
+            del enemy["force_followup_health"]
+        elif final_phase and fighter["health"] and distance(enemy, fighter) < 6.0:
+            # Commit a new lane once. During the raised left guard the fighter
+            # can sidestep, block, or interrupt the channel with a clean hit.
+            enemy["yaw"] = math.atan2(fighter["x"]-enemy["x"], fighter["z"]-enemy["z"])
+            start(enemy, "parry-left", 19, now)
+            enemy["force_release"] = now + 12
+            enemy["force_followup_health"] = enemy["health"]
     return True
 
 

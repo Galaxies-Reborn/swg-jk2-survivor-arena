@@ -57,8 +57,10 @@ def verify(args, profiles):
         require_denial(observer, "enter", [rules[pack_name("cantina")]], "different match")
         require_denial(observer, "enter_campaign", [rules[pack_name("cantina")], 1], "different match")
         epoch = fight(player, worker, kernels)
-        assert player.rows("career_progress")[0]["completed"] == chapter
-        assert observer.rows("career_progress")[0]["completed"] == 0
+        assert player.rows("career_progress") == [
+            {"completed": chapter, "earned_xp": sum(100 + 20*i for i in range(chapter))}
+        ]
+        assert observer.rows("career_progress") == [{"completed": 0, "earned_xp": 0}]
         player.call("leave", [epoch])
         print(f"PASS chapter {chapter}: {mission['opponent']}", flush=True)
 

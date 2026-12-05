@@ -504,7 +504,7 @@
       "title": "Freighter boarding lock",
       "opponent": "Sith Master Oth Marrek",
       "line": "“Cut me down. Someone will pay a fortune to know why.”",
-      "briefing": "A precise single saber, delayed riposte, Force pull and short lightning channel. His response follows the player's last committed approach. Draw the riposte, angle away from the pull and close when his saber lowers to channel. A decisive disarm ends the duel.",
+      "briefing": "Marrek alternates a Force pull and push. Below half health he raises his saber to his left for a second push. Step across his sightline as the blade rises, or strike before he releases it.",
       "point": [
         88.0,
         25.25

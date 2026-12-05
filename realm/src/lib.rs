@@ -238,12 +238,20 @@ pub struct Career {
 }
 
 #[derive(SpacetimeType)]
-pub struct CareerProgress { completed: u8 }
+pub struct CareerProgress { completed: u8, earned_xp: u32 }
+
+// First clears award 100 XP, then 20 more per chapter. The saved frontier
+// also credits existing careers and makes retries idempotent.
+fn campaign_xp(completed: u8) -> u32 {
+    let chapters = u32::from(completed);
+    chapters * (90 + 10 * chapters)
+}
 
 #[spacetimedb::view(accessor=career_progress,public)]
 pub fn career_progress(ctx: &ViewContext) -> Vec<CareerProgress> {
     if ctx.db.seat().owner().find(ctx.sender()).is_none() { return vec![]; }
-    vec![CareerProgress { completed: ctx.db.career().owner().find(ctx.sender()).map_or(0, |c| c.completed) }]
+    let completed = ctx.db.career().owner().find(ctx.sender()).map_or(0, |c| c.completed);
+    vec![CareerProgress { completed, earned_xp: campaign_xp(completed) }]
 }
 
 #[spacetimedb::reducer]
