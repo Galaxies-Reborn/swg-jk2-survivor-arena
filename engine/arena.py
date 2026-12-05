@@ -2310,7 +2310,16 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
             del e["aim"]
         start(e, "fire", VOLLEY_RECOVERY_TICKS if second_shot else 12, now)
         return
+    pattern = None
+    if s.get("campaign") and e["style"] in (2, 3):
+        pattern = MISSIONS[s["campaign"] - 1].get("staff_exchange")
+    step = 0
     if e["duration"] and e["age"] >= e["duration"]:
+        if pattern and e["clip"] in STAFF_IMPACT_AGE and "staff_step" in e:
+            step = e["staff_step"] + 1
+            if step >= len(pattern["cuts"]):
+                e["staff_ready"] = now + pattern["recovery_ticks"]
+                step = 0
         damage_pose = e.get("damage_pose") if e.get("recover_facing") else None
         finishing_hit = e["clip"] == "stagger" and damage_pose and damage_pose[0] >= e["serial"] and not e.get("rebound_pose")
         finish(e, now)
@@ -2357,17 +2366,30 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
             start(e, "aim", 15 if e["style"] == 4 else 11, now)
             e["aim_entry_yaw"] = e["yaw"] = arrival_yaw
             return
-    if not ranged and dist <= (1.48 if e["style"] == 0 else 2.50) and (not nav or nav.clear(e, p)):
+    if pattern and now < e.get("staff_ready", 0):
+        return
+    reach = 1.48 if e["style"] == 0 else 2.50
+    if pattern and step == 0 and pattern["cuts"][0][0] == "staff-sweep":
+        # A standing crosscut has no lunge. Close before committing to it.
+        reach = 1.48
+    if not ranged and dist <= reach and (not nav or nav.clear(e, p)):
         if e["style"] == 0:
             sequence = ("down-right", "cut-left", "overhead", "up-right")
             index = e.get("cut_index", 0)
             start(e, sequence[index % len(sequence)], 13, now)
             e["cut_index"] = index + 1
         else:
-            sweep = dist <= 1.48 and e.get("last_staff") == "overhead"
-            attack_clip = "staff-sweep" if sweep else "overhead"
+            if pattern:
+                attack_clip, duration = pattern["cuts"][step]
+            else:
+                sweep = dist <= 1.48 and e.get("last_staff") == "overhead"
+                attack_clip = "staff-sweep" if sweep else "overhead"
+            base_ticks = 24 if e["style"] == 3 else 19 if attack_clip == "staff-sweep" else 18
+            if not pattern:
+                duration = base_ticks
             ages = AXE_IMPACT_AGE if e["style"] == 3 else STAFF_IMPACT_AGE
-            strike_age = ages[attack_clip]
+            # Preserve the contact frame of the animation at each tempo.
+            strike_age = round(duration * ages[attack_clip] / base_ticks)
             impact = now + strike_age
             if not staff_opening(s["enemies"], p["slot"], impact):
                 if e["clip"] != "idle":
@@ -2375,9 +2397,11 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
                 return
             e["staff_impact_age"] = strike_age
             e["staff_target"] = p["slot"]
-            e["low_overhead"] = e["style"] == 3 and not sweep and p.get("short_rig", False)
+            e["low_overhead"] = e["style"] == 3 and attack_clip == "overhead" and p.get("short_rig", False)
             e["staff_stride"] = min(0.39, max(0.22, (dist - 1.35) / 3))
-            start(e, attack_clip, 24 if e["style"] == 3 else 19 if sweep else 18, now)
+            start(e, attack_clip, duration, now)
+            if pattern:
+                e["staff_step"] = step
             e["last_staff"] = attack_clip
     else:
         speed = (2.6 if e["style"] == 0 else min(3.6, 2.85 + s["wave"] * 0.12)) * DT

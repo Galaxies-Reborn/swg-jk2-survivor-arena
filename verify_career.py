@@ -7,7 +7,7 @@ import tempfile
 import time
 from urllib.error import HTTPError
 
-from engine.arena import Kernel, MISSIONS, RIPOSTE_DAMAGE, actor, attack, shoot, hurt
+from engine.arena import Kernel, MISSIONS, RIPOSTE_DAMAGE, actor, attack, shoot, hurt, pursue, start
 from engine.navigation import Navigation
 from levels import LEVELS, manifest, pack_name, presentation_files
 from server import Client, provision, tick
@@ -81,8 +81,58 @@ def verify_opponent_cast():
             templates.add(body["template"])
 
 
+def verify_staff_exchanges():
+    for chapter, mission in enumerate(MISSIONS, 1):
+        pattern = mission.get("staff_exchange")
+        if not pattern:
+            continue
+        for block_step in (None, 0, len(pattern["cuts"]) - 1):
+            boss = actor(3, 0., 0., mission["style"])
+            player = actor(1, 0., 1.2, 0)
+            player["yaw"] = math.pi
+            state = dict(enemies=[boss], wave=chapter, campaign=chapter)
+            openings, contacts = [], []
+            block_tick = None if block_step is None else 2 + sum(ticks for _, ticks in pattern["cuts"][:block_step])
+            expected = pattern["cuts"] if block_step is None else pattern["cuts"][:block_step + 1]
+            for now in range(1, 150):
+                state["clock"] = now
+                if now == block_tick:
+                    start(player, "guard", 20, now)
+                before = player["health"]
+                pursue(state, boss, [player])
+                if before != player["health"]:
+                    contacts.append(now)
+                if boss["serial"] == now and boss["clip"] in ("overhead", "staff-sweep"):
+                    openings.append((boss["clip"], boss["duration"], now, boss["staff_impact_age"]))
+                if len(openings) == len(expected) + 1:
+                    break
+            assert [list(move[:2]) for move in openings[:-1]] == expected
+            assert openings[-1][:2] == openings[0][:2]
+            if block_step is not None:
+                assert contacts == [at + impact for _, _, at, impact in openings[:-2]]
+                assert player.get("contact_kind") == "guard" and "staff_ready" not in boss
+            else:
+                assert contacts == [at + impact for _, _, at, impact in openings[:-1]]
+                _, duration, at, _ = openings[-2]
+                assert boss["staff_ready"] == at + duration + pattern["recovery_ticks"]
+                assert openings[-1][2] >= boss["staff_ready"]
+
+        # Step across the committed lane immediately after seeing the opener.
+        # Even the slower third cut must keep its original bearing.
+        boss = actor(3, 0., 0., mission["style"])
+        player = actor(1, 0., 1.2, 0)
+        state = dict(enemies=[boss], wave=chapter, campaign=chapter, clock=1)
+        pursue(state, boss, [player])
+        player.update(x=1.5, z=0.2)
+        for now in range(2, 1 + sum(ticks for _, ticks in pattern["cuts"])):
+            state["clock"] = now
+            pursue(state, boss, [player])
+            assert boss["yaw"] == 0. and player["health"] == 100
+
+
 def verify(args, profiles):
     verify_opponent_cast()
+    verify_staff_exchanges()
     provision(args.endpoint, args.wasm, profiles)
     player, observer, worker = (Client(json.loads((profiles / f"{role}.json").read_bytes()))
                                 for role in ("player-1", "player-2", "worker"))

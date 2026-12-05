@@ -5,7 +5,8 @@
       "title": "Cantina back room",
       "opponent": "Nemi Pell",
       "line": "“Count the seals before you tell me I did well.”",
-      "briefing": "A friendly practice-staff bout to first disarm. She plants her front heel before one committed overhead. Step off line and touch her exposed glove.",
+      "briefing": "Nemi plants her feet and brings the practice staff straight down. Step across her lead shoulder. She lowers her guard after every attempt.",
+      "staff_exchange": {"cuts": [["overhead", 26]], "recovery_ticks": 12},
       "point": [
         19.833,
         84.5
@@ -54,7 +55,8 @@
       "title": "Infirmary receiving bay",
       "opponent": "Daro Sinn",
       "line": "“That solvent took the serial off. How'd you find me?”",
-      "briefing": "A vibroknife rush followed by a short return slash. One retreat invites the follow-up. Let it pass before closing.",
+      "briefing": "Daro rushes with a descending blow and whips the haft across at waist height. Give the return room, then step in while he resets his grip.",
+      "staff_exchange": {"cuts": [["overhead", 17], ["staff-sweep", 14]], "recovery_ticks": 9},
       "point": [
         39.167,
         85.25
@@ -144,7 +146,8 @@
       "title": "Cantina kitchen",
       "opponent": "Orun Bek",
       "line": "“The first buyer paid me. The second knew my daughter's name.”",
-      "briefing": "A hooked polearm catches a straight retreat. Read the change of lead hand, slip inside the hook and take the shaft with the guard.",
+      "briefing": "Orun opens with a broad axe sweep, then drives the head straight down the same lane. Draw the sweep and get around his shoulder before the drop.",
+      "staff_exchange": {"cuts": [["staff-sweep", 23], ["overhead", 19]], "recovery_ticks": 8},
       "point": [
         72.333,
         76.25
@@ -189,7 +192,8 @@
       "title": "Infirmary records room",
       "opponent": "Iri Venn",
       "line": "“A Jedi took my brother through that door. He never wrote.”",
-      "briefing": "Paired short blades alternate high and low. A crossed guard signals a delayed third cut. Hold distance through the pause and counter her recovery.",
+      "briefing": "Iri chops high, cuts across low and raises the staff for a slower third blow. Resist the opening after the sweep. Move across her line and answer the last cut.",
+      "staff_exchange": {"cuts": [["overhead", 15], ["staff-sweep", 13], ["overhead", 29]], "recovery_ticks": 8},
       "point": [
         88.5,
         64.0
@@ -369,7 +373,8 @@
       "title": "Starport customs hall",
       "opponent": "Captain Eda Voshen",
       "line": "“Those names bought eleven exit visas.”",
-      "briefing": "A cortosis-weave dueling blade lets her bind a saber. She turns her wrist inward before the bind and follows with a sidearm shot. Break contact sideways and counter the draw.",
+      "briefing": "Voshen starts with a quick crosscut, stalls on the descending blow, then clears the lane with a second sweep. Stay off her weapon side or parry early to break the exchange.",
+      "staff_exchange": {"cuts": [["staff-sweep", 18], ["overhead", 30], ["staff-sweep", 16]], "recovery_ticks": 7},
       "point": [
         26.667,
         43.25
