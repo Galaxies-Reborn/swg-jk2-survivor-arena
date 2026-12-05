@@ -1180,6 +1180,36 @@ def compact_blade(actor, yaw, height, reach, tilt, *, edge_yaw=None):
                   hilt[2] + span * math.cos(edge_yaw))
 
 
+def moving_backhand_blade(actor, phase):
+    # Follow the higher grip of a backhand restarted from forehand recovery.
+    if not 0.155 <= phase <= 0.75:
+        return None
+    u = phase - 0.40
+    wrist = -0.07 + 3.0 * u * (1.0 - u)
+    edge = 4.0 * u - u * u
+    reach = 0.64 - 0.08 * u - 1.06 * u * u
+    tilt = 0.02 + 10.0 * max(0.44 - phase, 0.) ** 2 + 2.4 * max(phase - 0.44, 0.) ** 2
+
+    # The client aims the upper body around the fighter's right axis.
+    # Both ends rotate around the same chest pivot, even late in a side cut.
+    pitch = max(-1., min(1., actor["pitch"]))
+    sin_pitch, cos_pitch = math.sin(pitch), math.cos(pitch)
+    sin_yaw, cos_yaw = math.sin(actor["yaw"]), math.cos(actor["yaw"])
+    chest = 1.30
+
+    def world_point(x, y, z):
+        forward = cos_pitch * z - sin_pitch * (y - chest)
+        height = chest + cos_pitch * (y - chest) + sin_pitch * z
+        return (actor["x"] + cos_yaw * x + sin_yaw * forward,
+                actor["y"] + actor.get("ground", 0.) + height,
+                actor["z"] - sin_yaw * x + cos_yaw * forward)
+
+    x, z = reach * math.sin(wrist), reach * math.cos(wrist)
+    span = 0.99 * math.cos(tilt)
+    return (world_point(x, 1.16, z),
+            world_point(x + span * math.sin(edge), 1.16 + 0.99 * math.sin(tilt), z + span * math.cos(edge)))
+
+
 def blade(actor, frame_fraction):
     """Return a hilt and tip at the same sub-frame time for both combatants."""
     if actor["clip"] not in CUTS:
@@ -1217,16 +1247,7 @@ def blade(actor, frame_fraction):
     if linked_side and not stride and actor["clip"] == "cut-left" and not actor.get("scrape_return"):
         if not actor.get("short_preset"):
             if actor.get("moving_backhand_restart"):
-                # The moving restart carries the grip higher and farther
-                # forward than a chained cut. The edge levels at mid-swing.
-                if not 0.155 <= phase <= 0.75:
-                    return None
-                u = phase - 0.40
-                wrist = actor["yaw"] - 0.07 + 3.0 * u * (1.0 - u)
-                edge = actor["yaw"] + 4.0 * u - u * u
-                reach = 0.64 - 0.08 * u - 1.06 * u * u
-                tilt = 0.02 + 10.0 * max(0.44 - phase, 0.) ** 2 + 2.4 * max(phase - 0.44, 0.) ** 2
-                return compact_blade(actor, wrist, 1.16, reach, tilt, edge_yaw=edge)
+                return moving_backhand_blade(actor, phase)
             # The outside guard keeps the grip near the left shoulder.
             # The tip overtakes the wrist as the hand sweeps across the chest.
             if not 0.295 <= phase <= 0.75:

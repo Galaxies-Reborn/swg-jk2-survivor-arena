@@ -1215,6 +1215,23 @@ def moving_recovery_backhand(kernel):
                 target["yaw"] = math.pi
                 hit = saber_body_contact(*blade(fighter, 1.), target, core_radius=SABER_CORE_RADIUS)
                 assert (hit is not None) == expected, (pitch, hit)
+            # Aiming rotates the animated grip and edge about the same chest axis.
+            fighter.update(x=-3., ground=2., z=4.)
+            for yaw in (0., 0.73, math.pi / 2):
+                fighter.update(yaw=yaw, pitch=0., age=5)
+                level = blade(fighter, 1.)
+                for pitch in (-1.28, -0.55, 0.55, 1.28):
+                    fighter["pitch"] = pitch
+                    aimed = blade(fighter, 1.)
+                    assert math.isclose(math.dist(*aimed), 0.99)
+                    for flat, tilted in zip(level, aimed):
+                        dx, dy, dz = (b - a for a, b in zip(flat, tilted))
+                        assert math.isclose(dx * math.cos(yaw) - dz * math.sin(yaw), 0., abs_tol=1e-9)
+                        pivot = (fighter["x"], fighter["ground"] + fighter["y"] + 1.30, fighter["z"])
+                        assert math.isclose(math.dist(flat, pivot), math.dist(tilted, pivot))
+                        assert dy * pitch > 0.
+                    fighter["pitch"] = max(-1., min(1., pitch))
+                    assert blade(fighter, 1.) == aimed
         start_action(fighter, "idle", 0, 21)
         assert "moving_backhand_restart" not in fighter
     print("PASS moving backhand recovery crosses the rendered target and clears outside probes")
