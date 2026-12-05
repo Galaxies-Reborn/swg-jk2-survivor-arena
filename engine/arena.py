@@ -222,7 +222,7 @@ class Kernel:
         self.lib.saber_cut.argtypes = [ctypes.c_int] * 3
         self.lib.bryar_damage.argtypes = [ctypes.c_int] * 2
 
-    def move(self, p, forward, side):
+    def move(self, p, forward, side, opponent=None):
         if not (forward or side or p["vx"] or p["vz"]) and (
             not self.navigation or p.get("cell") is not None
         ):
@@ -235,6 +235,14 @@ class Kernel:
         # JK2 PM_Friction uses a minimum control speed, so releasing a key
         # brakes to a stop. Subdivide the realm tick for stable turns/contacts.
         step = DT / 5
+        if opponent is not None:
+            radius, height, _ = hit_volume(p)
+            other_radius, other_height, _ = hit_volume(opponent)
+            clearance = radius + other_radius
+            above = p.get("ground", 0.) + p["y"] - opponent.get("ground", 0.) - opponent["y"]
+            if (not -height < above < other_height
+                    or distance(p, opponent) > clearance + (RUN_SPEED + math.hypot(v[0], v[2])) * DT):
+                opponent = None
         wish = VEC(dx / norm, 0, dz / norm)
         for _ in range(5):
             # The previous slide may have crossed a platform edge.
@@ -252,6 +260,17 @@ class Kernel:
                 10.0 if grounded else 1.0,
                 step,
             )
+            if opponent is not None:
+                # Clip inward velocity at body contact while retaining tangential footwork.
+                rx, rz = p["x"] - opponent["x"], p["z"] - opponent["z"]
+                gap = math.hypot(rx, rz)
+                if 0.0001 < gap < clearance + math.hypot(v[0], v[2]) * step:
+                    nx, nz = rx / gap, rz / gap
+                    inward = -(v[0] * nx + v[2] * nz)
+                    excess = inward - max(0., gap - clearance) / step
+                    if excess > 0.:
+                        v[0] += excess * nx
+                        v[2] += excess * nz
             if self.navigation:
                 wall_planes = {}
                 clear = self.navigation.slide(p, v[0] * step, v[2] * step, wall_planes=wall_planes)
@@ -480,10 +499,11 @@ def spawn_wave(s, nav=None):
         if nav:
             enemy.update(nav.entrances[(chapter-1) % len(nav.entrances)])
             fighter = s["players"][str(s["career_seat"])]
+            spacing = 5.5 if enemy["style"] in (1, 4) else 3.1
             for eighth in (0, 1, -1, 2, -2, 3, -3, 4):
                 angle = fighter["yaw"] + eighth * math.pi / 4
-                x = fighter["x"] + 3.1 * math.sin(angle)
-                z = fighter["z"] + 3.1 * math.cos(angle)
+                x = fighter["x"] + spacing * math.sin(angle)
+                z = fighter["z"] + spacing * math.cos(angle)
                 floor = nav.locate(x, z)
                 if floor and floor[0] == fighter.get("cell"):
                     candidate = dict(enemy, x=x, z=z, cell=floor[0], ground=floor[1])
@@ -491,7 +511,8 @@ def spawn_wave(s, nav=None):
                         enemy = candidate
                         enemy["yaw"] = math.remainder(angle + math.pi, math.tau)
                         break
-        enemy.update(health=min(100, 30 + chapter*6), cut_index=0 if "saber_cuts" in mission else chapter % 4)
+        vitality = 88 + 10 * chapter
+        enemy.update(health=vitality, duel_max_health=vitality, duel_rank=chapter, cut_index=0 if "saber_cuts" in mission else chapter % 4)
         s.update(enemies=[enemy], arrivals=[], phase="fighting")
         return
     encounter = (s["wave"] - 1) % len(ENCOUNTERS)
@@ -538,7 +559,7 @@ def career_force(state, enemy, fighter, nav):
     if chapter < 10 or enemy["style"] != 0 or not enemy["health"] or not fighter["health"]:
         return False
     now = state["clock"]
-    final_phase = chapter == 12 and enemy["health"] <= 50
+    final_phase = chapter == 12 and enemy["health"] <= enemy.get("duel_max_health", 100) // 2
     release = enemy.get("force_release")
     if release is None:
         if (now < enemy.get("force_ready", 45) or enemy["clip"] not in ("idle","walk")
@@ -578,6 +599,35 @@ def career_force(state, enemy, fighter, nav):
             enemy["force_release"] = now + 12
             enemy["force_followup_health"] = enemy["health"]
     return True
+
+
+def incoming_bolt(state, boss):
+    # Only react once a visible bolt is in flight on a line through this fighter.
+    for bolt in state["bolts"]:
+        if not bolt.get("hostile") and faces(boss, {"x": bolt["pos"][0], "z": bolt["pos"][2]}):
+            reach = min(bolt.get("remaining", 13.5), bolt.get("speed", 18.) * DT * 3)
+            if bolt_body_entry(bolt["pos"], bolt["dir"], reach, boss) is not None:
+                return True
+    return False
+
+
+def duel_braced(boss, now):
+    """A frontal hit can trade during commitment. A recovery leaves an opening."""
+    if not boss.get("duel_rank") or boss["clip"] == "stagger" or "force_release" in boss:
+        return False
+    if boss["style"] in (2, 3):
+        if now < boss.get("staff_ready", 0):
+            return False
+        if boss["clip"] in STAFF_IMPACT_AGE:
+            return boss["age"] <= boss.get("staff_impact_age", STAFF_IMPACT_AGE[boss["clip"]])
+    if boss["style"] == 0 and boss["clip"] in CUTS:
+        return boss["age"] <= math.ceil(boss["duration"] * 0.62)
+    if boss["style"] in (1, 4):
+        if boss["style"] == 4 and boss["duel_rank"] >= 9 and boss["clip"] == "fire" and "aim" in boss:
+            # The second bolt stays on its original sightline. A flank or reflected hit can interrupt it.
+            return True
+        return boss["clip"] == "aim" or (boss["clip"] == "walk" and now >= boss.get("reload_until", 0))
+    return boss["clip"] in ("idle", "walk", "guard")
 
 
 def hurt(target, amount, now, reaction="stagger"):
@@ -744,7 +794,8 @@ def controls(s, p, seat, k):
     p["yaw"] = math.remainder(p["yaw"] - 0.10 * p["turn"], math.tau)
     was_grounded = p["y"] == 0
     previous_ground = p.get("ground")
-    path = k.move(p, p["forward"], p["side"])
+    opponent = next((e for e in s["enemies"] if e["health"]), None) if s.get("campaign") else None
+    path = (k.move(p, p["forward"], p["side"], opponent) if opponent else k.move(p, p["forward"], p["side"]))
     if path is None and (p["vy"] or now >= p.get("lift_tick", math.inf)):
         path = [movement_sample(p)] * 2
     advance_height(p)
@@ -1935,6 +1986,9 @@ def melee(p, enemies, now, nav=None, paths=None, look_starts=None):
                 (e["clip"] == "overhead" and 4 <= e["age"] < 7)
                 or (e["clip"] == "staff-sweep" and 6 <= e["age"] < 9)
             ))
+            if duel_braced(e, now) and faces(defender, attacker) and damage < RIPOSTE_DAMAGE:
+                hurt(e, max(1, damage // (3 if e["duel_rank"] >= 7 else 2)), now)
+                continue
             hurt(e, damage, now)
             # Once the feet plant, an ordinary cut can trade with the blow.
             # A kill or a timed riposte still stops it immediately.
@@ -2067,16 +2121,16 @@ def projectiles(s, nav=None, players=()):
                 nearest, best = e, t
         if nearest is not None:
             end = [a + d * best for a, d in zip(origin, direction)]
-            guarding = ((s.get("versus") or b.get("hostile")) and nearest["style"] == 0 and nearest["clip"] == "guard"
+            guarding = ((s.get("versus") or b.get("hostile") or nearest.get("duel_rank")) and nearest["style"] == 0 and nearest["clip"] == "guard"
                         and math.sin(nearest["yaw"]) * direction[0] + math.cos(nearest["yaw"]) * direction[2] < -0.45)
             if guarding:
                 nearest["clash"] = [s["clock"], *end]
                 nearest["contact_kind"] = "guard"
                 if nearest["age"] <= 4:
                     # A fresh guard sends the shot back along its incoming path.
-                    # The return is an ordinary friendly bolt and can miss a moving shooter.
+                    # The bolt switches sides and can miss a moving shooter.
                     timed_parry(nearest, s["clock"], end[0], end[2])
-                    returned = dict(b, pos=end, dir=[-d for d in direction], hostile=False, reflected=True, life=15, owner=nearest["slot"])
+                    returned = dict(b, pos=end, dir=[-d for d in direction], hostile=bool(nearest.get("duel_rank")), reflected=True, life=15, owner=nearest["slot"])
                     if "remaining" in returned:
                         returned["remaining"] = BRYAR_RANGE
                         returned["life"] = math.ceil(BRYAR_RANGE / (returned["speed"] * DT))
@@ -2097,7 +2151,10 @@ def projectiles(s, nav=None, players=()):
                 ready_saber = (b.get("hostile") and nearest["style"] == 0
                                and ((nearest["clip"] in ("idle", "walk") and not nearest["duration"])
                                     or nearest["clip"].startswith("jump")))
-                hurt(nearest, b["damage"], s["clock"], "saber-hit" if ready_saber else "stagger")
+                damage = b["damage"]
+                if duel_braced(nearest, s["clock"]) and faces(nearest, {"x": origin[0], "z": origin[2]}):
+                    damage = max(1, damage // (3 if nearest["duel_rank"] >= 7 else 2))
+                hurt(nearest, damage, s["clock"], "saber-hit" if ready_saber else "stagger")
                 if interrupt_rifle and b["damage"] > 0 and nearest["health"]:
                     # Break the rifle stance on impact. Keep the original
                     # recovery deadline even if the second round is still loaded.
@@ -2194,7 +2251,8 @@ def staff_attack(s, e, players, nav):
             return
         p["clash"] = [now, x, foot + body_height * (0.7 if sweeping else 1.1), z]
         p["contact_kind"] = "hit"
-        hurt(p, min(36, (24 if e["style"] == 3 else 13 if sweeping else 16) + s["wave"]), now, "staff-impact")
+        damage = min(36, (24 if e["style"] == 3 else 13 if sweeping else 16) + s["wave"])
+        hurt(p, damage + (5 if e.get("duel_rank") else 0), now, "staff-impact")
         if p["health"]:
             start(p, "stagger", 3, now)
             p["rebound_pose"] = "staff-impact"
@@ -2255,6 +2313,7 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
             p = source
     dx, dz = p["x"] - e["x"], p["z"] - e["z"]
     dist = math.hypot(dx, dz)
+    rank = e.get("duel_rank", 0)
     arrival_yaw = e["yaw"]
     # Commit the facing at the beginning of a cut so its telegraph can be dodged.
     saber_rebound = e["style"] == 0 and e["clip"] == "stagger" and e.get("rebound_pose")
@@ -2326,6 +2385,7 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
         if (
             e.get("riposte_until", -1) >= now
             and e["clip"] == "guard"
+            and (not rank or dist <= 2.0)
             and (not parry or now - parry[0] >= 2)
         ):
             # Carry the blade down from the shoulder raised by the parry.
@@ -2333,6 +2393,8 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
             if parry:
                 counter = "down-left" if parry[1] == "parry-left" else "down-right"
             start(e, counter, 9, now)
+            if rank:
+                e["strike_damage"] = 17 + rank if rank < 4 else 22 + rank
             # Commit a short approaching step at windup. A later sidestep can
             # evade the counter and a wall or another fighter can stop travel.
             e["riposte_step"] = min(0.45, max(0., dist - 1.15))
@@ -2354,10 +2416,14 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
         direction = e["aim"]
         s["bolts"].append(dict(pos=[e["x"], e.get("ground", 0.) + 1.42, e["z"]],
                                dir=direction, cell=e.get("cell"), ground=e.get("ground", 0.),
-                               damage=min(18, 8 + s["wave"]), life=15, hostile=True))
+                               damage=(16 + rank + (rank // 2 if second_shot else 0) if rank else min(18, 8 + s["wave"])), life=15, hostile=True))
         if second_shot or e["style"] == 1:
             del e["aim"]
-        start(e, "fire", VOLLEY_RECOVERY_TICKS if second_shot else 12, now)
+        recoil_ticks = VOLLEY_RECOVERY_TICKS if second_shot else 12
+        if rank and (second_shot or e["style"] == 1):
+            e["reload_until"] = now + max(8, 16 - rank // 2)
+            recoil_ticks = 4
+        start(e, "fire", recoil_ticks, now)
         return
     mission = encounter_for(s) if s.get("campaign") else {}
     pattern = mission.get("staff_exchange") if e["style"] in (2, 3) else None
@@ -2393,11 +2459,25 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
         return
     # Decide once the previous action has finished. On its final tick a
     # duelist can now see the next incoming cut before committing to an attack.
-    if e["style"] == 0 and incoming_cut and faces(e, p):
+    bolt_threat = (rank and e["style"] == 0 and now >= e.get("guard_ready", 0)
+                   and incoming_bolt(s, e) and (not nav or nav.clear(e, p)))
+    if e["style"] == 0 and ((incoming_cut and faces(e, p)) or bolt_threat):
         start(e, "guard", 7, now)
         if p["clip"] in GUARD_STANCE:
             e["guard_stance"] = GUARD_STANCE[p["clip"]]
-        e["guard_ready"] = now + 28
+        e["guard_ready"] = now + (max(10, 21 - rank) if rank else 28)
+        return
+    if ranged and rank and now < e.get("reload_until", 0):
+        if 0.01 < dist < 5.5 and (not nav or nav.clear(e, p)):
+            # Keep the sights on the fighter while giving ground between shots.
+            stride = min(5.5 - dist, (2.5 + rank * 0.12) * DT)
+            retreat_x, retreat_z = -dx * stride / dist, -dz * stride / dist
+            if nav:
+                nav.slide(e, retreat_x, retreat_z, avoid_shell=True)
+            else:
+                e["x"] += retreat_x
+                e["z"] += retreat_z
+            e["clip"] = "walk"
         return
     if ranged:
         muzzle = (e["x"], e.get("ground", 0.) + 1.42, e["z"])
@@ -2416,7 +2496,7 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
             return
     if pattern and now < e.get("staff_ready", 0):
         return
-    reach = 1.48 if e["style"] == 0 else 2.50
+    reach = (1.95 if rank else 1.48) if e["style"] == 0 else 2.50
     if pattern and step == 0 and pattern["cuts"][0][0] == "staff-sweep":
         # A standing crosscut has no lunge. Close before committing to it.
         reach = 1.48
@@ -2424,7 +2504,10 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
         if e["style"] == 0:
             sequence = mission.get("saber_cuts", ("down-right", "cut-left", "overhead", "up-right"))
             index = e.get("cut_index", 0)
-            start(e, sequence[index % len(sequence)], 13, now)
+            start(e, sequence[index % len(sequence)], max(9, 13 - rank // 3), now)
+            if rank:
+                e["strike_damage"] = 17 + rank
+                e["riposte_step"] = min(0.50, max(0., dist - 1.15))
             e["cut_index"] = index + 1
         else:
             if pattern:
@@ -2453,6 +2536,8 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
             e["last_staff"] = attack_clip
     else:
         speed = (2.6 if e["style"] == 0 else min(3.6, 2.85 + s["wave"] * 0.12)) * DT
+        if rank and not ranged and p["style"] == 1 and dist > 2.5:
+            speed = (5.4 + rank * 0.12) * DT
         if nav:
             avoid_shell = ranged and bool(nav.wall_bins)
             wx, wz = nav.waypoint(e, p, avoid_shell=avoid_shell)
@@ -2533,6 +2618,8 @@ def step(state, seats, k):
                 look_starts[n] = bearing
             if path:
                 paths[n] = path
+    if chapter and s["enemies"]:
+        s["enemies"][0].setdefault("duel_rank", chapter)  # Resume pre-balance checkpoints at their current health.
     trails = []
     if s["phase"] == "dueling":
         online = {p["slot"] for p in active}
@@ -2626,6 +2713,9 @@ def step(state, seats, k):
     if chapter:
         result = {"finished": "Victory", "defeat": "Defeat", "intermission": "Prepare"}.get(s["phase"], "Duel")
         caption = f"Campaign {chapter}/12 | {encounter_for(s)['opponent']} | {result}"
+        if s["phase"] == "fighting" and enemies:
+            boss = enemies[0]
+            caption += f"  |  {boss['health']} HP"
     actors = []
     falling = [
         e

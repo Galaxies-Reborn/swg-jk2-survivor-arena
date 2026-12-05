@@ -7,7 +7,7 @@ import tempfile
 import time
 from urllib.error import HTTPError
 
-from engine.arena import Kernel, MISSIONS, FACTION_CHAPTERS, encounter_for, career_force, RIPOSTE_DAMAGE, actor, attack, shoot, hurt, pursue, start
+from engine.arena import CUTS, Kernel, step, projectiles, MISSIONS, FACTION_CHAPTERS, encounter_for, career_force, RIPOSTE_DAMAGE, actor, attack, shoot, hurt, pursue, start
 from engine.navigation import Navigation
 from levels import LEVELS, manifest, pack_name, presentation_files
 from server import Client, provision, tick
@@ -23,24 +23,116 @@ def require_denial(client, reducer, args, reason):
     raise AssertionError(f"{reducer} unexpectedly succeeded")
 
 
-def fight(player, worker, kernels):
+def duel_command(fighter, enemy, guarded):
+    if enemy is None:
+        return 0, 0, "attack"
+    dx, dz = enemy["x"] - fighter["x"], enemy["z"] - fighter["z"]
+    turn = math.remainder(math.atan2(dx, dz) - fighter["yaw"], math.tau)
+    look = round(max(-1800, min(1800, -math.degrees(turn) * 100)))
+    forward = int(math.hypot(dx, dz) > 1.)
+    clip, duration = enemy["clip"], enemy["duration_ms"]
+    impact = None
+    if clip in ("staff-strike", "axe-strike-low", "staff-sweep"):
+        sweep = clip == "staff-sweep"
+        if enemy["style"] == 3:
+            impact = round(duration / 50 * (13 if sweep else 12) / 24)
+        else:
+            impact = round(duration / 50 * (9/19 if sweep else 7/18))
+    elif enemy["style"] == 0 and clip in CUTS:
+        impact = round(duration / 50 * .4)
+    elif clip == "aim":
+        impact = duration // 50 + 1
+    if impact is not None:
+        if enemy["elapsed_ms"] // 50 >= impact - 3 and enemy["serial"] not in guarded:
+            guarded.add(enemy["serial"])
+            return forward, look, "guard"
+        return forward, look, ""
+    return forward, look, "" if clip.startswith("guard") else "attack"
+
+
+def fight(player, worker, kernels, *, rush_to_defeat=False):
+    guarded = set()
     for frame in range(1000):
         actors = player.rows("action_scene")
         fighter = next(actor for actor in actors if actor["mine"])
-        if "Victory" in fighter["caption"]:
+        if any(result in fighter["caption"] for result in ("Victory", "Defeat")):
+            assert ("Defeat" in fighter["caption"]) == rush_to_defeat, fighter["caption"]
             return fighter["epoch"]
-        assert "Defeat" not in fighter["caption"], fighter["caption"]
         enemy = next((a for a in actors if a["slot"] == 3 and a["health"]), None)
-        forward = look = 0
-        if enemy:
-            dx, dz = enemy["x"] - fighter["x"], enemy["z"] - fighter["z"]
-            turn = math.remainder(math.atan2(dx, dz) - fighter["yaw"], math.tau)
-            look = round(max(-1800, min(1800, -math.degrees(turn) * 100)))
-            forward = int(math.hypot(dx, dz) > 1.0)
-        player.call("input", [fighter["epoch"], frame + 1, forward, 0, 0, look, 0, "attack"])
+        forward, look, button = duel_command(fighter, enemy, guarded)
+        player.call("input", [fighter["epoch"], frame + 1, forward, 0, 0, look, 0, "attack" if rush_to_defeat else button])
         time.sleep(.043)
         tick(worker, kernels[pack_name("cantina")], kernels)
     raise AssertionError("Duel timed out")
+
+
+def verify_duel_difficulty(kernels):
+    # The old acceptance fighter could clear every boss by closing to one metre
+    # and holding attack. Check the losing and winning lines on the actual floors.
+    for role in ("jedi", "sith", "rebel", "imperial"):
+        for chapter in (1, 9, 10, 11, 12):
+            for read_attacks in (False, True):
+                state = {"campaign": chapter, "career_seat": 1, "discipline": role, "training": [0, 0]}
+                kernel = kernels[MISSIONS[chapter - 1]["venue"]]
+                guarded, rows = set(), []
+                for tick_no in range(500):
+                    forward = look = 0
+                    button = "attack"
+                    if rows:
+                        foe = next((r for r in rows if r["slot"] == 3), None)
+                        forward, look, button = duel_command(rows[0], foe, guarded)
+                        if not read_attacks:
+                            button = "attack"
+                    command = dict(forward=forward, side=0, turn=0, look=look, pitch=0, button=button)
+                    state, frame = step(state, [dict(slot=1, epoch=1, inputs=[command])], kernel)
+                    rows = frame["actors"]
+                    if tick_no == 27:
+                        state = json.loads(json.dumps(state))
+                    if state["phase"] in ("defeat", "finished"):
+                        break
+                expected = "finished" if read_attacks or chapter == 1 else "defeat"
+                assert state["phase"] == expected, (role, chapter, read_attacks, state["phase"])
+    print("PASS a frontal rush clears each opener and loses each late duel; reading attacks clears them all")
+
+
+def verify_duel_footwork(kernel_path):
+    kernel = Kernel(kernel_path)
+    boss = actor(3, 0., 1.5, 2)
+    for preset in (None, "jawa", "ewok"):
+        player = dict(actor(1, 0., 0., 0), short_preset=preset)
+        for _ in range(12):
+            kernel.move(player, 1, 0, boss)
+        assert 0.50 <= player["z"] < 0.8 and abs(player["vz"]) < .001
+        for _ in range(12):
+            kernel.move(player, 1, 1, boss)
+        assert player["x"] < -1. and player["z"] > boss["z"]
+    above = dict(actor(1, 0., 0., 0), ground=2.)
+    for _ in range(12):
+        kernel.move(above, 1, 0, boss)
+    assert above["z"] > boss["z"]
+
+
+def verify_duel_guard(kernel):
+    boss = actor(3, 0., 0., 0)
+    boss.update(duel_rank=12)
+    shooter = actor(1, 0., 5., 1)
+    shooter["yaw"] = math.pi
+    state = dict(campaign=12, clock=1, enemies=[boss], wave=12, bolts=[])
+    shoot(state, shooter, kernel, 5)
+    pursue(state, boss, [shooter])
+    assert boss["clip"] == "guard"
+    for _ in range(8):
+        projectiles(state, players=[shooter])
+    assert boss["health"] == 100 and shooter["health"] == 0
+    # A shot outside the boss's field of view cannot draw the same guard.
+    boss = actor(3, 0., 0., 0)
+    boss.update(duel_rank=12, clip="guard", duration=7)
+    shooter = actor(1, 0., -3., 1)
+    state.update(enemies=[boss], bolts=[])
+    shoot(state, shooter, kernel, 0)
+    for _ in range(3):
+        projectiles(state, players=[shooter])
+    assert boss["health"] == 86 and shooter["health"] == 100
 
 
 def verify_training_effects(kernel):
@@ -214,6 +306,9 @@ def verify(args, profiles):
                                 for role in ("player-1", "player-2", "worker"))
     kernels = {pack_name(level): Kernel(args.kernel, Navigation(getattr(args, level))) for level in LEVELS}
     verify_training_effects(kernels[pack_name("cantina")])
+    verify_duel_footwork(args.kernel)
+    verify_duel_guard(kernels[pack_name("cantina")])
+    verify_duel_difficulty(kernels)
     rules = {pack_name(level): manifest(level)["ruleset"] for level in LEVELS}
     atlas = json.loads(dict(presentation_files("cantina"))["ui/campaign/atlas.json"])
     first_venue = atlas["missions"][0]["venue"]
@@ -245,6 +340,12 @@ def verify(args, profiles):
             first = role_index*2
             def checkpoint():
                 return json.loads(json.loads(worker.rows("simulation_work")[0]["snapshot"])["state"])
+            if chapter == 12 and wins[role] == 11:
+                before = player.rows("faction_career_progress")
+                lost_epoch = fight(player, worker, kernels, rush_to_defeat=True)
+                assert player.rows("faction_career_progress") == before
+                player.call("leave", [lost_epoch])
+                player.call("enter_campaign_role", [venue, chapter, role])
             entered = checkpoint()
             assert entered["discipline"] == role and entered["training"] == expected_ranks[first:first+2]
             epoch = fight(player, worker, kernels)
