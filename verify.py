@@ -1176,11 +1176,38 @@ def verify_worker_retry_clock():
     print("PASS worker resumes 20 Hz after a rejected frame")
 
 
+def moving_recovery_backhand(kernel):
+    # At mid-cut the chase-camera saber crossed a standing duelist at
+    # (+0.59, +1.43) relative to the moving fighter's root.
+    for serial, side, vx, y, preset, crosses in (
+        (10, -1, 5.8, 0., "", True), (10, 0, 0., 0., "", False),
+        (10, -1, -5.8, 0., "", False), (10, -1, 5.8, 0., "jawa", False),
+        (10, -1, 5.8, 0.5, "", False),
+        (11, -1, 5.8, 0., "", False),  # A scrape retains the earlier recovery serial.
+    ):
+        fighter = actor(1, 0., 0., 0)
+        fighter.update(clip="walk", epoch=0, serial=serial, recovery_pose=["recover-cut-right", 10, 9],
+                       last_cut="cut-right", follow_until=11, vx=vx, y=y, short_preset=preset)
+        packet = dict(forward=0, side=side, turn=0, look=0, pitch=0, button="attack")
+        controls(dict(fresh(), clock=13, players={"1": fighter}), fighter, dict(epoch=0, inputs=[packet]), kernel)
+        assert (fighter["clip"], fighter["duration"]) == ("cut-left", 8)
+        fighter = json.loads(json.dumps(fighter))
+        fighter.update(age=4, x=0., y=0., z=0.)
+        segment = blade(fighter, 1.)
+        for x, z, expected in ((0.59, 1.43, crosses), (1.50, 1.43, False), (0.59, 2.15, False)):
+            point = saber_body_contact(*segment, actor(2, x, z, 0), core_radius=SABER_CORE_RADIUS)
+            assert (point is not None) == expected, (serial, side, vx, preset, x, z, point)
+        start_action(fighter, "idle", 0, 21)
+        assert "moving_backhand_restart" not in fighter
+    print("PASS moving backhand recovery crosses the rendered target and clears outside probes")
+
+
 def rules(kernel):
     verify_worker_retry_clock()
     # A shot fired between waves travels one segment per tick, including
     # the tick that opens the doors for the next wave.
     blaster = Kernel(kernel)
+    moving_recovery_backhand(blaster)
     state = dict(fresh(), wait=2)
     state["players"]["1"] = actor(1, 0., 0., 1)
     shoot(state, state["players"]["1"], blaster, 0)

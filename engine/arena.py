@@ -358,6 +358,7 @@ def start(a, clip, ticks, now, *, carry_turn=False):
     a.pop("riposte_step", None)
     a.pop("stride_swing", None)
     a.pop("backhand_forehand", None)
+    a.pop("moving_backhand_restart", None)
     a.pop("high_forehand", None)
     a.pop("overhead_forehand", None)
     a.pop("scrape_return", None)
@@ -1055,6 +1056,13 @@ def controls(s, p, seat, k):
                     and (stride == "opening" or (stride == "return" and (p["side"] or coasting)))
                 )
                 previous_hits = p["landed"] if chained else []
+                recovery = p.get("recovery_pose")
+                moving_backhand_restart = (
+                    following and not counter and clip == "cut-left" and side < 0 and speed < -0.7
+                    and p["y"] == 0. and not p.get("short_preset")
+                    and recovery and recovery[0] == "recover-cut-right" and recovery[1] == p["serial"]
+                    and now < recovery[1] + recovery[2]
+                )
                 attack(
                     p,
                     clip,
@@ -1063,7 +1071,9 @@ def controls(s, p, seat, k):
                     counter=counter,
                     lead=int(not counter and (chained or carrying)),
                 )
-                if carrying and not counter and clip in ("cut-left", "cut-right"):
+                if moving_backhand_restart:
+                    p["moving_backhand_restart"] = True
+                elif carrying and not counter and clip in ("cut-left", "cut-right"):
                     p["stride_swing"] = "opening"
                 elif reversing:
                     p["stride_swing"] = "return"
@@ -1206,6 +1216,11 @@ def blade(actor, frame_fraction):
         return compact_blade(actor, wrist_yaw, 1.17, reach, tilt, edge_yaw=edge_yaw)
     if linked_side and not stride and actor["clip"] == "cut-left" and not actor.get("scrape_return"):
         if not actor.get("short_preset"):
+            if actor.get("moving_backhand_restart"):
+                # A fresh backhand picked up from forehand recovery crosses
+                # the torso earlier than a backhand chained from guard. Ease
+                # into that part of the sweep and keep the original finish.
+                phase += 0.20 * max(0., min(1., phase / 0.22, (0.75 - phase) / 0.25))
             # The outside guard keeps the grip near the left shoulder.
             # The tip overtakes the wrist as the hand sweeps across the chest.
             if not 0.295 <= phase <= 0.75:
