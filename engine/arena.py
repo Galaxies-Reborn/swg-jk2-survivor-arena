@@ -478,7 +478,7 @@ ATLAS = json.loads((Path(__file__).resolve().parents[1] / "career/atlas.json").r
 MISSIONS = ATLAS["missions"]
 FACTION_CHAPTERS = {f["discipline"]: f["story"]["chapters"] for f in ATLAS["factions"] if f.get("story")}
 DUEL_KITS = {
-    "staff": "Practice staff", "pike": "Military pike", "shock": "Shock lance",
+    "staff": "Practice staff", "pike": "Force pike", "shock": "Shock lance",
     "breaker": "Vibro-ax", "crusher": "Heavy vibroaxe", "bowcaster": "Bowcaster",
     "carbine": "E-11 carbine", "suppressor": "T-21 repeater",
     "skirmisher": "D-18 skirmisher", "quickdraw": "D-18 quickdraw",

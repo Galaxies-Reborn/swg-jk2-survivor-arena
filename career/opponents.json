@@ -10,7 +10,7 @@
   },
   "2": {
     "slot": 3,
-    "weapon_mesh": [2, "appearance/mesh/wp_mle_lance_military_pike_l0.msh"],
+    "weapon_mesh": [2, "appearance/mesh/wp_mle_lance_controller_l0.msh"],
     "body": {
       "label": "Daro Sinn",
       "template": "object/mobile/shared_dressed_kobola_thief_rodian_male_01.iff",
@@ -36,7 +36,7 @@
   },
   "5": {
     "slot": 3,
-    "weapon_mesh": [2, "appearance/mesh/wp_mle_lance_shocklance_l0.msh"],
+    "weapon_mesh": [2, "appearance/mesh/wp_mle_lance_electric_polearm_l0.msh"],
     "body": {
       "label": "Iri Venn",
       "template": "object/mobile/shared_dressed_garyn_marauder_zabrak_female_01.iff",
