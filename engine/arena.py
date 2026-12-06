@@ -477,6 +477,14 @@ ENCOUNTERS = ("Door breach", "Crossfire", "Imperial assault", "Pincer raid", "Hu
 ATLAS = json.loads((Path(__file__).resolve().parents[1] / "career/atlas.json").read_bytes())
 MISSIONS = ATLAS["missions"]
 FACTION_CHAPTERS = {f["discipline"]: f["story"]["chapters"] for f in ATLAS["factions"] if f.get("story")}
+DUEL_KITS = {
+    "staff": "Practice staff", "pike": "Military pike", "shock": "Shock lance",
+    "breaker": "Vibro-ax", "crusher": "Heavy vibroaxe", "bowcaster": "Bowcaster",
+    "carbine": "E-11 carbine", "suppressor": "T-21 repeater",
+    "skirmisher": "D-18 skirmisher", "quickdraw": "D-18 quickdraw",
+    "duelist": "Counter duelist", "surge": "Force lunge",
+    "pull": "Force pull", "push": "Force push", "tempest": "Force combination",
+}
 
 def encounter_for(state):
     chapters = FACTION_CHAPTERS.get(state.get("discipline"), MISSIONS)
@@ -512,7 +520,8 @@ def spawn_wave(s, nav=None):
                         enemy["yaw"] = math.remainder(angle + math.pi, math.tau)
                         break
         vitality = 88 + 10 * chapter
-        enemy.update(health=vitality, duel_max_health=vitality, duel_rank=chapter, cut_index=0 if "saber_cuts" in mission else chapter % 4)
+        enemy.update(health=vitality, duel_max_health=vitality, duel_rank=chapter, technique=mission["technique"],
+                     cut_index=0 if "saber_cuts" in mission else chapter % 4)
         s.update(enemies=[enemy], arrivals=[], phase="fighting")
         return
     encounter = (s["wave"] - 1) % len(ENCOUNTERS)
@@ -1986,9 +1995,14 @@ def melee(p, enemies, now, nav=None, paths=None, look_starts=None):
                 (e["clip"] == "overhead" and 4 <= e["age"] < 7)
                 or (e["clip"] == "staff-sweep" and 6 <= e["age"] < 9)
             ))
-            if duel_braced(e, now) and faces(defender, attacker) and damage < RIPOSTE_DAMAGE:
-                hurt(e, max(1, damage // (3 if e["duel_rank"] >= 7 else 2)), now)
-                continue
+            if e.get("duel_rank") and faces(defender, attacker) and damage < RIPOSTE_DAMAGE:
+                # Keep the first clean opening. Repeated frontal cuts give the opponent
+                # time to set their feet instead of renewing the stagger indefinitely.
+                pressured = now <= e.get("brace_until", -1)
+                e["brace_until"] = now + (13 if e["duel_rank"] == 1 else 22)
+                if pressured or duel_braced(e, now):
+                    hurt(e, max(1, damage // (6 if pressured else 3 if e["duel_rank"] >= 7 else 2)), now)
+                    continue
             hurt(e, damage, now)
             # Once the feet plant, an ordinary cut can trade with the blow.
             # A kill or a timed riposte still stops it immediately.
@@ -2225,7 +2239,10 @@ def staff_attack(s, e, players, nav):
     for p in sorted(players, key=lambda target: (distance(e, target), target["slot"])):
         dx, dz = p["x"] - e["x"], p["z"] - e["z"]
         forward, lateral = dx * fx + dz * fz, abs(dx * fz - dz * fx)
-        if (forward < 0 or distance(e, p) > (1.60 if sweeping else 1.52)
+        reach = 1.60 if sweeping else 1.52
+        if not sweeping and e.get("technique") in ("pike", "shock"):
+            reach += 0.48
+        if (forward < 0 or distance(e, p) > reach
                 or lateral > (1.32 if sweeping else 0.52)
                 or p["y"] > (0.52 if sweeping else 0.95)
                 or (nav and not nav.clear(e, p))):
@@ -2244,6 +2261,13 @@ def staff_attack(s, e, players, nav):
             p["clash"] = [now, p["x"] - reach * dx / gap,
                           foot + body_height * (1.22 if sweeping else 1.45), p["z"] - reach * dz / gap]
             p["contact_kind"] = "guard"
+            if p["age"] > 4 and e.get("technique") in ("breaker", "crusher"):
+                push(p, e, 0.55, nav)
+                start(p, "stagger", 5, now)
+                p["rebound_pose"] = "staff-impact"
+                # Consume this attack once, including the early interception sample.
+                start(e, "idle", 6, now)
+                return
             start(e, "stagger", 13, now)
             return
         if intercept:
@@ -2254,7 +2278,7 @@ def staff_attack(s, e, players, nav):
         damage = min(36, (24 if e["style"] == 3 else 13 if sweeping else 16) + s["wave"])
         hurt(p, damage + (5 if e.get("duel_rank") else 0), now, "staff-impact")
         if p["health"]:
-            start(p, "stagger", 3, now)
+            start(p, "stagger", 7 if e.get("technique") == "shock" else 3, now)
             p["rebound_pose"] = "staff-impact"
         push(p, e, 0.12 if sweeping else 0.20, nav)
         return
@@ -2314,6 +2338,7 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
     dx, dz = p["x"] - e["x"], p["z"] - e["z"]
     dist = math.hypot(dx, dz)
     rank = e.get("duel_rank", 0)
+    technique = e.get("technique")
     arrival_yaw = e["yaw"]
     # Commit the facing at the beginning of a cut so its telegraph can be dodged.
     saber_rebound = e["style"] == 0 and e["clip"] == "stagger" and e.get("rebound_pose")
@@ -2410,18 +2435,32 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
         t = min(1., e["age"] / ticks)
         e["yaw"] = math.remainder(entry + arc * t * t * (3. - 2. * t), math.tau)
     opening_shot = e["clip"] == "aim" and e["age"] >= e["duration"]
-    second_shot = e["style"] == 4 and e["clip"] == "fire" and e["age"] == VOLLEY_GAP_TICKS and "aim" in e
+    gap_ticks = 3 if technique == "carbine" else VOLLEY_GAP_TICKS
+    second_shot = e["clip"] == "fire" and e["age"] == gap_ticks and "aim" in e and (
+        e["style"] == 4 or technique == "quickdraw")
     if ranged and (opening_shot or second_shot):
         # Both shots follow the sightline committed during the windup.
         direction = e["aim"]
-        s["bolts"].append(dict(pos=[e["x"], e.get("ground", 0.) + 1.42, e["z"]],
-                               dir=direction, cell=e.get("cell"), ground=e.get("ground", 0.),
-                               damage=(16 + rank + (rank // 2 if second_shot else 0) if rank else min(18, 8 + s["wave"])), life=15, hostile=True))
-        if second_shot or e["style"] == 1:
+        damage = 16 + rank + (rank // 2 if second_shot else 0) if rank else min(18, 8 + s["wave"])
+        angles = (-0.16, 0., 0.16) if technique == "bowcaster" else (0.,)
+        for angle in angles:
+            x, y, z = direction
+            trajectory = [x*math.cos(angle) + z*math.sin(angle), y, z*math.cos(angle) - x*math.sin(angle)]
+            s["bolts"].append(dict(pos=[e["x"], e.get("ground", 0.) + 1.42, e["z"]],
+                                   dir=trajectory, cell=e.get("cell"), ground=e.get("ground", 0.),
+                                   damage=damage if not angle else max(1, damage // 2), life=15, hostile=True))
+        if opening_shot:
+            e["shots_left"] = {"bowcaster": 0, "suppressor": 2, "quickdraw": 1}.get(technique, int(e["style"] == 4))
+        else:
+            e["shots_left"] = max(0, e.get("shots_left", 1) - 1)
+        finished_volley = not e["shots_left"]
+        if finished_volley:
             del e["aim"]
         recoil_ticks = VOLLEY_RECOVERY_TICKS if second_shot else 12
-        if rank and (second_shot or e["style"] == 1):
+        if rank and finished_volley:
             e["reload_until"] = now + max(8, 16 - rank // 2)
+            if technique in ("bowcaster", "suppressor"):
+                e["reload_until"] += 5
             recoil_ticks = 4
         start(e, "fire", recoil_ticks, now)
         return
@@ -2472,6 +2511,9 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
             # Keep the sights on the fighter while giving ground between shots.
             stride = min(5.5 - dist, (2.5 + rank * 0.12) * DT)
             retreat_x, retreat_z = -dx * stride / dist, -dz * stride / dist
+            if technique == "skirmisher":
+                sign = 1 if e["reload_until"] % 2 else -1
+                retreat_x, retreat_z = (retreat_x - sign*retreat_z)*0.71, (retreat_z + sign*retreat_x)*0.71
             if nav:
                 nav.slide(e, retreat_x, retreat_z, avoid_shell=True)
             else:
@@ -2488,6 +2530,10 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
             point = (target["x"], target.get("ground", 0.) + target["y"] + hit_volume(target)[2], target["z"])
             if nav and (nav.blade_wall(e.get("cell"), muzzle, point) or not nav.clear(e, target)):
                 continue
+            if technique == "carbine":
+                # Lead the visible stride when raising the sights. Reversing after
+                # the muzzle settles still dodges both shots.
+                point = (point[0] + target["vx"] * 0.20, point[1], point[2] + target["vz"] * 0.20)
             direction = [end - start for start, end in zip(muzzle, point)]
             length = max(.01, math.hypot(*direction))
             e["aim"] = [component / length for component in direction]
@@ -2497,6 +2543,8 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
     if pattern and now < e.get("staff_ready", 0):
         return
     reach = (1.95 if rank else 1.48) if e["style"] == 0 else 2.50
+    if technique in ("pike", "shock", "surge"):
+        reach += 0.50
     if pattern and step == 0 and pattern["cuts"][0][0] == "staff-sweep":
         # A standing crosscut has no lunge. Close before committing to it.
         reach = 1.48
@@ -2508,6 +2556,8 @@ def pursue(s, e, players, nav=None, paths=None, advanced_cut=None, look_starts=N
             if rank:
                 e["strike_damage"] = 17 + rank
                 e["riposte_step"] = min(0.50, max(0., dist - 1.15))
+                if technique == "surge":
+                    e["riposte_step"] = min(0.95, max(0., dist - 1.15))
             e["cut_index"] = index + 1
         else:
             if pattern:
@@ -2620,6 +2670,7 @@ def step(state, seats, k):
                 paths[n] = path
     if chapter and s["enemies"]:
         s["enemies"][0].setdefault("duel_rank", chapter)  # Resume pre-balance checkpoints at their current health.
+        s["enemies"][0].setdefault("technique", encounter_for(s)["technique"])
     trails = []
     if s["phase"] == "dueling":
         online = {p["slot"] for p in active}
@@ -2715,7 +2766,7 @@ def step(state, seats, k):
         caption = f"Campaign {chapter}/12 | {encounter_for(s)['opponent']} | {result}"
         if s["phase"] == "fighting" and enemies:
             boss = enemies[0]
-            caption += f"  |  {boss['health']} HP"
+            caption += f"  |  {boss['health']} HP  |  {DUEL_KITS[encounter_for(s)['technique']]}"
     actors = []
     falling = [
         e

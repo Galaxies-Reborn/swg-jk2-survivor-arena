@@ -30,4 +30,4 @@ Arena Insignia contains six original geometric fighter marks drawn for this mod 
 
 The three lobby banners are original AI-generated illustrations made for the mod and distributed under COPYING.
 
-The six roster portraits in `ui/portraits/` are original AI-generated menu illustrations distributed under COPYING. The hologram represents imported fighters.
+The six legacy roster illustrations retained in the source directory `ui/portraits/` were AI-generated and are licensed under COPYING. Current client packs render the locally installed character models.

@@ -127,7 +127,9 @@ The two Jedi presets and the Jawa specify a first-person cuff fit in `view_sleev
 
 ### Character select portraits
 
-The client ZIP includes original roster illustrations for every venue. A compatible launcher reads optional square JPEGs from `ui/portraits/<fighter-id>.jpg` when opening character select. Use `default.jpg` for Studio imports. The portrait is menu artwork. The deployed character uses the appearance from the player's local content pack.
+Character selection, the campaign map marker and dialogue render the fighter from the same local SWG body recipe used in combat. The venue interface selects a looping idle for the portrait. Imported fighters keep their selected clothing and appearance.
+
+Campaign opponents carry chapter-specific weapons. A bowcaster covers three lanes at once, the E-11 leads a moving target with a fast pair, and the T-21 holds one lane for a three-shot burst. A military pike can catch a retreating fighter, a shock lance leaves a longer stagger, and a vibro-ax can break an early guard. Strike from the flank or time a riposte when a boss starts bracing against repeated frontal hits.
 
 Cantina hosts running Start-Arena with a compatible client checkout generate table footprints and separate supports for chair seats and backrests from the host's retail installation. Both seats deploy on the open main floor. Grounded fighters stop at furniture and can jump onto its supporting surfaces. The host traces sabers and blaster bolts against the installed chair and table meshes. A square saber hit recoils, and a glancing cut scrapes along the surface. Clients place sparks and cooling marks on their own geometry. An older explicit navigation file supplied without a client checkout still supports floor-and-door play.
 

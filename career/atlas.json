@@ -5,6 +5,7 @@
   "missions": [
     {
       "title": "Cantina back room",
+      "technique": "staff",
       "opponent": "Nemi Pell",
       "aftermath": "Nemi hands over a spare stamp. Its handle smells of infirmary solvent.",
       "line": "“Count the seals before you tell me I did well.”",
@@ -56,6 +57,7 @@
     },
     {
       "title": "Infirmary receiving bay",
+      "technique": "pike",
       "opponent": "Daro Sinn",
       "aftermath": "Daro's rag conceals a freight claim for a case of blank seals.",
       "line": "“That solvent took the serial off. How'd you find me?”",
@@ -103,6 +105,7 @@
     },
     {
       "title": "Starport baggage lane",
+      "technique": "skirmisher",
       "opponent": "Vessa Taal",
       "aftermath": "Vessa's reader shows that someone claimed the same case twice.",
       "line": "“The case is insured. My hands aren't.”",
@@ -149,6 +152,7 @@
     },
     {
       "title": "Cantina kitchen",
+      "technique": "breaker",
       "opponent": "Orun Bek",
       "aftermath": "Orun's receipt identifies the clinic terminal that printed both claims.",
       "line": "“The first buyer paid me. The second knew my daughter's name.”",
@@ -196,10 +200,11 @@
     },
     {
       "title": "Infirmary records room",
+      "technique": "shock",
       "opponent": "Iri Venn",
       "aftermath": "Iri opens the records. Her brother was the first passenger traced with a spare seal.",
       "line": "“A Jedi took my brother through that door. He never wrote.”",
-      "briefing": "Iri chops high, cuts across low and raises the staff for a slower third blow. Resist the opening after the sweep. Move across her line and answer the last cut.",
+      "briefing": "Iri chops high with a shock lance and sweeps low on the return. The head reaches past an ordinary staff and stuns on contact. Move across the last thrust.",
       "staff_exchange": {"cuts": [["overhead", 15], ["staff-sweep", 13], ["overhead", 29]], "recovery_ticks": 8},
       "point": [
         88.5,
@@ -243,10 +248,11 @@
     },
     {
       "title": "Starport loading bridge",
+      "technique": "bowcaster",
       "opponent": "Lio Kest",
       "aftermath": "Lio releases the switch. Departure is delayed while you isolate the signal.",
       "line": "“When the ship clears the tower, that record clears with it.”",
-      "briefing": "A carbine burst pins the approach while Lio circles toward the switch. Cross between bursts and use Force push to separate him from the controls.",
+      "briefing": "Lio raises a bowcaster at the switch. Three bolts fan across the room together. Catch the middle bolt head-on or close during the reload.",
       "point": [
         72.667,
         55.5
@@ -289,10 +295,11 @@
     },
     {
       "title": "Cantina service passage",
+      "technique": "quickdraw",
       "opponent": "Sava Rinn",
       "aftermath": "Sava yields a receiver keyed to a bounty hunter in the clinic.",
       "line": "“You heard the shot before I drew.”",
-      "briefing": "A pistol feint hides a shock baton. The baton hand closes before the muzzle rises. Deflecting too early concedes the inside lane. Pivot and punish the baton swing.",
+      "briefing": "Sava keeps the D-18 low until you close. The first shot sets up a second on the same line. Cross her muzzle and take the inside lane.",
       "point": [
         54.0,
         56.5
@@ -335,10 +342,11 @@
     },
     {
       "title": "Infirmary isolation ward",
+      "technique": "carbine",
       "opponent": "Brak Olan",
       "aftermath": "Brak's contract names the families and the officer who paid for their identities.",
       "line": "“One door behind you. One in front. Pick.”",
-      "briefing": "A wrist launcher denies floor space while a scattergun covers the gap. A wrist lamp precedes the arming pulse. Force leap over the marked strip during the reload.",
+      "briefing": "Brak leads your stride with an E-11. Reverse once the carbine comes up and both bolts pass ahead of you.",
       "point": [
         42.167,
         48.5
@@ -381,6 +389,7 @@
     },
     {
       "title": "Starport customs hall",
+      "technique": "crusher",
       "opponent": "Captain Eda Voshen",
       "aftermath": "Voshen gives up the transmission key. Someone is copying the list beneath the cantina.",
       "line": "“Those names bought eleven exit visas.”",
@@ -428,6 +437,7 @@
     },
     {
       "title": "Cantina cellar",
+      "technique": "pull",
       "opponent": "Tovan Rusk",
       "aftermath": "Tovan breaks his oath and points you to the initiate who controls the relay.",
       "line": "“I taught your courier to sign. I could have taught her to live.”",
@@ -474,10 +484,11 @@
     },
     {
       "title": "Starport relay room",
+      "technique": "push",
       "opponent": "Sith initiate Senra Vaul",
       "aftermath": "Senra yields the relay. Her master carries the last paper copy aboard the freighter.",
       "line": "“My master asked for one name. I brought him eleven.”",
-      "briefing": "A saberstaff controls both exits. Senra feints the trailing blade, then pushes when the Jedi braces for a cut. Watch her rear hand release and re-enter along the vacated flank.",
+      "briefing": "Senra closes the exit with her saber. When her free palm comes up she has committed to a Force push. Cross her sightline and cut from the flank.",
       "point": [
         68.5,
         30.5
@@ -520,6 +531,7 @@
     },
     {
       "title": "Freighter boarding lock",
+      "technique": "tempest",
       "opponent": "Sith Master Oth Marrek",
       "aftermath": "You destroy the manifest. The evacuees choose their own destinations. Nemi stamps the departure slip for eleven passengers, then breaks the stamp.",
       "line": "“Cut me down. Someone will pay a fortune to know why.”",
@@ -651,6 +663,7 @@
               ]
             ],
             "aftermath": "Veza yields a token filed thin on one edge. Someone has been making copies.",
+            "technique": "shock",
             "opponent": "Veza Korr",
             "briefing": "Veza holds the practice haft upright before a single descending cut. Take the outside line.",
             "style": 2,
@@ -677,6 +690,7 @@
               ]
             ],
             "aftermath": "Hadrik surrenders his copy and the baggage number of the die that struck it.",
+            "technique": "duelist",
             "opponent": "Hadrik Sol",
             "briefing": "Hadrik opens across the body, then lifts for a vertical cut. Guard the return.",
             "style": 0,
@@ -698,6 +712,7 @@
               ]
             ],
             "aftermath": "Mira gives up a die with seven names scratched into its base. Six have been crossed out.",
+            "technique": "quickdraw",
             "opponent": "Mira Tess",
             "briefing": "Mira sights down the pistol for a full count. Cross her muzzle after it settles.",
             "style": 1,
@@ -716,8 +731,9 @@
               ]
             ],
             "aftermath": "Kresh names a clinic clerk who burned six empty shrouds. The challengers may still be alive.",
+            "technique": "breaker",
             "opponent": "Kresh Tal",
-            "briefing": "Kresh follows a high chop with a low sweep. His grip loosens after the sweep.",
+            "briefing": "Kresh follows a vibro-ax chop with a low sweep. A settled guard buckles under the blade. Parry late or circle out before the sweep.",
             "style": 3,
             "staff_exchange": {
               "cuts": [
@@ -746,8 +762,9 @@
               ]
             ],
             "aftermath": "Rika's ledger lists six living patients bound for a ship. Their passage was paid in advance.",
+            "technique": "surge",
             "opponent": "Rika Voss",
-            "briefing": "Rika works the same shoulder twice before cutting across. Step to her free side.",
+            "briefing": "Rika can lunge from outside ordinary saber reach. She commits her feet to the first shoulder cut. Step across it and take her free side.",
             "style": 0,
             "saber_cuts": [
               "down-right",
@@ -768,8 +785,9 @@
               ]
             ],
             "aftermath": "Orel yields the cradle lock. His orders came over an open cantina frequency.",
+            "technique": "bowcaster",
             "opponent": "Orel Karn",
-            "briefing": "Orel fires twice along one line. Move off it and close during his reset.",
+            "briefing": "Orel braces a bowcaster against his shoulder. The bolts spread across the corridor. Deflect the center or cross behind cover before he fires.",
             "style": 4,
             "aim_ticks": 16
           },
@@ -786,6 +804,7 @@
               ]
             ],
             "aftermath": "Sileth speaks the challenge. A hunter at the clinic answers with your own name.",
+            "technique": "pike",
             "opponent": "Sileth Marr",
             "briefing": "Sileth steps close to sweep, lifts the haft, then sweeps again. Let the last cut pass.",
             "style": 2,
@@ -820,6 +839,7 @@
               ]
             ],
             "aftermath": "Gorath's bond names Sera as the buyer of every defeated apprentice.",
+            "technique": "crusher",
             "opponent": "Gorath Fen",
             "briefing": "Gorath doubles the overhead. His late sweep catches a hasty counter.",
             "style": 3,
@@ -854,6 +874,7 @@
               ]
             ],
             "aftermath": "Sera yields her copy. Vannik Rhel witnessed the original oath of succession.",
+            "technique": "surge",
             "opponent": "Sera Ahn",
             "briefing": "Sera changes height after each swing. Parry the rising finish to break her rhythm.",
             "style": 0,
@@ -877,6 +898,7 @@
               ]
             ],
             "aftermath": "Vannik witnesses your challenge. By the sect's own rite, Talra must meet you.",
+            "technique": "pull",
             "opponent": "Vannik Rhel",
             "briefing": "Vannik lifts his free hand before drawing you into range. Sidestep as his hand rises.",
             "style": 0,
@@ -899,6 +921,7 @@
               ]
             ],
             "aftermath": "Talra lowers her saber and opens the boarding lock. The six captives hear her do it.",
+            "technique": "push",
             "opponent": "Ash Talra",
             "briefing": "Talra drives you backward with the Force. Save space behind you for the return cut.",
             "style": 0,
@@ -921,6 +944,7 @@
               ]
             ],
             "aftermath": "Veyr yields on the open channel. You melt the brass die and give the six their bonds. When you take the chair, Talra stays to see what you do with it.",
+            "technique": "tempest",
             "opponent": "Darth Veyr",
             "briefing": "Veyr braces before his second cast at half health. Strike during that pause or clear his sightline.",
             "style": 0,
@@ -989,6 +1013,7 @@
               ]
             ],
             "aftermath": "Tavi slides you a recorder. Nine seconds of the approach beacon are missing.",
+            "technique": "skirmisher",
             "opponent": "Tavi Sen",
             "briefing": "Tavi lets the practice pistol settle before she fires. Move as the barrel stops.",
             "style": 1,
@@ -1007,6 +1032,7 @@
               ]
             ],
             "aftermath": "Pex trades you the spool for his freedom. A baggage reader wrote over the signal.",
+            "technique": "pike",
             "opponent": "Pex Rul",
             "briefing": "Pex runs close before a low sweep. Give ground until the overhead lands.",
             "style": 2,
@@ -1037,6 +1063,7 @@
               ]
             ],
             "aftermath": "Cessa hands over the reader. A second buyer waits in the cantina kitchen.",
+            "technique": "quickdraw",
             "opponent": "Cessa Bri",
             "briefing": "Cessa stops turning once she commits the shot. Cross to the other side.",
             "style": 1,
@@ -1055,6 +1082,7 @@
               ]
             ],
             "aftermath": "Borr's receipt bears the clinic's seal. The missing seconds hide a patient transfer.",
+            "technique": "carbine",
             "opponent": "Borr Tesk",
             "briefing": "Borr puts both bolts through the same opening. Stay behind cover for the pair.",
             "style": 4,
@@ -1073,6 +1101,7 @@
               ]
             ],
             "aftermath": "Lana gives you six wristbands. The patients are waiting behind the starport freight shutters.",
+            "technique": "shock",
             "opponent": "Lana Sorr",
             "briefing": "Lana reverses the haft after every high strike. Approach after the low return.",
             "style": 2,
@@ -1103,8 +1132,9 @@
               ]
             ],
             "aftermath": "Holt drops the override. The six can reach the pad, but the beacon is still silent.",
+            "technique": "suppressor",
             "opponent": "Sergeant Drenn Holt",
-            "briefing": "Holt takes a long sight picture at the bridge. Deflect the first bolt to interrupt his pair.",
+            "briefing": "Holt plants the T-21 at the bridge. Three bolts follow the same lane. Reflect the first to interrupt the rest.",
             "style": 4,
             "aim_ticks": 18
           },
@@ -1121,6 +1151,7 @@
               ]
             ],
             "aftermath": "Iven keys the transmitter. Ruk Palar is listening on the same band from the clinic.",
+            "technique": "skirmisher",
             "opponent": "Nass Iven",
             "briefing": "Iven raises the muzzle quickly but holds the same sightline. Keep moving sideways.",
             "style": 1,
@@ -1139,6 +1170,7 @@
               ]
             ],
             "aftermath": "The jammer falls silent. Bren's customs console holds the last transmission lock.",
+            "technique": "breaker",
             "opponent": "Ruk Palar",
             "briefing": "Palar tries to hook your feet before his overhead. Back out, then close on the landing.",
             "style": 3,
@@ -1169,8 +1201,9 @@
               ]
             ],
             "aftermath": "Bren releases the hold. A second beacon starts calling the ship toward a blind approach.",
+            "technique": "bowcaster",
             "opponent": "Captain Lysa Bren",
-            "briefing": "Bren covers the freight aisle with paired shots. Use the bulkhead between volleys.",
+            "briefing": "Bren covers the freight aisle with a bowcaster fan. Take the bulkhead during the windup and advance as she reloads.",
             "style": 4,
             "aim_ticks": 14
           },
@@ -1187,6 +1220,7 @@
               ]
             ],
             "aftermath": "Dall gives you his old countersign. The false beacon answers from Varo's relay.",
+            "technique": "quickdraw",
             "opponent": "Eron Dall",
             "briefing": "Dall has the quickest draw in the watch. Deflect or cross his fire before advancing.",
             "style": 1,
@@ -1205,6 +1239,7 @@
               ]
             ],
             "aftermath": "Varo loses the relay. The ship finds the pad. Kade has sealed the boarding lock.",
+            "technique": "carbine",
             "opponent": "Signal Chief Varo",
             "briefing": "Varo brackets the relay with fast pairs. Keep moving until both bolts cross.",
             "style": 4,
@@ -1223,8 +1258,9 @@
               ]
             ],
             "aftermath": "The sixth wristband passes. The pilot catches your sleeve as the ramp lifts. For nine seconds Iven broadcasts nothing but the sound of a cabin full of people breathing.",
+            "technique": "suppressor",
             "opponent": "Admiral Meris Kade",
-            "briefing": "Kade snaps off paired volleys at the boarding lock. A reflected bolt breaks her firing rhythm.",
+            "briefing": "Kade braces her T-21 against the boarding lock. Let all three shots pass or turn the first back before advancing.",
             "style": 4,
             "aim_ticks": 10
           }
@@ -1286,6 +1322,7 @@
               ]
             ],
             "aftermath": "Dane produces a carbon copy. The patrol's evacuation order predates the injury.",
+            "technique": "pike",
             "opponent": "Corporal Nera Dane",
             "briefing": "Dane signals a single high strike with her front foot. Counter while she resets.",
             "style": 2,
@@ -1312,6 +1349,7 @@
               ]
             ],
             "aftermath": "Vesk hands over an empty pouch. Its lining carries the customs stamp of a freight broker.",
+            "technique": "quickdraw",
             "opponent": "Tollin Vesk",
             "briefing": "Vesk stops to confirm the courier seal before firing. Circle his weapon hand.",
             "style": 1,
@@ -1330,6 +1368,7 @@
               ]
             ],
             "aftermath": "Fenn's duplicate orders the entire watch to leave the starport at dusk.",
+            "technique": "staff",
             "opponent": "Jora Fenn",
             "briefing": "Fenn closes for a short sweep, then brings the staff down. Block the second strike.",
             "style": 2,
@@ -1360,6 +1399,7 @@
               ]
             ],
             "aftermath": "Renn names the clerk who bought the last sheet. She paid with a clinic ration chit.",
+            "technique": "breaker",
             "opponent": "Uskar Renn",
             "briefing": "Renn makes one heavy chop and turns into a wide sweep. His boots stay planted on the return.",
             "style": 3,
@@ -1390,8 +1430,9 @@
               ]
             ],
             "aftermath": "Gil's records prove the replacement patrol consists entirely of dead troopers.",
+            "technique": "carbine",
             "opponent": "Hesta Gil",
-            "briefing": "Gil uses two measured shots to deny the aisle. Advance between pairs.",
+            "briefing": "Gil leads a moving target with the E-11. Reverse as the muzzle settles and close after the fast second shot.",
             "style": 4,
             "aim_ticks": 20
           },
@@ -1408,6 +1449,7 @@
               ]
             ],
             "aftermath": "Esk yields his post. The real watch stays at the bridge while you trace the false relief column.",
+            "technique": "skirmisher",
             "opponent": "Lieutenant Esk",
             "briefing": "Esk tracks your approach until his pistol comes up. Change direction on the draw.",
             "style": 1,
@@ -1426,6 +1468,7 @@
               ]
             ],
             "aftermath": "Arr's transmitter calls a hunter in the isolation ward. He answers with a stolen unit code.",
+            "technique": "shock",
             "opponent": "Vela Arr",
             "briefing": "Arr sweeps twice before the overhead. The second low cut catches an early rush.",
             "style": 2,
@@ -1460,6 +1503,7 @@
               ]
             ],
             "aftermath": "Tor yields the cylinder. Its last authorized user was Captain Oran Drae.",
+            "technique": "crusher",
             "opponent": "Drask Tor",
             "briefing": "Tor leans into a three-blow exchange. Save your counter for the second overhead.",
             "style": 3,
@@ -1494,8 +1538,9 @@
               ]
             ],
             "aftermath": "Drae surrenders his command key. The substitution bought Hale a clear boarding corridor.",
+            "technique": "bowcaster",
             "opponent": "Captain Oran Drae",
-            "briefing": "Drae sights twice down the dispatch corridor. A deflection makes him lower the rifle.",
+            "briefing": "Drae levels a bowcaster down the dispatch corridor. The three bolts leave together. Use the doorway to break the line.",
             "style": 4,
             "aim_ticks": 15
           },
@@ -1512,6 +1557,7 @@
               ]
             ],
             "aftermath": "Bex signs both statements. Saar is ready to send a final recall to the bridge.",
+            "technique": "pike",
             "opponent": "Kellan Bex",
             "briefing": "Bex turns a short jab from above into two fast sweeps. Retreat past the second one.",
             "style": 2,
@@ -1546,8 +1592,9 @@
               ]
             ],
             "aftermath": "Saar yields the relay. The watch seals every exit except Hale's boarding lock.",
+            "technique": "suppressor",
             "opponent": "Major Neve Saar",
-            "briefing": "Saar has drilled the recall post for close-range volleys. Interrupt the first shot with a deflection.",
+            "briefing": "Saar drills the recall post with three T-21 shots. A deflection interrupts the burst. The reload gives you time to close.",
             "style": 4,
             "aim_ticks": 12
           },
@@ -1564,6 +1611,7 @@
               ]
             ],
             "aftermath": "Hale sets down the cylinder. At dusk the watch answers muster in person. You send one report to command and leave the other with the medic who kept the right time.",
+            "technique": "breaker",
             "opponent": "Colonel Torvin Hale",
             "briefing": "Hale carries a boarding axe for the last inspection. Two low-high pairs leave him open at the lock.",
             "style": 3,

@@ -4183,9 +4183,8 @@ def verify_venue(endpoint, wasm, kernel, level):
         assert ui == json.loads((ROOT / "ui/interface.json").read_bytes()) | json.loads(
             (ROOT / "ui" / f"{level}.json").read_bytes())
         assert (installed.parent / "ui/lobby-banner.jpg").read_bytes() == (ROOT / "ui" / f"{level}-banner.jpg").read_bytes()
-        for fighter_id in [fighter[0] for fighter in ui["fighters"]] + ["default"]:
-            portrait = Path("ui/portraits") / f"{fighter_id}.jpg"
-            assert (installed.parent / portrait).read_bytes() == (ROOT / portrait).read_bytes()
+        assert ui["portrait_idle"].endswith(".ans")
+        assert not (installed.parent / "ui/portraits").exists()
         roster = json.loads((installed.parent / "ui/roster-style.json").read_bytes())
         assert roster == json.loads((ROOT / "ui/roster-style.json").read_bytes()) | json.loads(
             (ROOT / "ui" / f"{level}-roster.json").read_bytes())

@@ -7,7 +7,7 @@ import tempfile
 import time
 from urllib.error import HTTPError
 
-from engine.arena import CUTS, Kernel, step, projectiles, MISSIONS, FACTION_CHAPTERS, encounter_for, career_force, RIPOSTE_DAMAGE, actor, attack, shoot, hurt, pursue, start
+from engine.arena import CUTS, Kernel, step, projectiles, MISSIONS, FACTION_CHAPTERS, encounter_for, career_force, RIPOSTE_DAMAGE, actor, attack, shoot, hurt, pursue, staff_attack, start
 from engine.navigation import Navigation
 from levels import LEVELS, manifest, pack_name, presentation_files
 from server import Client, provision, tick
@@ -69,8 +69,9 @@ def fight(player, worker, kernels, *, rush_to_defeat=False):
 def verify_duel_difficulty(kernels):
     # The old acceptance fighter could clear every boss by closing to one metre
     # and holding attack. Check the losing and winning lines on the actual floors.
+    rush_wins = []
     for role in ("jedi", "sith", "rebel", "imperial"):
-        for chapter in (1, 9, 10, 11, 12):
+        for chapter in range(1, 13):
             for read_attacks in (False, True):
                 state = {"campaign": chapter, "career_seat": 1, "discipline": role, "training": [0, 0]}
                 kernel = kernels[MISSIONS[chapter - 1]["venue"]]
@@ -90,9 +91,53 @@ def verify_duel_difficulty(kernels):
                         state = json.loads(json.dumps(state))
                     if state["phase"] in ("defeat", "finished"):
                         break
-                expected = "finished" if read_attacks or chapter == 1 else "defeat"
-                assert state["phase"] == expected, (role, chapter, read_attacks, state["phase"])
-    print("PASS a frontal rush clears each opener and loses each late duel; reading attacks clears them all")
+                assert state["phase"] in ("finished", "defeat")
+                if read_attacks or chapter == 1:
+                    assert state["phase"] == "finished", (role, chapter, read_attacks)
+                if not read_attacks and state["phase"] == "finished":
+                    rush_wins.append((role, chapter))
+    assert len(rush_wins) <= 8 and all(n < 9 for _, n in rush_wins), rush_wins
+    print(f"PASS frontal rush wins {len(rush_wins)}/48; timed defenses clear all 48")
+
+
+def verify_fire_patterns():
+    for kit, style, count, spread in (("bowcaster",4,3,3), ("suppressor",4,3,1),
+                                       ("carbine",4,2,1), ("quickdraw",1,2,1), ("skirmisher",1,1,1)):
+        boss = actor(3, 0., 0., style)
+        boss.update(technique=kit, duel_rank=6)
+        player = actor(1, 0., 5., 0)
+        player["vx"] = 2.
+        state = dict(wave=6, enemies=[boss], bolts=[])
+        for now in range(1, 55):
+            state["clock"] = now
+            pursue(state, boss, [player])
+            if now == 1:
+                assert (boss["aim"][0] > 0.) == (kit == "carbine")
+                player["vx"] = -2.
+            if "reload_until" in boss:
+                break
+        directions = [tuple(b["dir"]) for b in state["bolts"]]
+        assert len(directions) == count and len(set(directions)) == spread, (kit, directions)
+        assert all(b["hostile"] for b in state["bolts"])
+
+
+def verify_polearms():
+    for kit in ("staff", "pike", "shock"):
+        boss = actor(3, 0., 0., 2)
+        boss.update(technique=kit, clip="overhead", age=7, staff_stride=0.)
+        fighter = actor(1, 0., 1.85, 0)
+        staff_attack(dict(clock=20, wave=3), boss, [fighter], None)
+        assert (fighter["health"] < 100) == (kit != "staff")
+        if kit != "staff":
+            assert fighter["duration"] == (7 if kit == "shock" else 3)
+    for guard_age in (2, 6):
+        boss = actor(3, 0., 0., 3)
+        boss.update(technique="breaker", clip="staff-sweep", age=12, staff_impact_age=13)
+        fighter = actor(1, 0., 1.1, 0)
+        fighter.update(clip="guard", age=guard_age, yaw=math.pi)
+        staff_attack(dict(clock=20, wave=3), boss, [fighter], None)
+        assert (fighter["clip"] == "stagger") == (guard_age == 6)
+        assert (boss["clip"] == "stagger") == (guard_age == 2)
 
 
 def verify_duel_footwork(kernel_path):
@@ -166,6 +211,7 @@ def verify_opponent_cast():
         casts = {"jedi": cast, **json.loads(files["career/faction-opponents.json"])}
         templates = set()
         names = set()
+        weapons = set()
         for role, opponents in casts.items():
             assert set(opponents) == {str(i) for i in range(1, len(MISSIONS) + 1)}
             for chapter in range(1, len(MISSIONS)+1):
@@ -173,10 +219,15 @@ def verify_opponent_cast():
                 opponent = opponents[str(chapter)]
                 body = opponent["body"]
                 assert opponent["slot"] == 3 and body["label"] == mission["opponent"]
+                if mission["style"] in (2, 3, 4):
+                    style, mesh = opponent["weapon_mesh"]
+                    assert style == mission["style"] and mesh.startswith("appearance/mesh/wp_") and mesh.endswith("_l0.msh")
+                    weapons.add(mesh)
                 assert body["label"] not in names and body["template"] not in templates, body
                 names.add(body["label"])
                 templates.add(body["template"])
         assert len(names) == 48
+        assert len(weapons) == 8
 
 
 
@@ -297,6 +348,8 @@ def verify_staff_chain(role, chapters):
 
 
 def verify(args, profiles):
+    verify_fire_patterns()
+    verify_polearms()
     verify_faction_tactics()
     verify_opponent_cast()
     verify_faction_stories()

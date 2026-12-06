@@ -2,6 +2,7 @@
   "schema": 1,
   "group": "survivor-arena",
   "title": "Survivor Arena",
+  "portrait_idle": "appearance/animation/all_b_idl_standing_idle1.ans",
   "layout": {"panel_width": 1040, "roster_columns": 2},
   "venue_prompt": "Choose where to deploy, then select your player seat.",
   "import_hint": "Import your fighter by dropping a Character Creator Studio JSON onto this roster.",

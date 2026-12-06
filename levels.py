@@ -81,9 +81,6 @@ def presentation_files(level):
     yield "ui/roster-style.json", (json.dumps(style, indent=2) + "\n").encode("utf-8")
     banner = "lobby-banner.jpg" if level == "cantina" else f"{level}-banner.jpg"
     yield "ui/lobby-banner.jpg", (ROOT / "ui" / banner).read_bytes()
-    for fighter_id in [fighter[0] for fighter in interface["fighters"]] + ["default"]:
-        portrait = f"ui/portraits/{fighter_id}.jpg"
-        yield portrait, (ROOT / portrait).read_bytes()
     for name in ("camera/first-person-fov.json", "camera/fallen-eye-floor-m.json", "camera/saber-chase-boom.json", "camera/saber-chase-spacing.json", "motion/view-grip-curl-deg.json", "motion/standing-jump-source-rigs.json", "motion/footstep-steered-clips.json", "motion/reversed-cut-strides.json", "motion/lateral-view-arc.json", "motion/lateral-grip-setback-m.json", "motion/return-acceleration.json", "motion/return-phase-ms.json", "motion/return-grip-m.json", "motion/character-return-grip-m.json", "motion/character-return-grip-lead-ms.json", "motion/preparation-reach-scale.json", "motion/preparation-turn-rad-s.json", "motion/additional-preparation-turn-rad-s.json", "fx/match-beam-colors.json", "fx/beam-light.json", "fx/beam-light-range-m.json", "fx/beam-core-light-fraction.json", "fx/saber-hit-lumens.json", "fx/saber-hit-light-ms.json", "fx/saber-hit-spark-speed-spread.json", "fx/bolt-hit-lumens.json", "ui/damage-color.json", "ui/deployment.json", "ui/local-coop.json", "ui/dossier.json", "ui/masthead.json", "ui/lobby.json", "ui/insignia.json", "ui/insignia.ttf", "ui/fighter-cards.json", "ui/bindings.json", "ui/Orbitron-Bold.ttf", "ui/OFL.txt", "ui/InterVariable.ttf", "ui/Inter-OFL.txt", "NOTICE.md", "COPYING", "realm/LICENSE"):
         yield name, (ROOT / name).read_bytes()
 
